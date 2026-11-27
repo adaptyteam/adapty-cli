@@ -13,7 +13,8 @@ export default class RetentionMessagingMessagesList extends AdaptyCommand {
     static override summary = 'List the retention messages of one mode, with their metrics';
 
     static override description = [
-        'Each row has the name, type, state and six lifetime metrics, as the dashboard table. A display is one '
+        'Each row has the name, type, state and six metrics of the last 12 months, the columns of the dashboard table. The '
+        + 'dashboard table counts its selected period (Last 30 days by default), so its numbers can differ. A display is one '
         + '(subscription, UTC day) pair. shown = retained + churned + pending. retention_rate = retained / (retained + churned) '
         + '× 100, one decimal. save_rate = saved_users / matured displays (older than 24 hours) × 100, one decimal. A rate with '
         + 'a zero denominator is 0.0. saved_revenue is in USD before the Apple commission, two decimals.',
