@@ -215,6 +215,7 @@ describe('asa budget-autopilot', () => {
             const { error } = await runCommand('asa budget-autopilot update --enable --yes');
 
             expect(error?.message).to.contain('so there is nothing to update');
+            expect(error?.message).to.contain('adapty asa budget-autopilot enroll');
             expect(error?.oclif?.exit).to.equal(1);
             expect(methodsOf(fetchStub)).to.deep.equal(['GET']);
         });
@@ -268,6 +269,60 @@ describe('asa budget-autopilot', () => {
             expect(unwrap(stderr)).to.contain('--yes');
             expect(stderr).to.contain('PUT /budget-autopilot/settings/');
             expect(methodsOf(fetchStub)).to.deep.equal(['GET']);
+        });
+    });
+
+    describe('enroll', () => {
+        it('connects a company that is not connected: status read, then a POST without a body', async () => {
+            fetchStub = mockFetch([{ ...STATUS, enabled: false, enrolled: false }, STATUS]);
+
+            const { stdout } = await runCommand('asa budget-autopilot enroll --yes --idempotency-key k-1');
+
+            expect(methodsOf(fetchStub)).to.deep.equal(['GET', 'POST']);
+
+            assertFetch({
+                base: ASA_API_BASE,
+                callIndex: 1,
+                headers: { 'Idempotency-Key': 'k-1' },
+                method: 'POST',
+                path: '/budget-autopilot/enrollment/',
+                stub: fetchStub,
+            });
+
+            expect(requestOf(fetchStub, 1).body).to.equal(undefined);
+            expect(stdout).to.contain('Budget autopilot connected in dry run. Campaigns are picked at the next weekly run.');
+            expect(stdout).to.contain('Mode: dry_run');
+        });
+
+        it('sends nothing when the company is already connected', async () => {
+            fetchStub = mockFetch([STATUS]);
+
+            const { stdout } = await runCommand('asa budget-autopilot enroll --yes');
+
+            expect(stdout).to.contain('The company is already connected to the budget autopilot.');
+            expect(stdout).to.contain('Mode: dry_run');
+            expect(methodsOf(fetchStub)).to.deep.equal(['GET']);
+        });
+
+        it('asks first and sends nothing under --json without --yes', async () => {
+            fetchStub = mockFetch([{ ...STATUS, enrolled: false }]);
+
+            const { stderr } = await runCommand('asa budget-autopilot enroll --json');
+
+            expect(unwrap(stderr)).to.contain('Connect the company to the budget autopilot in dry run');
+            expect(methodsOf(fetchStub)).to.deep.equal(['GET']);
+        });
+
+        it('says so on a replay and does not claim a connection', async () => {
+            fetchStub = mockFetchSteps([
+                { body: { ...STATUS, enrolled: false } },
+                { body: STATUS, headers: { 'Idempotency-Replayed': 'true' } },
+            ]);
+
+            const { stdout } = await runCommand('asa budget-autopilot enroll --yes');
+
+            expect(stdout).to.contain('Already applied earlier');
+            expect(stdout).to.not.contain('connected in dry run');
         });
     });
 

@@ -241,10 +241,10 @@
         "description": "Apple Ads change history, read live from Apple"
       },
       "asa:budget-autopilot": {
-        "description": "Budget autopilot (beta): status, mode, managed campaigns and its decisions"
+        "description": "Budget autopilot (beta): connect, status, mode, managed campaigns and its decisions"
       },
       "asa:keyword-autopilot": {
-        "description": "Keyword autopilot (beta): enroll keywords, read its decisions and reports"
+        "description": "Keyword autopilot (beta): enroll keywords, mode, read its decisions and reports"
       },
       "asa:metrics": {
         "description": "Metrics and overviews"

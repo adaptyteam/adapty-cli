@@ -46,7 +46,7 @@ export default class AsaBudgetAutopilotUpdate extends Command {
         const status = await client.get<AsaBudgetAutopilotStatusDTO>('/budget-autopilot/status');
 
         if (!status.enrolled) {
-            this.error('The company is not connected to the budget autopilot, so there is nothing to update.', { exit: 1 });
+            this.error('The company is not connected to the budget autopilot, so there is nothing to update. Run `adapty asa budget-autopilot enroll` first.', { exit: 1 });
         }
 
         const body = {
