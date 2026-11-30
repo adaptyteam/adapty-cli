@@ -1,39 +1,40 @@
 import { Command, Flags } from '@oclif/core';
 
-import { createAsaClient } from '../../../lib/asa-client.js';
+import { asaWrite, createAsaClient } from '../../../lib/asa-client.js';
+import { asaPaginationFlags } from '../../../lib/asa-flags.js';
+import { paginationParams } from '../../../lib/flags.js';
 import { printList, printResponse } from '../../../lib/output.js';
 
 import type {
-    AsaBrandKeywordDTO,
-    AsaBrandKeywordPoolDTO,
-    AsaCompetitorBrandKeywordPoolsDTO,
-    AsaGenericKeywordPoolDTO,
-    AsaKeywordPoolStatus,
+    AsaAppRefDTO,
+    AsaKeywordCategory,
+    AsaKeywordSuggestionDTO,
+    AsaKeywordSuggestionsDTO,
+    AsaPreparationProgress,
 } from '../../../lib/asa-schemas.js';
 
 const TYPES = ['brand', 'generic', 'competitor'] as const;
 
 type RecommendationType = (typeof TYPES)[number];
-type PoolType = 'brand' | 'generic';
 
-const PATHS: Record<RecommendationType, string> = {
-    brand: '/keyword-recommendations/brand',
-    competitor: '/keyword-recommendations/competitor-brand',
-    generic: '/keyword-recommendations/generic',
+const KEYWORDS_PATH = '/keyword-suggestions/keywords';
+const COMPETITOR_KEYWORDS_PATH = '/keyword-suggestions/competitors/keywords';
+
+const CATEGORIES: Record<Exclude<RecommendationType, 'competitor'>, AsaKeywordCategory> = {
+    brand: 'my_brand',
+    generic: 'generic',
 };
-
-type PoolDTO = AsaBrandKeywordPoolDTO | AsaGenericKeywordPoolDTO;
-type RecommendationResult = AsaCompetitorBrandKeywordPoolsDTO | PoolDTO;
 
 export default class AsaKeywordsRecommend extends Command {
     static override description
-        = 'Keyword recommendations for one of your apps: its brand terms, generic terms, or the brand terms of its selected competitors';
+        = 'Keyword suggestions for one of your apps in one country, scored by relevance: its brand terms, generic terms '
+            + 'and the brand terms of its competitors (the ones selected in the dashboard, or picked automatically)';
 
     static override enableJsonFlag = true;
     static override examples = [
-        '<%= config.bin %> asa keywords recommend --adam-id 1668337467 --type brand',
-        '<%= config.bin %> asa keywords recommend --adam-id 1668337467 --type generic --country US',
-        '<%= config.bin %> asa keywords recommend --adam-id 1668337467 --type competitor',
+        '<%= config.bin %> asa keywords recommend --adam-id 1668337467 --country US',
+        '<%= config.bin %> asa keywords recommend --adam-id 1668337467 --country US --type generic --page-size 300',
+        '<%= config.bin %> asa keywords recommend --adam-id 1668337467 --country GB --type competitor',
     ];
 
     static override flags = {
@@ -41,112 +42,112 @@ export default class AsaKeywordsRecommend extends Command {
             description: 'Apple App Store ID (adam_id) of your app, from `asa apps list`',
             required: true,
         }),
-        'country': Flags.string({
-            description: 'ISO country code (e.g. US); repeatable, default every country in the pool',
-            multiple: true,
+        'country': Flags.string({ description: 'ISO country code (e.g. US), one per call', required: true }),
+        'type': Flags.string({
+            description: 'Only brand terms, only generic terms, or competitor brand terms; default every row of the app',
+            options: [...TYPES],
         }),
-        'type': Flags.string({ description: 'Which pool to read', options: [...TYPES], required: true }),
+        ...asaPaginationFlags,
     };
 
-    async run(): Promise<RecommendationResult> {
+    async run(): Promise<AsaKeywordSuggestionsDTO> {
         const { flags } = await this.parse(AsaKeywordsRecommend);
 
-        const countries = (flags.country ?? []).map(code => code.trim().toUpperCase());
+        const country = flags.country.trim().toUpperCase();
 
-        if (countries.some(code => !/^[A-Z]{2}$/.test(code))) {
-            this.error('--country takes two-letter ISO codes, e.g. --country US.', { exit: 2 });
+        if (!/^[A-Z]{2}$/.test(country)) {
+            this.error('--country takes one two-letter ISO code, e.g. --country US.', { exit: 2 });
         }
 
-        const type = flags.type as RecommendationType;
+        const type = flags.type as RecommendationType | undefined;
+        const filters: Record<string, unknown> = { adam_id: flags['adam-id'], country };
+
+        if (type === 'brand' || type === 'generic') {
+            filters.categories = [CATEGORIES[type]];
+        }
+
         const client = await createAsaClient(this);
-        const params = { adam_id: String(flags['adam-id']), country: countries.length > 0 ? countries : undefined };
 
-        if (type === 'competitor') {
-            const pools = await client.get<AsaCompetitorBrandKeywordPoolsDTO>(PATHS.competitor, params);
-            this.printCompetitorPools(pools);
+        const { result } = await asaWrite<AsaKeywordSuggestionsDTO>(
+            client,
+            'post',
+            type === 'competitor' ? COMPETITOR_KEYWORDS_PATH : KEYWORDS_PATH,
+            { body: { filters }, params: paginationParams(flags) },
+        );
 
-            return pools;
-        }
+        this.printSuggestions(result);
 
-        const pool = await client.get<PoolDTO>(PATHS[type], params);
-        this.printPool(pool, type);
-
-        return pool;
+        return result;
     }
 
-    private printCompetitorPools(result: AsaCompetitorBrandKeywordPoolsDTO): void {
-        if (result.pools.length === 0) {
-            this.log('No competitors selected for this app yet — select them in the Adapty dashboard (Autopilot setup).');
+    private printSuggestions(result: AsaKeywordSuggestionsDTO): void {
+        printResponse({ preparation: result.preparation.status }, this.log.bind(this));
 
-            return;
-        }
-
-        for (const [i, pool] of result.pools.entries()) {
-            printResponse(
-                {
-                    competitor_adam_id: pool.competitor_adam_id,
-                    status: pool.status,
-                    keywords_count: pool.keywords.length,
-                },
-                this.log.bind(this),
-            );
-
-            const hint = this.statusHint(pool.status);
-
-            if (hint !== undefined) {
-                this.log(hint);
-            }
-
-            if (pool.keywords.length > 0) {
-                this.log('');
-                printList(pool.keywords.map(keyword => this.omitAdamId(keyword)), this.log.bind(this));
-            }
-
-            if (i < result.pools.length - 1) {
-                this.log('===');
-            }
-        }
-    }
-
-    private printPool(pool: PoolDTO, type: PoolType): void {
-        const header: Record<string, unknown> = { status: pool.status, keywords_count: pool.keywords.length };
-
-        if (type === 'brand') {
-            header.brand_terms = (pool as AsaBrandKeywordPoolDTO).brand?.brand_terms ?? [];
-        }
-
-        printResponse(header, this.log.bind(this));
-
-        const hint = this.statusHint(pool.status);
+        const hint = this.preparationHint(result.preparation.status);
 
         if (hint !== undefined) {
             this.log(hint);
         }
 
-        if (pool.keywords.length > 0) {
+        printResponse({ ...result.summary }, this.log.bind(this));
+
+        if (result.competitors !== undefined) {
             this.log('');
 
-            const keywords = type === 'brand'
-                ? (pool.keywords as AsaBrandKeywordDTO[]).map(keyword => this.omitAdamId(keyword))
-                : pool.keywords;
+            if (result.competitors.length === 0) {
+                this.log('No competitors found for this app yet.');
+            } else {
+                this.log('Competitors:');
 
-            printList(keywords, this.log.bind(this));
+                printList(
+                    result.competitors.map(competitor => ({
+                        adam_id: competitor.adam_id,
+                        name: competitor.name,
+                        status: competitor.status,
+                    })),
+                    this.log.bind(this),
+                );
+            }
         }
+
+        this.log('');
+
+        if (result.keywords.length === 0) {
+            this.log('No keywords on this page.');
+
+            return;
+        }
+
+        printList(
+            result.keywords.map(keyword => this.keywordRow(keyword)),
+            this.log.bind(this),
+            result.meta?.pagination,
+        );
     }
 
-    private omitAdamId(keyword: AsaBrandKeywordDTO): Record<string, unknown> {
-        const { adam_id: _adamId, ...rest } = keyword;
-
-        return rest;
+    private keywordRow(keyword: AsaKeywordSuggestionDTO): Record<string, unknown> {
+        return {
+            text: keyword.text,
+            category: keyword.category,
+            relevance: keyword.relevance,
+            popularity: keyword.popularity,
+            organic_rank: keyword.organic_rank,
+            existing_status: keyword.existing_status,
+            competitors: keyword.competitors.map(competitor => this.appLabel(competitor)),
+        };
     }
 
-    private statusHint(status: AsaKeywordPoolStatus): string | undefined {
-        if (status === 'building') {
-            return 'Still building — retry in about a minute.';
+    private appLabel(app: AsaAppRefDTO): string {
+        return app.name ?? String(app.adam_id);
+    }
+
+    private preparationHint(status: AsaPreparationProgress): string | undefined {
+        if (status === 'in_progress' || status === 'not_started') {
+            return 'Still preparing — rows are incomplete or not scored yet; read again in 30–60 seconds.';
         }
 
         if (status === 'failed') {
-            return 'The pool build failed — retry later or contact support.';
+            return 'Part of the preparation failed — a later call retries it, not sooner than 15 minutes.';
         }
 
         return undefined;

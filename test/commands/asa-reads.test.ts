@@ -14,6 +14,41 @@ import {
 
 const PERIOD = { date_from: '2026-07-01', date_to: '2026-07-31' };
 
+const READY_GROUP = { detail: null, status: 'ready' };
+
+const SUGGESTIONS_RESPONSE = {
+    keywords: [
+        {
+            category: 'generic',
+            competitors: [{ adam_id: 111, icon_url: null, name: 'Headspace' }],
+            country: 'US',
+            decision: { confidence: 0.9, score: 3.6 },
+            existing_status: null,
+            organic_rank: 4,
+            popularity: 62,
+            relevance: 90,
+            text: 'meditation app',
+        },
+    ],
+    meta: { pagination: { count: 1, page: 1, pages: 1 } },
+    preparation: {
+        brand: READY_GROUP,
+        competitor: READY_GROUP,
+        competitors: [],
+        decision: READY_GROUP,
+        detail: null,
+        generic: READY_GROUP,
+        status: 'ready',
+    },
+    summary: { by_category: { generic: 1 }, hidden_existing: 2, total: 1, with_decision: 1 },
+};
+
+function sentBody(stub: sinon.SinonStub, callIndex: number): unknown {
+    const init = stub.getCall(callIndex).args[1] as RequestInit;
+
+    return JSON.parse(init.body as string) as unknown;
+}
+
 describe('asa reads', () => {
     let fetchStub: sinon.SinonStub;
 
@@ -347,124 +382,114 @@ describe('asa reads', () => {
         expect(fetchStub.callCount).to.equal(1);
     });
 
-    it('keywords recommend reads the brand pool for one app with repeatable, upper-cased countries', async () => {
-        fetchStub = mockFetch([
-            {
-                brand: { adam_id: 1_668_337_467, brand_terms: ['calm', 'calm app'], source: 'llm' },
-                keywords: [
-                    {
-                        adam_id: 1_668_337_467,
-                        country: 'US',
-                        median_organic_rank: 3,
-                        popularity: 80,
-                        score: 0.92,
-                        source: 'organic',
-                        text: 'calm',
-                    },
-                ],
-                status: 'ready',
-            },
-        ]);
+    it('keywords recommend posts the grid filters for one app and country, paged through the query', async () => {
+        fetchStub = mockFetch([SUGGESTIONS_RESPONSE]);
 
         const { stdout } = await runCommand(
-            'asa keywords recommend --adam-id 1668337467 --type brand --country us --country GB',
+            'asa keywords recommend --adam-id 1668337467 --country us --type generic --page 2 --page-size 300',
         );
 
         assertFetch({
             base: ASA_API_BASE,
             callIndex: 0,
-            method: 'GET',
-            path: '/keyword-recommendations/brand/',
-            query: { adam_id: '1668337467' },
+            method: 'POST',
+            path: '/keyword-suggestions/keywords/',
+            query: { 'page[number]': '2', 'page[size]': '300' },
             stub: fetchStub,
         });
 
-        const { searchParams } = new URL(fetchStub.getCall(0).args[0] as string);
-        expect(searchParams.getAll('country')).to.deep.equal(['US', 'GB']);
+        expect(sentBody(fetchStub, 0)).to.deep.equal({
+            filters: { adam_id: 1_668_337_467, categories: ['generic'], country: 'US' },
+        });
 
-        const statusIndex = stdout.indexOf('Status: ready');
-        const countIndex = stdout.indexOf('Keywords Count: 1');
-        expect(statusIndex).to.be.greaterThan(-1);
-        expect(countIndex).to.be.greaterThan(statusIndex);
-        expect(stdout).to.contain('Brand Terms: calm, calm app');
-        expect(stdout).to.contain('Text: calm');
+        expect(stdout).to.contain('Preparation: ready');
+        expect(stdout).to.contain('Hidden Existing: 2');
+        expect(stdout).to.contain('Text: meditation app\nCategory: generic\nRelevance: 90');
+        expect(stdout).to.contain('Competitors: Headspace');
+        expect(stdout).to.contain('Page 1 of 1 (1 total)');
     });
 
-    it('keywords recommend maps --type competitor onto the competitor-brand route and reports no competitors', async () => {
-        fetchStub = mockFetch([{ pools: [] }]);
-        const { stdout } = await runCommand('asa keywords recommend --adam-id 1668337467 --type competitor');
+    it('keywords recommend maps --type brand onto my_brand and sends no categories without --type', async () => {
+        fetchStub = mockFetch([SUGGESTIONS_RESPONSE]);
+
+        await runCommand('asa keywords recommend --adam-id 1668337467 --country US --type brand');
+        await runCommand('asa keywords recommend --adam-id 1668337467 --country US');
+
+        expect(sentBody(fetchStub, 0)).to.deep.equal({
+            filters: { adam_id: 1_668_337_467, categories: ['my_brand'], country: 'US' },
+        });
+
+        expect(sentBody(fetchStub, 1)).to.deep.equal({ filters: { adam_id: 1_668_337_467, country: 'US' } });
+
+        assertFetch({
+            base: ASA_API_BASE,
+            callIndex: 1,
+            method: 'POST',
+            path: '/keyword-suggestions/keywords/',
+            query: { 'page[number]': '1', 'page[size]': '100' },
+            stub: fetchStub,
+        });
+    });
+
+    it('keywords recommend maps --type competitor onto the competitors route and lists the competitors', async () => {
+        fetchStub = mockFetch([
+            {
+                ...SUGGESTIONS_RESPONSE,
+                competitors: [{ adam_id: 111, icon_url: null, name: 'Headspace', status: 'ready' }],
+            },
+        ]);
+
+        const { stdout } = await runCommand('asa keywords recommend --adam-id 1668337467 --country GB --type competitor');
 
         assertFetch({
             base: ASA_API_BASE,
             callIndex: 0,
-            method: 'GET',
-            path: '/keyword-recommendations/competitor-brand/',
-            query: { adam_id: '1668337467' },
+            method: 'POST',
+            path: '/keyword-suggestions/competitors/keywords/',
             stub: fetchStub,
         });
 
-        const { searchParams } = new URL(fetchStub.getCall(0).args[0] as string);
-        expect(searchParams.getAll('country')).to.deep.equal([]);
-        expect(stdout).to.contain('No competitors selected for this app yet');
+        expect(sentBody(fetchStub, 0)).to.deep.equal({ filters: { adam_id: 1_668_337_467, country: 'GB' } });
+        expect(stdout).to.contain('Competitors:\nAdam ID: 111\nName: Headspace\nStatus: ready');
     });
 
-    it('keywords recommend prints competitor pools with a header, blank line and separator', async () => {
+    it('keywords recommend hints at a re-read while the preparation is in progress', async () => {
         fetchStub = mockFetch([
             {
-                pools: [
-                    {
-                        competitor_adam_id: 111,
-                        keywords: [
-                            {
-                                adam_id: 111,
-                                country: 'US',
-                                median_organic_rank: 5,
-                                popularity: 40,
-                                score: 0.5,
-                                source: 'organic',
-                                text: 'headspace',
-                            },
-                        ],
-                        status: 'ready',
-                    },
-                    { competitor_adam_id: 222, keywords: [], status: 'empty' },
-                ],
+                ...SUGGESTIONS_RESPONSE,
+                keywords: [],
+                preparation: { ...SUGGESTIONS_RESPONSE.preparation, status: 'in_progress' },
             },
         ]);
 
-        const { stdout } = await runCommand('asa keywords recommend --adam-id 1668337467 --type competitor');
+        const { stdout } = await runCommand('asa keywords recommend --adam-id 1668337467 --country US');
 
-        expect(stdout).to.contain('Competitor Adam ID: 111\nStatus: ready\nKeywords Count: 1\n\nCountry: US');
-        expect(stdout).to.contain('===');
-        expect(stdout).to.not.contain('\nAdam ID:');
-    });
-
-    it('keywords recommend hints at a retry for a pool that is still building', async () => {
-        fetchStub = mockFetch([{ keywords: [], status: 'building' }]);
-        const { stdout } = await runCommand('asa keywords recommend --adam-id 1668337467 --type generic');
-
-        expect(stdout).to.contain('Status: building');
-        expect(stdout).to.contain('retry in about a minute');
+        expect(stdout).to.contain('Preparation: in_progress');
+        expect(stdout).to.contain('read again in 30–60 seconds');
+        expect(stdout).to.contain('No keywords on this page.');
     });
 
     it('keywords recommend --json prints the raw snake_case DTO unchanged', async () => {
-        const payload = { keywords: [], status: 'empty' };
-        fetchStub = mockFetch([payload]);
+        fetchStub = mockFetch([SUGGESTIONS_RESPONSE]);
 
-        const { stdout } = await runCommand('asa keywords recommend --adam-id 1668337467 --type generic --json');
+        const { stdout } = await runCommand('asa keywords recommend --adam-id 1668337467 --country US --json');
 
-        expect(JSON.parse(stdout)).to.deep.equal(payload);
+        expect(JSON.parse(stdout)).to.deep.equal(SUGGESTIONS_RESPONSE);
     });
 
-    it('keywords recommend refuses a non-numeric adam id and a bad country before the network', async () => {
-        fetchStub = mockFetch([{ keywords: [], status: 'empty' }]);
-        const badId = await runCommand('asa keywords recommend --adam-id abc --type generic');
-        const badCountry = await runCommand('asa keywords recommend --adam-id 1 --type generic --country USA');
-        const badType = await runCommand('asa keywords recommend --adam-id 1 --type organic');
+    it('keywords recommend refuses a bad adam id, country or type before the network', async () => {
+        fetchStub = mockFetch([SUGGESTIONS_RESPONSE]);
+        const badId = await runCommand('asa keywords recommend --adam-id abc --country US');
+        const noCountry = await runCommand('asa keywords recommend --adam-id 1');
+        const badCountry = await runCommand('asa keywords recommend --adam-id 1 --country USA');
+        const twoCountries = await runCommand('asa keywords recommend --adam-id 1 --country US --country GB');
+        const badType = await runCommand('asa keywords recommend --adam-id 1 --country US --type organic');
 
         expect(badId.error?.message).to.contain('--adam-id');
         expect(badId.error?.oclif?.exit).to.equal(2);
+        expect(noCountry.error?.message).to.contain('Missing required flag country');
         expect(badCountry.error?.message).to.contain('--country');
+        expect(twoCountries.error?.message).to.contain('--country');
         expect(badType.error?.message).to.contain('--type');
         expect(fetchStub.callCount).to.equal(0);
     });
