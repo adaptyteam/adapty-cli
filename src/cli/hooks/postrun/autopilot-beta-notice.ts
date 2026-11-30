@@ -6,7 +6,7 @@ import type { Hook } from '@oclif/core';
 export const OPT_OUT_ENV_VAR = 'ADAPTY_NO_AUTOPILOT_NOTICE';
 
 /** The one line to change when the beta opens to everyone or the way to join changes. */
-export const JOIN_LINE = 'To join the beta, write to your Adapty manager.';
+export const JOIN_LINE = 'Connect it yourself: adapty asa budget-autopilot enroll';
 
 const AUTOPILOT_TOPICS = ['asa:budget-autopilot:', 'asa:keyword-autopilot:'];
 const NOTICE_FILE = 'autopilot-notice.json';
