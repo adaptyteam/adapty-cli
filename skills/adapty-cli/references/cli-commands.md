@@ -351,7 +351,7 @@ adapty flows copy FLOW_UUID --app SOURCE_APP_UUID --to-app TARGET_APP_UUID --jso
   Errors: `target_app_not_available` (no access to the app, or an app of another company), `target_app_is_source_app`
   (use `flows duplicate`; the `hint` says so).
 - **Dashboard words.** "Duplicate as draft" is `restore`; "Duplicate as new flow" and "Duplicate flow" are
-  `duplicate`; "Copy to app..." is `copy --to-app`.
+  `duplicate`; "Duplicate to another app" is `copy --to-app`.
 - **Errors** (exit 4, the server text, then the next step): `flow_config_conflict` (somebody changed the draft:
   list the versions again and retry), `flow_publishing` (wait until the publish ends), `flow_archived` (restore the
   flow from the archive in the dashboard first; list and view still work), `flow_draft_exists`,
