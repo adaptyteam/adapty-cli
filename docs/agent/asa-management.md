@@ -241,6 +241,8 @@ state and enroll or take off one keyword at a time.
 | `asa keyword-autopilot get <keyword-id>` | positional autopilot keyword id | One keyword's card: enrollment, current epoch (the span since the last bid change, with its spend and funnel counts) and its recent decisions. |
 | `asa keyword-autopilot enroll` | `--targeting-keyword`, `--target-cpp`; optional `--cap`, `--country`, `--aggressiveness` | Enrolls one Apple Ads keyword. `--targeting-keyword` is the **targeting keyword id** (`internal_id`) from `asa keywords list`, not an autopilot keyword id. |
 | `asa keyword-autopilot unenroll <keyword-id>` | positional autopilot keyword id | Takes the keyword off the autopilot. |
+| `asa keyword-autopilot status` | none | Whether the keyword autopilot is on and in which mode: `enabled`, `dry_run` (the stored choice), `mode` (`dry_run` / `live`, the effective mode), `effective_enabled`, `live_available`, `settings_updated_at`, `settings_updated_by`. |
+| `asa keyword-autopilot update` | at least one of `--enable` / `--disable` (mutually exclusive), `--mode` (`dry_run` / `live`) | Turns the keyword autopilot on or off and sets the mode. See below. |
 | `asa keyword-autopilot decisions` | optional `--date-from`, `--date-to`, `--keyword`, `--severity` (`action` / `alert`, repeatable), `--limit` (default `100`, max `500`), `--offset` (max `10000`) | The decisions the autopilot made (bid changes, pauses, alerts), newest first. Each carries `text.title`, `text.saw`, `text.why` and `text.decision`, plus `bid_from` / `bid_to` or `status_from` / `status_to` where they apply. `--keyword` takes an autopilot keyword id. |
 | `asa keyword-autopilot report` | optional `--date-from`, `--date-to` (`YYYY-MM-DD`) | Per keyword for a date window: the Apple text, status, tier and the outcome numbers. The table view is a summary; `--json` carries the whole report with the daily rows. Heavy, see below and [Request budgets](#request-budgets). |
 
@@ -268,9 +270,26 @@ multi-country campaign, an app without Adapty data and a country without enough 
 budgets or ad group bids. A bid or pause done by hand in Apple Ads is noticed at the next daily run: a new bid is
 adopted and the autopilot continues from it; a keyword you paused leaves the autopilot (`enabled: false`,
 `disabled_reason: external_pause`) and stays out after you resume it. The autopilot skips ad groups under a custom
-product page A/B test. You cannot read or switch whether the keyword autopilot runs live or in dry run. When it is
-live, bid changes can start at the next run after enrolling. Decisions of a dry run end with "(dry run: not sent to
-Apple)" and still change `status` in these commands, so `status` alone does not prove what happened in Apple Ads.
+product page A/B test. Read whether the keyword autopilot runs live or in dry run with `asa keyword-autopilot status`, switch it with
+`asa keyword-autopilot update`. A company starts in dry run and switches to Live on its own. When it is live, bid
+changes can start at the next run after enrolling. Decisions of a dry run end with "(dry run: not sent to Apple)".
+
+**Dry run and Live.** In dry run nothing is sent to Apple Ads. A pause decided in dry run is only logged: the keyword
+does not become `paused` and stays under review, so the same decision can repeat at the next runs. Stage, tier and the
+test window still advance in dry run, and the test window counts from enrollment. After switching to Live the next runs
+send their decisions to Apple Ads, and nothing from dry run is replayed. The keyword and the budget autopilot are
+separate switches: setting one does not change the other.
+
+**`update` (keyword).** Passing no flag exits 2. The settings are `enabled` and the mode; `status` shows `dry_run`
+(the stored choice, `false` means stored Live) and `mode` (effective: it reads `dry_run` while the autopilot is off or
+`live_available` is `false`). A company that never changed its settings has `enabled: true`, `dry_run: true`.
+`--enable` / `--disable` keep the stored mode, `--mode` alone keeps the stored on or off. The command reads `status`,
+fills in the half you did not pass and works out the requested state. There is no "not connected" state for keywords.
+
+- the requested state equals the current one: "Nothing to change: the keyword autopilot is already set this way." (exit 0), nothing sent;
+- the result would be Live (on and `live`) and `live_available` is `false`: error, exit 1, nothing sent;
+- the result is Live: a warning on stderr that Live changes keyword bids and can pause keywords and never resumes one it
+  paused; then, like every write, the request is printed and confirmed.
 
 **Status** (`status`, the keyword's stage):
 
@@ -332,6 +351,7 @@ switch it.
 | Command | Flags | Notes |
 |---|---|---|
 | `asa budget-autopilot status` | none | State of the company: `enrolled`, `enabled`, `dry_run` (the stored choice), `mode` (`dry_run` / `live`, the effective mode), `live_available`, last weekly run, next run and guard check, managed campaigns, open decisions and spend guard alerts of the last 7 days. |
+| `asa budget-autopilot enroll` | none | Connects the company to the budget autopilot: on, in dry run. If the company is already connected it says so and sends nothing, whatever its state (off or Live). |
 | `asa budget-autopilot update` | at least one of `--enable` / `--disable` (mutually exclusive), `--mode` (`dry_run` / `live`) | Turns it on or off and sets the mode. See below. |
 | `asa budget-autopilot fronts` | optional `--campaign-group`, `--adam-id` | The campaigns the autopilot manages or has excluded, with budgets, pending changes and exclusions. Not paginated. |
 | `asa budget-autopilot decisions` | optional `--date-from`, `--date-to`, `--campaign`, `--campaign-group`, `--adam-id`, `--severity`, `--decision-kind`, `--execution-status` (the last three repeatable), `--limit` (default `20`, max `200`), `--offset` (max `10000`) | Budget transfers, skips and spend guard pauses, newest first, for a time window. |
@@ -341,6 +361,9 @@ switch it.
 **Not connected.** A company that is not connected to the budget autopilot gets `enrolled: false` from `status` (and
 the line "The company is not connected to the budget autopilot."), with `enabled: false`, `mode: dry_run` and
 `live_available: false`. `update` then has nothing to update: it stops with an error (exit 1) and sends nothing.
+Connect it with `asa budget-autopilot enroll`: it always connects in dry run (on, nothing written to Apple Ads), asks
+for confirmation like every write and prints the status; campaigns are picked at the next weekly run. Go Live later with
+`update --mode live`. The keyword autopilot is a separate switch.
 
 **Dry run and Live.** `dry_run` (the dashboard calls it Preview) plans the weekly run and records decisions, but
 writes nothing to Apple Ads and locks no campaign; its decisions end with "(dry run: not sent to Apple)" and have
@@ -362,7 +385,7 @@ what switches between `dry_run` and `live`. Before `--enable`, read `dry_run`: i
 first unless Live is what the user wants. The command reads `status`, fills in the half you did not pass from `enabled`
 and `dry_run`, and works out the requested state:
 
-- the company is not connected: error, exit 1, nothing sent;
+- the company is not connected: error, exit 1, nothing sent, pointing at `asa budget-autopilot enroll`;
 - the requested state equals the current one: it says "Nothing to change: the budget autopilot is already set this way."
   and sends nothing (exit 0);
 - the result would be Live (on and `live`) and `live_available` is `false`: error, exit 1, nothing sent;
@@ -446,9 +469,9 @@ Every `asa` command is rate limited per company, not per token:
 | `keywords list` | 30/min, burst 5 per 10s, its own 2-concurrent pool, 60s server timeout |
 | `keywords recommend` | 10/min, one in-flight `brand`/`generic` rebuild at a time, `Retry-After: 5` on `cli_analytics_busy` |
 | `change-history list` / `get` | 30/min, burst 5 per 10 s, one request in flight per company (`Retry-After: 5` on `cli_analytics_busy`), 50s server timeout (`504 cli_read_timeout`); an Apple 429 comes back as `429 cli_upstream_rate_limited` with Apple's `Retry-After`; an ad account the CLI cannot read (revoked token, org no longer linked, Apple 403/404) is `403 cli_ad_account_unreadable` |
-| autopilot reads (`keyword-autopilot list` / `get` / `decisions`, `budget-autopilot status` / `fronts` / `decisions`) | 120/min, the same shared budget as the catalog reads |
+| autopilot reads (`keyword-autopilot list` / `get` / `decisions` / `status`, `budget-autopilot status` / `fronts` / `decisions`) | 120/min, the same shared budget as the catalog reads |
 | `keyword-autopilot report` | 6/min, one report in flight per company (`429 cli_analytics_busy` with `Retry-After: 5`), cancelled after 50s (`504 cli_read_timeout`, `Retry-After: 5`) |
-| all writes | 20/min, the five autopilot writes (`keyword-autopilot enroll` / `unenroll`, `budget-autopilot update` / `exclude` / `include`) included |
+| all writes | 20/min, the seven autopilot writes (`keyword-autopilot enroll` / `unenroll` / `update`, `budget-autopilot enroll` / `update` / `exclude` / `include`) included |
 | template conversion (`bulk-create --from-file`) | 10/min, one conversion at a time |
 | `whoami` | 60/min |
 
