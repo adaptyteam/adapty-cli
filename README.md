@@ -510,6 +510,35 @@ Refund Saver off does not cancel the Refund Saver add-on. The account owner mana
 dashboard. `readiness` names the store credentials that a store misses. The dates of `requests` and `metrics`
 are UTC days.
 
+### Stores
+
+```sh
+adapty stores status --app UUID
+adapty stores notification-urls --app UUID
+adapty stores app-store set --app UUID [--apple-app-id ID] [--in-app-purchase-key-file PATH|- --in-app-purchase-issuer-id ID --in-app-purchase-key-id ID] [--shared-secret-file PATH|-] [--promotional-offers-key-file PATH|- --promotional-offers-key-id ID] [--replace] [--yes]
+adapty stores app-store connect-key --app UUID --key-file PATH|- --issuer-id ID --key-id ID [--replace] [--yes]
+adapty stores app-store check --app UUID
+adapty stores app-store test-notification --app UUID
+adapty stores app-store test-result --app UUID --token TOKEN --requested-at TIME
+adapty stores play-store set --app UUID --service-account-key-file PATH|- [--replace] [--yes]
+adapty stores play-store topic --app UUID --topic projects/PROJECT/topics/TOPIC [--yes]
+adapty stores play-store check --app UUID
+adapty stores play-store test-notification --app UUID
+adapty stores play-store test-result --app UUID --requested-at TIME
+```
+
+`status` shows for each store the IDs of each key, whether it is set, the notification state and the next missing
+step. No answer holds a key. A key comes only from its file or from stdin (`-`), never from a flag value: a key given
+as a flag value is refused with exit 2, and the error does not print it. Adapty checks the In-App Purchase key, the
+App Store Connect API key and the Google service account key with Apple or Google before the save; when a check
+fails, nothing is saved. A Google key save also creates the Pub/Sub topic and the Adapty push subscription; the answer
+names the topic to paste into Play Console.
+
+The writes ask first; with `--json`, a pipe or the key on stdin they need `--yes` (exit 6 without it). A write over a
+stored key asks a second time and names the stored key, also with `--yes`; with no terminal it exits 6 unless
+`--replace --yes` is given. A replaced key cannot be restored. Every command but `status` and `notification-urls`
+needs edit rights.
+
 ### Migrations
 
 Manage migrations into Adapty: catalog, transactions and store events. The server provides the

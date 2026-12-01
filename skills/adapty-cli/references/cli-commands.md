@@ -850,6 +850,44 @@ adapty refund-saver requests --app APP_UUID --date-from 2026-10-01 --date-to 202
 - **Dates** are UTC days on the date the request was handled; a reversed range is an empty answer.
 - **Profile ID** is the Adapty profile ID (UUID), not the customer user ID.
 
+## Stores (`stores` topic)
+
+The store connection of one app: the status and its next missing step, the App Store and Google Play keys, the
+notification URLs, the key checks and the test notifications. Every command takes `--app`. No answer holds a key.
+The full agent guide is `docs/agent/stores.md` in the adapty-cli repository.
+
+| Command                                     | Required flags / notes                                                  |
+|---------------------------------------------|-------------------------------------------------------------------------|
+| `stores status`                             | `--app`; each key set or not with its IDs, the notification state and `next_step`; start here |
+| `stores notification-urls`                  | `--app`; the App Store server notification URL and the Google Play push URL |
+| `stores app-store set`                      | `--app`; at least one of `--apple-app-id`, `--in-app-purchase-key-file` (with `--in-app-purchase-issuer-id`, `--in-app-purchase-key-id`), `--shared-secret-file`, `--promotional-offers-key-file` (with `--promotional-offers-key-id`); `--replace`, `--yes` |
+| `stores app-store connect-key`              | `--app`, `--key-file`, `--issuer-id`, `--key-id`; `--replace`, `--yes`  |
+| `stores app-store check`                    | `--app`; a result for each stored App Store key; writes nothing         |
+| `stores app-store test-notification`        | `--app`; answers `pending` with `test_notification_token` and `requested_at`, or `not_received` with the `cause` |
+| `stores app-store test-result`              | `--app`, `--token`, `--requested-at`; `received`, `pending` or `not_received` with the `cause` |
+| `stores play-store set`                     | `--app`, `--service-account-key-file`; `--replace`, `--yes`; the answer names the topic to paste into Play Console |
+| `stores play-store topic`                   | `--app`, `--topic`; `--yes`; moves the Adapty push subscription to your topic |
+| `stores play-store check`                   | `--app`; the result of the stored Google key; writes nothing            |
+| `stores play-store test-notification`       | `--app`; publishes a test message to the topic; answers `requested_at`  |
+| `stores play-store test-result`             | `--app`, `--requested-at`; `received`, `pending` or `not_received`      |
+
+```sh
+adapty stores status --app APP_UUID --json
+adapty stores app-store set --app APP_UUID --in-app-purchase-key-file AuthKey_ABC123DEFG.p8 --in-app-purchase-issuer-id ISSUER_UUID --in-app-purchase-key-id ABC123DEFG --yes
+adapty stores play-store set --app APP_UUID --service-account-key-file service-account.json --yes
+```
+
+- **Keys come from files**: a key comes only from its file or from stdin (`-`), never from a flag value; a key given
+  as a flag value is refused with exit 2 and the error does not print it. Pass each key file by path and never print
+  its content.
+- **Confirmation**: the four writes ask first; with `--json`, a pipe or the key on stdin they exit 6 without `--yes`.
+- **Replace**: a write over a stored key asks a second time and names the stored key, also with `--yes`; with no
+  terminal it exits 6 with that text unless `--replace --yes`. Get a separate yes to the replacement first: a replaced
+  key cannot be restored.
+- **Edit rights**: every command but `status` and `notification-urls` needs edit rights (403
+  `edit_rights_required`, exit 3).
+- **Old server**: a server without the store routes gives exit 4 `stores_not_supported`; use the dashboard.
+
 ## Analytics (`analytics` topic)
 
 The analytics of one app as the Adapty dashboard shows them, from the Developer API with the same token. Read-only;
