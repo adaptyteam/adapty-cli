@@ -493,23 +493,23 @@ describe('flows versions', () => {
     describe('flows duplicate', () => {
         const copy = { id: NEW_FLOW, name: 'Onboarding_copy', published_flow_version_id: null, status: 'draft' };
 
-        it('without --version sends {} and prints the new flow id and name', async () => {
-            fetchStub = mockFetch([copy]);
+        const sameApp = [
+            { body: {}, line: `flows duplicate ${FLOW} ${APP}`, name: 'with no --version and no --to-app sends {} to /copy' },
+            { body: { flow_version_id: OLD }, line: `flows duplicate ${FLOW} ${APP} --version ${OLD}`, name: '--version sends the version id to /copy' },
+        ];
 
-            const { stdout } = await runCommand(`flows duplicate ${FLOW} ${APP}`);
+        for (const row of sameApp) {
+            it(`${row.name} and prints the new flow id and name`, async () => {
+                fetchStub = mockFetch([copy]);
 
-            expect(requestOf(fetchStub, 0).url).to.equal(`${BASE}${PATH}/copy/`);
-            expect(bodyOf(fetchStub, 0)).to.deep.equal({});
-            expect(stdout.trim()).to.equal(`New flow 'Onboarding_copy' (${NEW_FLOW}), not published.`);
-        });
+                const { stdout } = await runCommand(row.line);
 
-        it('--version sends the version id', async () => {
-            fetchStub = mockFetch([copy]);
-
-            await runCommand(`flows duplicate ${FLOW} ${APP} --version ${OLD}`);
-
-            expect(bodyOf(fetchStub, 0)).to.deep.equal({ flow_version_id: OLD });
-        });
+                expect(methods(fetchStub)).to.deep.equal(['POST']);
+                expect(requestOf(fetchStub, 0).url).to.equal(`${BASE}${PATH}/copy/`);
+                expect(bodyOf(fetchStub, 0)).to.deep.equal(row.body);
+                expect(stdout.trim()).to.equal(`New flow 'Onboarding_copy' (${NEW_FLOW}), not published.`);
+            });
+        }
 
         it('refuses a --version that is not a UUID, with no request', async () => {
             fetchStub = mockFetch([copy]);
@@ -521,9 +521,9 @@ describe('flows versions', () => {
         });
     });
 
-    describe('flows copy', () => {
+    describe('flows duplicate --to-app', () => {
         const TARGET = 'c3c3c3c3-0000-4000-8000-000000000005';
-        const copy = `flows copy ${FLOW} ${APP} --to-app ${TARGET}`;
+        const copy = `flows duplicate ${FLOW} ${APP} --to-app ${TARGET}`;
 
         const answer = (checklist: { kind: string; message: string }[]) =>
             ({ checklist, flow_id: NEW_FLOW, name: 'Onboarding', target_app_id: TARGET });
@@ -572,7 +572,7 @@ describe('flows versions', () => {
         });
 
         const sourceAppText = 'Choose another app. To copy a flow inside this app, use Duplicate.';
-        const duplicateHint = 'To copy a flow inside its app, run `adapty flows duplicate FLOW_ID --app <app>`.';
+        const duplicateHint = 'To copy a flow inside its app, run `adapty flows duplicate FLOW_ID --app <app>` with no --to-app.';
 
         const errors = [
             { code: 'target_app_not_available', hint: undefined, status: 404, text: 'The target app is not available.' },
@@ -621,8 +621,8 @@ describe('flows versions', () => {
         }
 
         const refused = [
-            { line: `flows copy ${FLOW} ${APP}`, name: 'with no --to-app' },
-            { line: `flows copy ${FLOW} ${APP} --to-app prod`, name: 'with a --to-app that is not a UUID' },
+            { line: `flows duplicate ${FLOW} ${APP} --to-app prod`, name: 'with a --to-app that is not a UUID' },
+            { line: `${copy} --version ${OLD}`, name: 'with --version, which the copy to another app does not take' },
         ];
 
         for (const row of refused) {
