@@ -583,7 +583,7 @@ Apple Retention Messaging: the message that Apple shows on the App Store cancel 
 | `retention-messaging realtime-url get` | The Adapty URL for Apple, one for both modes |
 | `retention-messaging realtime-url configure` | `--mode sandbox\|production`; asks (`--yes`). Reads the setup status first; when Apple has the URL of another server in that mode it warns: with no terminal it exits 6 also with `--yes`, unless `--replace-other-url` (give it only after a separate yes of the user) |
 | `retention-messaging performance-test start` | Sandbox only; no question. Then read `setup-status` until the test is passed or failed |
-| `retention-messaging messages list` | `--mode`; optional `--search`, `--type default\|promo`, `--state in_review\|live\|rejected\|inactive`, `--ordering`, `--page`, `--page-size`. Six lifetime metrics per message |
+| `retention-messaging messages list` | `--mode`; optional `--search`, `--type default\|promo`, `--state in_review\|live\|rejected\|inactive`, `--ordering`, `--page`, `--page-size`. Six metrics per message, over the last 12 months; the dashboard table counts its selected period, so its numbers can differ |
 | `retention-messaging messages get <message_id>` | The texts, image, bullet points, products and localizations |
 | `retention-messaging messages create` | `--mode`, `--file` (the message; a bullet point has `image_path`, never `image_index`), optional `--image`; asks in both modes (`--yes`) |
 | `retention-messaging messages update <message_id>` | `--name`, `--title`, `--body`, `--alt-text`, `--image`, `--remove-image`, `--file` (the change); asks (`--yes`) |
