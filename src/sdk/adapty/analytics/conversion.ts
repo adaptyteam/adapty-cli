@@ -7,6 +7,19 @@ import type { Issue } from '../../core/errors.js';
 /** A conversion id as the catalog lists it; the backend knows which ids exist and never maps one id to another pair. */
 export type ConversionId = string;
 
+/**
+ * The conversions whose `value` counts only the X rows whose period has ended: `value_to_finished` of `value_from`,
+ * with the unfinished rows apart. They are the renewal conversions (`paid-2period` to `4period-5period`) and
+ * `trial-paid`. Every other conversion is `value_to` of `value_from`.
+ */
+export const finishedRateConversions: ReadonlySet<ConversionId> = new Set([
+    '2period-3period',
+    '3period-4period',
+    '4period-5period',
+    'paid-2period',
+    'trial-paid',
+]);
+
 export type ConversionInput = ComparableQueryInput & GroupingInput & {
     conversionId: ConversionId;
 };

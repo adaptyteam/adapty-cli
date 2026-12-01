@@ -93,8 +93,11 @@ time zone.
   `Compared period: <from> – <to>`. The main numbers per command:
   - `chart`: `Total` (the group's `value`), then the value of each point.
   - `conversion`: `Conversion %`, `From`, `To`, then the rate of each point. For `paid-2period` to `4period-5period`
-    and `trial-paid`, `Conversion %` also counts the unfinished X rows, which the table leaves out (`--json` and
-    `--csv` give `value_from_unfinished` of each point), so it can differ from `To` of `From`.
+    and `trial-paid` an `Unfinished` column follows `To`: the unfinished X rows of the group, the sum of
+    `value_from_unfinished` over its points, which `Conversion %` leaves out; then `Converted (finished)`
+    (`value_to_finished`), the X rows of `From` that converted. `Conversion %` is `Converted (finished)` of `From`;
+    an older backend gives no `value_to_finished`: the column shows `—`, and `Conversion %` is then `To` of `From`,
+    which can be above 100%.
   - `funnel`: `Installs`, then the count of each step.
   - `retention`: `Subscribers` (the first period), then the count of each period.
   - `ltv`: `LTV`, `Cohort size`, then the LTV after each renewal or day.
