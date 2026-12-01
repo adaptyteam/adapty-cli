@@ -1040,6 +1040,7 @@ adapty asa keyword-autopilot list [--status paused --paused-code no_volume] [--e
 adapty asa keyword-autopilot get AUTOPILOT_KEYWORD_ID
 adapty asa keyword-autopilot enroll --targeting-keyword KEYWORD_UUID --target-cpp 12.50 [--cap 3] [--country US]
 adapty asa keyword-autopilot unenroll AUTOPILOT_KEYWORD_ID
+adapty asa keyword-autopilot eligibility --targeting-keyword KEYWORD_UUID [--targeting-keyword KEYWORD_UUID] [--target-cpp 12.50] [--country US]
 adapty asa keyword-autopilot status
 adapty asa keyword-autopilot update --mode live | --mode dry_run | --enable | --disable
 adapty asa keyword-autopilot decisions [--date-from 2026-09-01 --date-to 2026-09-07] [--keyword AUTOPILOT_KEYWORD_ID] [--severity alert]
@@ -1049,6 +1050,7 @@ adapty asa budget-autopilot enroll
 adapty asa budget-autopilot status
 adapty asa budget-autopilot update --mode live | --mode dry_run | --enable | --disable
 adapty asa budget-autopilot fronts [--campaign-group UUID] [--adam-id 123456]
+adapty asa budget-autopilot candidates
 adapty asa budget-autopilot decisions [--date-from 2026-09-01] [--severity critical] [--execution-status failed]
 adapty asa budget-autopilot exclude CAMPAIGN_UUID
 adapty asa budget-autopilot include CAMPAIGN_UUID

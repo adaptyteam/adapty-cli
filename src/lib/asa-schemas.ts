@@ -839,6 +839,54 @@ export type AsaBudgetAutopilotFrontsDTO = {
     items: AsaBudgetAutopilotFrontDTO[];
 };
 
+export type AsaBudgetAutopilotCandidateRowDTO = {
+    adam_id: number;
+    country_or_region: string;
+    cpp: null | string;
+    currency: null | string;
+    eligible_campaign_count: number;
+    eligible_keyword_count: number;
+    payers: number;
+    spend: string;
+    target_cpp: null | string;
+    target_cpp_reason: 'c_revised' | 'economics_unavailable' | 'no_funnel' | 'thin_cohort' | null;
+};
+
+export type AsaBudgetAutopilotCandidateCampaignDTO = {
+    adam_id: number;
+    campaign_id: string;
+    campaign_name: null | string;
+    campaign_type: null | string;
+    country_or_region: null | string;
+    cpp: null | string;
+    currency: null | string;
+    daily_budget: null | string;
+    eligible: boolean;
+    excluded: Record<string, unknown> | null;
+    monthly_budget: null | string;
+    payers: null | number;
+    skip_kind: null | string;
+    spend: null | string;
+};
+
+export type AsaBudgetAutopilotCandidatesDTO = {
+    campaigns: AsaBudgetAutopilotCandidateCampaignDTO[];
+    data_complete_through: string;
+    rows: AsaBudgetAutopilotCandidateRowDTO[];
+};
+
+export type AsaKeywordAutopilotEligibilityReason
+    = | 'already_enrolled' | 'app_not_linked' | 'autopilot_disabled' | 'country_required' | 'economics_unavailable' | 'not_found';
+
+export type AsaKeywordAutopilotEligibilityDTO = {
+    items: {
+        default_cap: null | string;
+        eligible: boolean;
+        reason: AsaKeywordAutopilotEligibilityReason | null;
+        targeting_keyword_internal_id: string;
+    }[];
+};
+
 type AsaBudgetAutopilotCampaignRef = {
     adam_id: null | number;
     campaign_group_id: null | string;

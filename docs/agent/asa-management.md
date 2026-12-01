@@ -240,6 +240,7 @@ state and enroll or take off one keyword at a time.
 | `asa keyword-autopilot list` | optional `--status` (repeatable), `--paused-code` (repeatable), `--enabled` / `--no-enabled`, `--page` (default `1`), `--page-size` (default `50`, max `200`) | Enrolled keywords, most recently updated first, with `status`, `tier`, `paused_code`, the Apple bid as last synced and the last decision. Each row's `internal_id` is the **autopilot keyword id** the other commands take. `--enabled` keeps the keywords the autopilot manages, `--no-enabled` the ones it does not manage: unenrolled, awaiting activation, or paused by you in Apple Ads; omit both for all. |
 | `asa keyword-autopilot get <keyword-id>` | positional autopilot keyword id | One keyword's card: enrollment, current epoch (the span since the last bid change, with its spend and funnel counts) and its recent decisions. |
 | `asa keyword-autopilot enroll` | `--targeting-keyword`, `--target-cpp`; optional `--cap`, `--country`, `--aggressiveness` | Enrolls one Apple Ads keyword. `--targeting-keyword` is the **targeting keyword id** (`internal_id`) from `asa keywords list`, not an autopilot keyword id. |
+| `asa keyword-autopilot eligibility` | `--targeting-keyword` (repeatable, 1 to 200); optional `--target-cpp`, `--country`, both applied to every keyword | Checks which keywords can be enrolled. Reads only and enrolls nothing, so there is no confirmation prompt. One line per keyword: `eligible`, or `not eligible` with a `reason`, and `default_cap` when it is returned. |
 | `asa keyword-autopilot unenroll <keyword-id>` | positional autopilot keyword id | Takes the keyword off the autopilot. |
 | `asa keyword-autopilot status` | none | Whether the keyword autopilot is on and in which mode: `enabled`, `dry_run` (the stored choice), `mode` (`dry_run` / `live`, the effective mode), `effective_enabled`, `live_available`, `settings_updated_at`, `settings_updated_by`. |
 | `asa keyword-autopilot update` | at least one of `--enable` / `--disable` (mutually exclusive), `--mode` (`dry_run` / `live`) | Turns the keyword autopilot on or off and sets the mode. See below. |
@@ -249,6 +250,11 @@ state and enroll or take off one keyword at a time.
 **Two ids.** `asa keyword-autopilot list` prints the autopilot keyword id (`internal_id`); `get`, `unenroll` and
 `decisions --keyword` take it. `asa keywords list` prints the targeting keyword id (`internal_id`, the Apple Ads
 keyword itself); only `enroll --targeting-keyword` takes it. Never pass one where the other is expected.
+
+**Checking before you enroll.** `asa keyword-autopilot eligibility` checks up to 200 keywords of at most 5 apps per call.
+`--targeting-keyword` is repeated once per keyword. `--target-cpp` and `--country` apply to every keyword. `--target-cpp` and `default_cap` are in the currency of the Apple Ads account, as for `enroll`. `default_cap`
+comes back only when a target is passed and the keyword is eligible. `eligible: true` is not a guarantee: enrollment
+also checks write access to the campaign's organization.
 
 **Enrolling.** `--target-cpp` is the target cost per paying user, a number in the currency of your Apple Ads account, which is
 the currency of the keyword's bid (`currency` in the answer); nothing is converted. It is the autopilot's `target_cpp`
@@ -354,6 +360,7 @@ switch it.
 | `asa budget-autopilot enroll` | none | Connects the company to the budget autopilot: on, in dry run. If the company is already connected it says so and sends nothing, whatever its state (off or Live). |
 | `asa budget-autopilot update` | at least one of `--enable` / `--disable` (mutually exclusive), `--mode` (`dry_run` / `live`) | Turns it on or off and sets the mode. See below. |
 | `asa budget-autopilot fronts` | optional `--campaign-group`, `--adam-id` | The campaigns the autopilot manages or has excluded, with budgets, pending changes and exclusions. Not paginated. |
+| `asa budget-autopilot candidates` | none | Per app and country: `target_cpp` (the recommended target cost per paying user, or `null` with `target_cpp_reason`), the observed `cpp`, `spend`, `payers` and the counts of eligible campaigns and keywords; then the campaigns. Slow, up to 45 seconds; see [Request budgets](#request-budgets). `target_cpp` is in USD. Works before the company is connected and writes nothing. |
 | `asa budget-autopilot decisions` | optional `--date-from`, `--date-to`, `--campaign`, `--campaign-group`, `--adam-id`, `--severity`, `--decision-kind`, `--execution-status` (the last three repeatable), `--limit` (default `20`, max `200`), `--offset` (max `10000`) | Budget transfers, skips and spend guard pauses, newest first, for a time window. |
 | `asa budget-autopilot exclude <campaign-id>` | positional campaign UUID (`internal_id` from `asa campaigns list`) | Stops the autopilot managing that campaign. |
 | `asa budget-autopilot include <campaign-id>` | positional campaign UUID | Lifts the exclusion. |
@@ -364,6 +371,18 @@ the line "The company is not connected to the budget autopilot."), with `enabled
 Connect it with `asa budget-autopilot enroll`: it always connects in dry run (on, nothing written to Apple Ads), asks
 for confirmation like every write and prints the status; campaigns are picked at the next weekly run. Go Live later with
 `update --mode live`. The keyword autopilot is a separate switch.
+
+**Recommended target.** `asa budget-autopilot candidates` gives, per app and country, Adapty's recommended target
+cost per paying user in `target_cpp`: what a paying user brings in over 180 days. The budget autopilot uses this value
+as its target. `target_cpp` comes from Adapty revenue data in USD and is not converted to the currency of the Apple Ads
+account; the row's `currency` is the currency of `spend` and `cpp` only. `cpp` is the observed cost per paying user over
+the 28 mature days that end at `data_complete_through`. `target_cpp` is `null` when there is no recommendation, and
+`target_cpp_reason` says why. The call is slow, up to 45 seconds, so call it once and do not poll. A 409 (too many
+campaigns), a 503 (the economics source did not answer in time) and a 429 show the server's message. When the user has
+no target of their own and the row's `currency` is USD, you may offer `target_cpp` as the target. Say what it is, show
+`cpp` next to it, and let the user confirm or change it. When `currency` is not USD, do not offer it as the target:
+show it as a USD reference, say it is not in the account currency, and ask the user for a target in the account
+currency. Never convert.
 
 **Dry run and Live.** `dry_run` (the dashboard calls it Preview) plans the weekly run and records decisions, but
 writes nothing to Apple Ads and locks no campaign; its decisions end with "(dry run: not sent to Apple)" and have
@@ -469,7 +488,8 @@ Every `asa` command is rate limited per company, not per token:
 | `keywords list` | 30/min, burst 5 per 10s, its own 2-concurrent pool, 60s server timeout |
 | `keywords recommend` | 10/min, one in-flight `brand`/`generic` rebuild at a time, `Retry-After: 5` on `cli_analytics_busy` |
 | `change-history list` / `get` | 30/min, burst 5 per 10 s, one request in flight per company (`Retry-After: 5` on `cli_analytics_busy`), 50s server timeout (`504 cli_read_timeout`); an Apple 429 comes back as `429 cli_upstream_rate_limited` with Apple's `Retry-After`; an ad account the CLI cannot read (revoked token, org no longer linked, Apple 403/404) is `403 cli_ad_account_unreadable` |
-| autopilot reads (`keyword-autopilot list` / `get` / `decisions` / `status`, `budget-autopilot status` / `fronts` / `decisions`) | 120/min, the same shared budget as the catalog reads |
+| autopilot reads (`keyword-autopilot list` / `get` / `decisions` / `status` / `eligibility`, `budget-autopilot status` / `fronts` / `decisions`) | 120/min, the same shared budget as the catalog reads |
+| `budget-autopilot candidates` | 6/min, one call in flight per company (`429 cli_analytics_busy` with `Retry-After: 5`), cut at 50s (`504 cli_read_timeout`); the autopilot's own 45s limit answers `503` first |
 | `keyword-autopilot report` | 6/min, one report in flight per company (`429 cli_analytics_busy` with `Retry-After: 5`), cancelled after 50s (`504 cli_read_timeout`, `Retry-After: 5`) |
 | all writes | 20/min, the seven autopilot writes (`keyword-autopilot enroll` / `unenroll` / `update`, `budget-autopilot enroll` / `update` / `exclude` / `include`) included |
 | template conversion (`bulk-create --from-file`) | 10/min, one conversion at a time |

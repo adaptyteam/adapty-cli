@@ -48,6 +48,54 @@ const DECISION = {
     text: { decision: 'Move 300 USD', saw: 'Cheap payers', title: 'Budget moved', why: 'Below target' },
 };
 
+const CANDIDATES = {
+    campaigns: [
+        {
+            adam_id: 1668337467,
+            campaign_id: TEST_RESOURCE_ID,
+            campaign_name: 'Brand US',
+            campaign_type: 'search',
+            country_or_region: 'US',
+            cpp: '14.20',
+            currency: 'USD',
+            daily_budget: '100.00',
+            eligible: false,
+            excluded: null,
+            monthly_budget: '3000.00',
+            payers: 12,
+            skip_kind: 'skipped_locked',
+            spend: '170.40',
+        },
+    ],
+    data_complete_through: '2026-11-22',
+    rows: [
+        {
+            adam_id: 1668337467,
+            country_or_region: 'US',
+            cpp: '14.20',
+            currency: 'USD',
+            eligible_campaign_count: 2,
+            eligible_keyword_count: 31,
+            payers: 12,
+            spend: '170.40',
+            target_cpp: '18.50',
+            target_cpp_reason: null,
+        },
+        {
+            adam_id: 1668337467,
+            country_or_region: 'DE',
+            cpp: null,
+            currency: 'EUR',
+            eligible_campaign_count: 1,
+            eligible_keyword_count: 4,
+            payers: 0,
+            spend: '20.00',
+            target_cpp: null,
+            target_cpp_reason: 'thin_cohort',
+        },
+    ],
+};
+
 const NO_CONTENT = { body: undefined, status: 204 };
 
 const unwrap = (stderr: string) => stderr.replaceAll(/\s*[›»]\s*/g, ' ').replaceAll(/\s+/g, ' ');
@@ -362,6 +410,38 @@ describe('asa budget-autopilot', () => {
 
             expect(error?.oclif?.exit).to.equal(2);
             expect(fetchStub.called).to.equal(false);
+        });
+    });
+
+    describe('candidates', () => {
+        it('reads the candidates and prints one line per app and country, then the campaigns', async () => {
+            fetchStub = mockFetch([CANDIDATES]);
+
+            const { stdout } = await runCommand('asa budget-autopilot candidates');
+
+            assertFetch({ base: ASA_API_BASE, callIndex: 0, method: 'GET', path: '/budget-autopilot/candidates/', stub: fetchStub });
+
+            expect(stdout).to.contain('Data complete through 2026-11-22.');
+            expect(stdout).to.contain('1668337467 US: target 18.50 USD; cost per paying user 14.20 USD; spend 170.40 USD; paying users 12; eligible campaigns 2; eligible keywords 31');
+            expect(stdout).to.contain('1668337467 DE: no target (thin_cohort)');
+            expect(stdout).to.contain('Brand US [1668337467 US]: not eligible (skipped_locked)');
+            expect(stdout).to.contain('spend 170.40 USD, paying users 12, cost per paying user 14.20 USD');
+        });
+
+        it('keeps --json unchanged', async () => {
+            fetchStub = mockFetch([CANDIDATES]);
+
+            const { stdout } = await runCommand('asa budget-autopilot candidates --json');
+
+            expect(JSON.parse(stdout)).to.deep.equal(CANDIDATES);
+        });
+
+        it('tells when there is nothing to show', async () => {
+            fetchStub = mockFetch([{ campaigns: [], data_complete_through: '2026-11-22', rows: [] }]);
+
+            const { stdout } = await runCommand('asa budget-autopilot candidates');
+
+            expect(stdout).to.contain('No apps or campaigns to show yet.');
         });
     });
 

@@ -259,6 +259,77 @@ describe('asa keyword-autopilot', () => {
         });
     });
 
+    describe('eligibility', () => {
+        const OTHER_ID = '22222222-2222-4222-8222-222222222222';
+
+        const ELIGIBILITY = {
+            items: [
+                { default_cap: '3.10', eligible: true, reason: null, targeting_keyword_internal_id: TEST_RESOURCE_ID },
+                { default_cap: null, eligible: false, reason: 'country_required', targeting_keyword_internal_id: OTHER_ID },
+            ],
+        };
+
+        it('posts one item per keyword with the shared target and country, without a confirmation', async () => {
+            fetchStub = mockFetch([ELIGIBILITY]);
+
+            const { stdout } = await runCommand(
+                `asa keyword-autopilot eligibility --targeting-keyword ${TEST_RESOURCE_ID} --targeting-keyword ${OTHER_ID} --target-cpp 12.50 --country us`,
+            );
+
+            assertFetch({
+                base: ASA_API_BASE,
+                callIndex: 0,
+                method: 'POST',
+                path: '/keyword-autopilot/keywords/eligibility/',
+                stub: fetchStub,
+            });
+
+            expect(sentBody(fetchStub, 0)).to.deep.equal({
+                items: [
+                    { country: 'US', target_cpp: '12.50', targeting_keyword_internal_id: TEST_RESOURCE_ID },
+                    { country: 'US', target_cpp: '12.50', targeting_keyword_internal_id: OTHER_ID },
+                ],
+            });
+
+            expect(stdout).to.contain(`${TEST_RESOURCE_ID}: eligible; default cap 3.10`);
+            expect(stdout).to.contain(`${OTHER_ID}: not eligible (country_required)`);
+        });
+
+        it('sends only the ids when the optional flags are absent and keeps --json unchanged', async () => {
+            fetchStub = mockFetch([ELIGIBILITY]);
+
+            const { stdout } = await runCommand(
+                `asa keyword-autopilot eligibility --json --targeting-keyword ${TEST_RESOURCE_ID}`,
+            );
+
+            expect(sentBody(fetchStub, 0)).to.deep.equal({
+                items: [{ targeting_keyword_internal_id: TEST_RESOURCE_ID }],
+            });
+
+            expect(JSON.parse(stdout)).to.deep.equal(ELIGIBILITY);
+        });
+
+        it('refuses no keyword, a bad UUID, over 200 keywords and a bad country before the network', async () => {
+            fetchStub = mockFetch([ELIGIBILITY]);
+            const many = Array.from({ length: 201 }, () => `--targeting-keyword ${TEST_RESOURCE_ID}`).join(' ');
+
+            const none = await runCommand('asa keyword-autopilot eligibility');
+            const uuid = await runCommand('asa keyword-autopilot eligibility --targeting-keyword nope');
+            const tooMany = await runCommand(`asa keyword-autopilot eligibility ${many}`);
+
+            const country = await runCommand(
+                `asa keyword-autopilot eligibility --targeting-keyword ${TEST_RESOURCE_ID} --country USA`,
+            );
+
+            expect(none.error?.oclif?.exit).to.equal(2);
+            expect(uuid.error?.oclif?.exit).to.equal(2);
+            expect(tooMany.error?.oclif?.exit).to.equal(2);
+            expect(tooMany.error?.message).to.contain('1 to 200');
+            expect(country.error?.message).to.contain('two-letter');
+            expect(fetchStub.called).to.equal(false);
+        });
+    });
+
     describe('unenroll', () => {
         it('posts without a body, accepts the 204 and prints one line', async () => {
             fetchStub = mockFetchSteps([NO_CONTENT]);
