@@ -16,7 +16,7 @@ answer with `--json`. No answer holds a key: a key is a set mark and its IDs.
 | `stores app-store check` | `--app` | Checks the stored App Store keys: one row each for the In-App Purchase key, the App Store Connect API key, the shared secret and the promotional offers key. Writes nothing. |
 | `stores app-store test-notification` | `--app` | Asks Apple to send a test App Store server notification. Answers `pending` with `test_notification_token` and `requested_at`, or `not_received` at once with the `cause`. Needs the In-App Purchase key. |
 | `stores app-store test-result` | `--app`, `--token`, `--requested-at` | The result of the test: `received`, `pending` (read again later, for a few minutes after the request) or `not_received` with the `cause`. |
-| `stores play-store set` | `--app`, `--service-account-key-file`; `--replace`, `--yes` | Writes the Google service account key after a Google check. Adapty creates a Pub/Sub topic and the Adapty push subscription in the project of the key; `play_store.notifications.topic` of the answer is the topic to paste into Play Console. Needs the Google bundle ID of the app. |
+| `stores play-store set` | `--app`, `--service-account-key-file`; `--replace`, `--yes` | Writes the Google service account key after a Google check. Adapty creates a Pub/Sub topic and the Adapty push subscription in the project of the key; `play_store.notifications.topic` of the answer is the topic to paste into Play Console. `topic_source` says where it comes from: `push_subscription` (read from Google now) or `adapty_created` (a fallback: Google could not be read, so after a topic write it can be out of date). Needs the Google bundle ID of the app. |
 | `stores play-store topic` | `--app`, `--topic`; `--yes` | Moves the Adapty push subscription of the app to a topic that you have (`projects/<project>/topics/<topic>`). Answers `topic` and `status`. |
 | `stores play-store check` | `--app` | Checks the stored Google service account key. Writes nothing. |
 | `stores play-store test-notification` | `--app` | Publishes a test message to the topic of the Adapty push subscription. Answers `pending` with `requested_at`, and a `note`. |
@@ -64,7 +64,7 @@ Bad input exits 2 before anything is sent. A server refusal exits 4 with its err
 - `store_unavailable` (503): Apple or Google did not answer; retry.
 - `store_key_already_set` (409): a key is stored and the write did not replace it.
 - `store_bundle_id_missing`: set the bundle ID of that store first (`adapty apps update`).
-- `store_key_not_set`: a test notification or a topic write needs a key that is not stored.
+- `store_key_not_set`: a test notification, a test result read or a topic write needs a key that is not stored.
 - `google_pubsub_permission_denied`: the service account may not create the topic or the push subscription.
 - `google_topic_not_found`, `google_topic_permission_denied`: the topic of `play-store topic` cannot be used.
 

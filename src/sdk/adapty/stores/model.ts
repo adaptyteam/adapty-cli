@@ -34,8 +34,17 @@ export type PlayStoreConnection = {
     bundle_id: null | string;
     /** The first missing step of Google Play, null when none is missing. */
     next_step: null | string;
-    /** `topic`: the topic that Adapty created on the key save, to paste into Play Console; null when none. */
-    notifications: { last_notification_at: null | string; topic: null | string; url: null | string };
+    /**
+     * `topic`: the topic of the Adapty push subscription, to set in Play Console. `topic_source`: `push_subscription`
+     * (read from Google now) or `adapty_created` (Google could not be read: the topic that Adapty created on the key
+     * save, which can be out of date after a topic write); both null when there is none.
+     */
+    notifications: {
+        last_notification_at: null | string;
+        topic: null | string;
+        topic_source: null | string;
+        url: null | string;
+    };
     /** `key_id` is the `private_key_id` of the key file. `valid` is null when no key is set. */
     service_account_key: { client_email: null | string; key_id: null | string; set: boolean; valid: boolean | null };
 };

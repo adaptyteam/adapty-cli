@@ -91,6 +91,18 @@ const appStoreLines = (store: AppStoreConnection, app: string): string[] => [
     `  ${nextStep(store.next_step, app)}`,
 ];
 
+/** A topic that Adapty could not read from Google now is a fallback, and says so. */
+const topicLine = ({ topic, topic_source: source }: PlayStoreConnection['notifications']): string => {
+    if (topic === null) {
+        return 'none';
+    }
+
+    return source === 'adapty_created'
+        ? `${topic} (fallback: the topic that Adapty created on the key save; Google could not be read now, `
+        + 'so after a topic write it can be out of date)'
+        : `${topic} (read from the push subscription)`;
+};
+
 const playStoreLines = (store: PlayStoreConnection, app: string): string[] => {
     const key = store.service_account_key;
 
@@ -99,7 +111,7 @@ const playStoreLines = (store: PlayStoreConnection, app: string): string[] => {
         `  Bundle ID: ${store.bundle_id ?? 'not set'}`,
         `  Service account key: ${key.set ? `set (private_key_id ${key.key_id ?? 'unknown'}, ${key.client_email ?? 'no email'}), ${validity(key.valid)}` : 'not set'}`,
         `  Push URL: ${store.notifications.url ?? 'none'}`,
-        `  Topic for Play Console: ${store.notifications.topic ?? 'none'}`,
+        `  Topic for Play Console: ${topicLine(store.notifications)}`,
         `  Last notification: ${time(store.notifications.last_notification_at)}`,
         `  ${nextStep(store.next_step, app)}`,
     ];

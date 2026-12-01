@@ -34,7 +34,12 @@ const status = (stored: { asc?: string; google?: string; iap?: string; secret?: 
     play_store: {
         bundle_id: 'com.example.app',
         next_step: 'google_service_account_key',
-        notifications: { last_notification_at: null, topic: null, url: 'https://example.test/google/webhook/t/' },
+        notifications: {
+            last_notification_at: null,
+            topic: null as null | string,
+            topic_source: null as null | string,
+            url: 'https://example.test/google/webhook/t/',
+        },
         service_account_key: stored.google === undefined
             ? { client_email: null, key_id: null, set: false, valid: null }
             : { client_email: 'x@p.iam.gserviceaccount.com', key_id: stored.google, set: true, valid: true },
@@ -366,6 +371,57 @@ describe('stores', () => {
 
         expect(writes(fetchStub).map(request => `${request.method} ${request.path} ${String(request.body)}`))
             .to.deep.equal([`PUT ${BASE}/play-store/topic/ {"topic":"${topic}"}`]);
+    });
+
+    // external: the topic line of `status` says whether the topic was read from Google now or is the fallback
+    describe('status shows where the Play Console topic comes from', () => {
+        const topic = 'projects/p/topics/adapty-t';
+
+        const rows: { id: string; shows: string; source: null | string; topic: null | string }[] = [
+            { id: 'push_subscription', shows: `${topic} (read from the push subscription)`, source: 'push_subscription', topic },
+            { id: 'adapty_created', shows: `${topic} (fallback: the topic that Adapty created`, source: 'adapty_created', topic },
+            { id: 'no topic', shows: 'Topic for Play Console: none', source: null, topic: null },
+        ];
+
+        for (const row of rows) {
+            it(row.id, async () => {
+                const answer = status({ google: 'g1' });
+
+                answer.play_store.notifications.topic = row.topic;
+                answer.play_store.notifications.topic_source = row.source;
+                fetchStub = serve([{ body: answer }]);
+
+                const { error, stdout } = await runCli(['stores', 'status', '--app', APP]);
+
+                expect(error, 'error').to.equal(undefined);
+                expect(stdout).to.contain(row.shows);
+            });
+        }
+    });
+
+    // external: a Play test request and its result read on an app with no Google key exit 4 with the server code
+    describe('play-store test commands with no Google key', () => {
+        const refusal = {
+            error_code: 'store_key_not_set',
+            errors: { google_service_account_key: ['`google_service_account_key` is not set. Write it first, then retry.'] },
+            status_code: 400,
+        };
+
+        const rows: string[][] = [
+            ['play-store', 'test-notification'],
+            ['play-store', 'test-result', '--requested-at', '2026-12-01T10:00:00Z'],
+        ];
+
+        for (const args of rows) {
+            it(args[1] ?? '', async () => {
+                fetchStub = serve([{ body: refusal, status: 400 }]);
+
+                const { error } = await runCli(['stores', ...args, '--app', APP]);
+
+                expect(error?.oclif?.exit, 'exit').to.equal(exitCode.api);
+                expect(error?.message).to.contain('google_service_account_key: `google_service_account_key` is not set');
+            });
+        }
     });
 
     // external: storesCall: a server without the store routes answers 404 with no code; the CLI says that it does
