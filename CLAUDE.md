@@ -44,7 +44,8 @@ src/
                      # funnel/ (get, values — the screen funnel of one flow version, --csv is the dashboard CSV from the server;
                      # implementation in src/cli/commands/flows/funnel);
                      # versions/ (list, get, preview, rename, restore — the version history; restore asks before it
-                     # replaces a draft, --yes needs --expected-updated-at); duplicate (a copy as a new flow);
+                     # replaces a draft, --yes needs --expected-updated-at); duplicate (a copy as a new flow;
+                     # --to-app: a copy as a new unpublished flow in another app, with a checklist);
                      # implementation in src/cli/commands/flows/versions and src/cli/commands/flows/duplicate.ts
                      # publish — refreshes the _meta.fonts copy of a config that names a custom font, saves it
                      # when it changed, then publishes; implementation in src/cli/commands/flows/publish, the rule
