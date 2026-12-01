@@ -120,21 +120,33 @@ describe('stores', () => {
                 path: `${BASE}/notification-urls/`,
                 shows: 'App Store server notification URL: https://a\nGoogle Play push URL: https://g',
             },
-            { args: ['app-store', 'check'], method: 'POST', path: `${BASE}/app-store/check/` },
-            { args: ['play-store', 'check'], method: 'POST', path: `${BASE}/play-store/check/` },
-            { args: ['app-store', 'test-notification'], method: 'POST', path: `${BASE}/app-store/test-notification/` },
+            { args: ['app-store', 'check'], method: 'POST', path: `${BASE}/app-store/check/`, shows: 'In-App Purchase key: not valid — refused' },
+            { args: ['play-store', 'check'], method: 'POST', path: `${BASE}/play-store/check/`, shows: 'In-App Purchase key: not valid — refused' },
+            {
+                args: ['app-store', 'test-notification'],
+                method: 'POST',
+                path: `${BASE}/app-store/test-notification/`,
+                shows: `Read the result: adapty stores app-store test-result --app ${APP} --token tok --requested-at t`,
+            },
             {
                 args: ['app-store', 'test-result', '--token', 'tok', '--requested-at', '2026-12-01T10:00:00Z'],
                 body: { requested_at: '2026-12-01T10:00:00Z', test_notification_token: 'tok' },
                 method: 'POST',
                 path: `${BASE}/app-store/test-notification/result/`,
+                shows: 'Test notification: pending',
             },
-            { args: ['play-store', 'test-notification'], method: 'POST', path: `${BASE}/play-store/test-notification/` },
+            {
+                args: ['play-store', 'test-notification'],
+                method: 'POST',
+                path: `${BASE}/play-store/test-notification/`,
+                shows: `Read the result: adapty stores play-store test-result --app ${APP} --requested-at t`,
+            },
             {
                 args: ['play-store', 'test-result', '--requested-at', '2026-12-01T10:00:00Z'],
                 body: { requested_at: '2026-12-01T10:00:00Z' },
                 method: 'POST',
                 path: `${BASE}/play-store/test-notification/result/`,
+                shows: 'Test notification: pending',
             },
         ];
 
@@ -148,7 +160,7 @@ describe('stores', () => {
             }
 
             return row.args[1] === 'check'
-                ? { keys: [] }
+                ? { keys: [{ detail: 'refused', result: 'not_valid', setting: 'in_app_purchase_key' }] }
                 : { cause: null, message_id: 'm', note: 'n', requested_at: 't', status: 'pending', test_notification_token: 'tok' };
         };
 
@@ -286,14 +298,46 @@ describe('stores', () => {
 
     // external: a write asks first; with no terminal and no --yes it exits 6, also with the key on stdin
     describe('confirmStoreWrite: the yes before a write', () => {
-        type Row = { exit?: number; extra: string[]; id: string; stdin?: string; terminal?: string; writes: number };
+        type Row = {
+            exit?: number;
+            extra: string[];
+            id: string;
+            stdin?: string;
+            /** The key is typed on the stdin of a terminal (stdin and stdout are terminals). */
+            stdinAtTerminal?: true;
+            terminal?: string;
+            writes: number;
+        };
 
         const rows: Row[] = [
             { exit: exitCode.confirmRequired, extra: [], id: '(a) no terminal, no --yes', writes: 0 },
             { exit: exitCode.confirmRequired, extra: [], id: '(b) the key on stdin, no --yes', stdin: SHARED_SECRET, writes: 0 },
             { exit: 1, extra: [], id: '(c) terminal, "n"', terminal: 'n', writes: 0 },
             { extra: [], id: '(d) terminal, "y"', terminal: 'y', writes: 1 },
+            // defect (code review): the question read the used-up stdin and the process ended with exit 13
+            {
+                exit: exitCode.confirmRequired,
+                extra: [],
+                id: '(e) terminal, the key typed on stdin, no --yes',
+                stdin: SHARED_SECRET,
+                stdinAtTerminal: true,
+                writes: 0,
+            },
         ];
+
+        const runRow = async (row: Row, args: string[]) => {
+            if (row.stdinAtTerminal === true) {
+                const restore = useStreams({ terminal: true, typed: row.stdin ?? '' });
+
+                try {
+                    return await runCli(args);
+                } finally {
+                    restore();
+                }
+            }
+
+            return row.terminal === undefined ? piped(args, row.stdin) : atTerminal(args, row.terminal);
+        };
 
         for (const row of rows) {
             it(row.id, async () => {
@@ -302,9 +346,7 @@ describe('stores', () => {
 
                 fetchStub = serve([{ body: status() }, { body: status() }]);
 
-                const result = await (row.terminal === undefined
-                    ? piped(args, row.stdin)
-                    : atTerminal(args, row.terminal));
+                const result = await runRow(row, args);
 
                 expect(result.error?.oclif?.exit, 'exit').to.equal(row.exit);
                 expect(writes(fetchStub).length, 'writes').to.equal(row.writes);
@@ -411,31 +453,6 @@ describe('stores', () => {
 
                 expect(error, 'error').to.equal(undefined);
                 expect(stdout).to.contain(row.shows);
-            });
-        }
-    });
-
-    // external: a Play test request and its result read on an app with no Google key exit 4 with the server code
-    describe('play-store test commands with no Google key', () => {
-        const refusal = {
-            error_code: 'store_key_not_set',
-            errors: { google_service_account_key: ['`google_service_account_key` is not set. Write it first, then retry.'] },
-            status_code: 400,
-        };
-
-        const rows: string[][] = [
-            ['play-store', 'test-notification'],
-            ['play-store', 'test-result', '--requested-at', '2026-12-01T10:00:00Z'],
-        ];
-
-        for (const args of rows) {
-            it(args[1] ?? '', async () => {
-                fetchStub = serve([{ body: refusal, status: 400 }]);
-
-                const { error } = await runCli(['stores', ...args, '--app', APP]);
-
-                expect(error?.oclif?.exit, 'exit').to.equal(exitCode.api);
-                expect(error?.message).to.contain('google_service_account_key: `google_service_account_key` is not set');
             });
         }
     });

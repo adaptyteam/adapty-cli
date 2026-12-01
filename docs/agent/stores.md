@@ -10,7 +10,7 @@ answer with `--json`. No answer holds a key: a key is a set mark and its IDs.
 | Command | Flags | Notes |
 |---|---|---|
 | `stores status` | `--app` | For each store: the bundle ID, the IDs of each key and whether it is set, the notification state and `next_step` (null when the store is connected). Start here. |
-| `stores notification-urls` | `--app` | The App Store server notification URL and the Google Play push URL of the app. Set the App Store URL as the Production Server URL of App Store Server Notifications in App Store Connect. |
+| `stores notification-urls` | `--app` | The App Store server notification URL and the Google Play push URL of the app. Set the App Store URL as both the Production Server URL and the Sandbox Server URL of App Store Server Notifications (Version 2) in App Store Connect. |
 | `stores app-store set` | `--app`; at least one of `--apple-app-id`, `--in-app-purchase-key-file` (with `--in-app-purchase-issuer-id` and `--in-app-purchase-key-id`), `--shared-secret-file`, `--promotional-offers-key-file` (with `--promotional-offers-key-id`); `--replace`, `--yes` | Writes only the given settings. Adapty checks the In-App Purchase key with Apple (it needs the Apple bundle ID of the app) and the format of the shared secret and the promotional offers key; when a check fails, nothing is saved. Answers the status. |
 | `stores app-store connect-key` | `--app`, `--key-file`, `--issuer-id`, `--key-id`; `--replace`, `--yes` | Writes the App Store Connect API key after an Apple check. Answers the status. |
 | `stores app-store check` | `--app` | Checks the stored App Store keys: one row each for the In-App Purchase key, the App Store Connect API key, the shared secret and the promotional offers key. Writes nothing. |
@@ -47,7 +47,8 @@ from stdin. Never print the content of a key file, and never pass it in an argum
 ## Confirmation and replace
 
 `app-store set`, `app-store connect-key`, `play-store set` and `play-store topic` ask before the write. With `--json`,
-a pipe or the key on stdin nobody can answer: they send nothing and exit 6 unless `--yes` is given.
+a pipe or the key on stdin (also at a terminal: stdin is used up by the key) nobody can answer: they ask nothing, send
+nothing and exit 6 unless `--yes` is given; a replace then needs `--replace --yes`.
 
 A write over a key that is stored already needs a separate yes to the replacement, as a replaced key cannot be
 restored. In a terminal the CLI asks a second time and names the stored key (its key ID, the `private_key_id` of a

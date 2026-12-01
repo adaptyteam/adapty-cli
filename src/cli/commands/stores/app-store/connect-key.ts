@@ -7,7 +7,7 @@ import { AdaptyCommand } from '../../../base/adapty/index.js';
 import { storesCall } from '../../../errors/stores.js';
 import { appIdFlag } from '../../../input/app.js';
 import { yesFlag } from '../../../input/confirm.js';
-import { parseHidingValues, readSecret, refuseSecretValues, requiredSecretFileFlag, secretValueFlags } from '../../../input/secret.js';
+import { parseHidingValues, readSecret, readsStdin, refuseSecretValues, requiredSecretFileFlag, secretValueFlags } from '../../../input/secret.js';
 import { confirmStoreWrite, replaceFlag } from '../../../input/stores.js';
 import { renderStatus } from '../../../views/stores.js';
 
@@ -27,7 +27,8 @@ export default class StoresAppStoreConnectKey extends AdaptyCommand {
     static override description = 'The key comes only from its .p8 file or from stdin (-), never from a flag value. Adapty '
         + 'checks the key with Apple before the save; when Apple refuses it, nothing is saved. Asks before the write (--yes; '
         + 'exit 6 when nobody can answer). Over a stored key it asks a second time and names the stored key ID, also with '
-        + '--yes; with no terminal it sends nothing and exits 6 unless --replace is given. Needs edit rights.';
+        + '--yes; with no terminal it sends nothing and exits 6 unless --replace is given. A key on stdin counts as no '
+        + 'terminal: no question is asked. Needs edit rights.';
 
     static override examples = [
         '<%= config.bin %> stores app-store connect-key --app UUID --key-file AuthKey_ABC123DEFG.p8 --issuer-id ISSUER_UUID --key-id ABC123DEFG',
@@ -60,6 +61,7 @@ export default class StoresAppStoreConnectKey extends AdaptyCommand {
             effect: `Write the App Store Connect API key (issuer id ${input.issuerId}, key id ${input.keyId}) of app `
                 + `${flags.app}. Adapty checks it with Apple before the save.`,
             interactive: this.interactive,
+            keyOnStdin: readsStdin(flags['key-file']),
             replace: flags.replace,
             signal: this.signal,
             stored: storedKeys(status, ['app_store_connect_key']),

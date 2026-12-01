@@ -5,7 +5,7 @@ import { AdaptyCommand } from '../../../base/adapty/index.js';
 import { storesCall } from '../../../errors/stores.js';
 import { appIdFlag } from '../../../input/app.js';
 import { yesFlag } from '../../../input/confirm.js';
-import { parseHidingValues, readSecret, refuseSecretValues, requiredSecretFileFlag, secretValueFlags } from '../../../input/secret.js';
+import { parseHidingValues, readSecret, readsStdin, refuseSecretValues, requiredSecretFileFlag, secretValueFlags } from '../../../input/secret.js';
 import { confirmStoreWrite, replaceFlag } from '../../../input/stores.js';
 import { renderStatus } from '../../../views/stores.js';
 
@@ -24,7 +24,7 @@ export default class StoresPlayStoreSet extends AdaptyCommand {
         + 'service account may not create the topic or the subscription, nothing is saved. Needs the Google bundle ID of '
         + 'the app. Asks before the write (--yes; exit 6 when nobody can answer). Over a stored key it asks a second time '
         + 'and names its private_key_id, also with --yes; with no terminal it sends nothing and exits 6 unless --replace '
-        + 'is given. Needs edit rights.';
+        + 'is given. A key on stdin counts as no terminal: no question is asked. Needs edit rights.';
 
     static override examples = [
         '<%= config.bin %> stores play-store set --app UUID --service-account-key-file service-account.json',
@@ -54,6 +54,7 @@ export default class StoresPlayStoreSet extends AdaptyCommand {
             effect: `Write the Google service account key of app ${flags.app}. Adapty checks it with Google, then creates `
                 + 'the Pub/Sub topic and the Adapty push subscription in the project of the key.',
             interactive: this.interactive,
+            keyOnStdin: readsStdin(flags[FILE]),
             replace: flags.replace,
             signal: this.signal,
             stored: storedKeys(status, ['google_service_account_key']),

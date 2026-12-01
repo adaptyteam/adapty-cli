@@ -92,8 +92,16 @@ export const parseHidingValues = async <T>(parse: () => Promise<T>): Promise<T> 
 /** What a person pastes in place of the path of a key: a PEM block, a JSON key file, more than one line. */
 const looksLikeKey = (value: string): boolean => /-----BEGIN|PRIVATE KEY|[\n\r]/.test(value) || value.trimStart().startsWith('{');
 
+/** Whether one of the given key sources is stdin (`-`). */
+export const readsStdin = (...sources: (string | undefined)[]): boolean => sources.includes(STDIN);
+
 const readStdin = async (stdin: NodeJS.ReadableStream): Promise<string> => {
     const chunks: Buffer[] = [];
+
+    // At a terminal a silent wait looks like a hang: say what the command waits for
+    if ((stdin as { isTTY?: boolean }).isTTY === true) {
+        process.stderr.write('Reading the key from stdin: paste it, then press Ctrl+D on a new line.\n');
+    }
 
     for await (const chunk of stdin) {
         chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);

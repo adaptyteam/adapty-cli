@@ -534,7 +534,8 @@ App Store Connect API key and the Google service account key with Apple or Googl
 fails, nothing is saved. A Google key save also creates the Pub/Sub topic and the Adapty push subscription; the answer
 names the topic to paste into Play Console.
 
-The writes ask first; with `--json`, a pipe or the key on stdin they need `--yes` (exit 6 without it). A write over a
+The writes ask first; with `--json`, a pipe or the key on stdin (also at a terminal) they need `--yes` (exit 6 without
+it), and a replace needs `--replace --yes`. A write over a
 stored key asks a second time and names the stored key, also with `--yes`; with no terminal it exits 6 unless
 `--replace --yes` is given. A replaced key cannot be restored. Every command but `status` and `notification-urls`
 needs edit rights.

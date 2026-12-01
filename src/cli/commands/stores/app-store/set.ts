@@ -8,7 +8,7 @@ import { storesCall } from '../../../errors/stores.js';
 import { usageError } from '../../../errors.js';
 import { appIdFlag } from '../../../input/app.js';
 import { yesFlag } from '../../../input/confirm.js';
-import { parseHidingValues, readSecrets, refuseSecretValues, secretFileFlag, secretValueFlags } from '../../../input/secret.js';
+import { parseHidingValues, readSecrets, readsStdin, refuseSecretValues, secretFileFlag, secretValueFlags } from '../../../input/secret.js';
 import { confirmStoreWrite, replaceFlag } from '../../../input/stores.js';
 import { renderStatus } from '../../../views/stores.js';
 
@@ -71,8 +71,14 @@ const effectOf = (app: string, input: AppStoreSettingsInput): string => {
         input.promotionalOffersKey === undefined ? undefined : `promotional offers key (key id ${input.promotionalOffersKey.keyId})`,
     ].filter(Boolean);
 
-    return `Write the App Store settings of app ${app}: ${parts.join(', ')}. Adapty checks the In-App Purchase key with `
-        + 'Apple before the save; when a check fails, nothing of this write is saved.';
+    const checks = [
+        input.inAppPurchaseKey === undefined ? undefined : 'the In-App Purchase key with Apple',
+        input.sharedSecret === undefined ? undefined : 'the format of the shared secret',
+        input.promotionalOffersKey === undefined ? undefined : 'the format of the promotional offers key',
+    ].filter(Boolean);
+
+    return `Write the App Store settings of app ${app}: ${parts.join(', ')}.`
+        + (checks.length === 0 ? '' : ` Adapty checks ${checks.join(' and ')} before the save; when a check fails, nothing of this write is saved.`);
 };
 
 export default class StoresAppStoreSet extends AdaptyCommand {
@@ -83,7 +89,8 @@ export default class StoresAppStoreSet extends AdaptyCommand {
         + 'Adapty checks the In-App Purchase key with Apple (it needs the Apple bundle ID of the app) and the format of the '
         + 'shared secret and the promotional offers key; when a check fails, nothing is saved. Asks before the write '
         + '(--yes; exit 6 when nobody can answer). Over a stored key it asks a second time and names the stored key, also '
-        + 'with --yes; with no terminal it sends nothing and exits 6 unless --replace is given. Needs edit rights.';
+        + 'with --yes; with no terminal it sends nothing and exits 6 unless --replace is given. A key on stdin counts as '
+        + 'no terminal: no question is asked. Needs edit rights.';
 
     static override examples = [
         '<%= config.bin %> stores app-store set --app UUID --in-app-purchase-key-file AuthKey_ABC123DEFG.p8 '
@@ -124,6 +131,7 @@ export default class StoresAppStoreSet extends AdaptyCommand {
         const replace = await confirmStoreWrite({
             effect: effectOf(flags.app, input),
             interactive: this.interactive,
+            keyOnStdin: readsStdin(flags[IAP_FILE], flags[SECRET_FILE], flags[PROMO_FILE]),
             replace: flags.replace,
             signal: this.signal,
             stored: storedKeys(status, appStoreKeysOf(input)),

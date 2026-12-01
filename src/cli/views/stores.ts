@@ -37,7 +37,8 @@ export const describeStoredKey = ({ keyId, setting }: StoredKey): string => {
 const NEXT_STEPS: Readonly<Record<string, (app: string) => string>> = {
     apple_bundle_id: app => `set the Apple bundle ID: adapty apps update ${app} --apple-bundle-id BUNDLE_ID`,
     app_store_connect_key: app => `write the App Store Connect API key: adapty stores app-store connect-key --app ${app} --key-file PATH --issuer-id ID --key-id ID`,
-    app_store_server_notification_url: app => 'set the App Store notification URL as the Production Server URL in App Store Connect '
+    app_store_server_notification_url: app => 'set the App Store notification URL as both the Production and the Sandbox Server URL '
+        + '(Version 2) in App Store Connect '
         + `(adapty stores notification-urls --app ${app}), then send a test: adapty stores app-store test-notification --app ${app}`,
     google_bundle_id: app => `set the Google bundle ID: adapty apps update ${app} --google-bundle-id PACKAGE_NAME`,
     google_service_account_key: app => `write the service account key: adapty stores play-store set --app ${app} --service-account-key-file PATH`,

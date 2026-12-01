@@ -132,7 +132,7 @@ Custom paywall quickstarts:
 - Create subscription products in App Store Connect with IDs: `<list ios_product_ids>`
 - `adapty stores status --app <app_id>` shows what is missing (`next_step`)
 - In-App Purchase key: the user downloads the .p8 file in App Store Connect (Users and Access → Integrations → In-App Purchase); write it by path, never print it: `adapty stores app-store set --app <app_id> --in-app-purchase-key-file <path> --in-app-purchase-issuer-id <issuer_id> --in-app-purchase-key-id <key_id>`; the Apple App ID too with `--apple-app-id` → `https://adapty.io/docs/app-store-connection-configuration.md`
-- Server notifications: `adapty stores notification-urls --app <app_id>`; the user sets the App Store URL as the Production Server URL in App Store Connect → App Information → App Store Server Notifications; then `adapty stores app-store test-notification --app <app_id>` and `adapty stores app-store test-result` until `received` → `https://adapty.io/docs/enable-app-store-server-notifications.md`
+- Server notifications: `adapty stores notification-urls --app <app_id>`; the user sets the App Store URL as both the Production Server URL and the Sandbox Server URL (Version 2) in App Store Connect → App Information → App Store Server Notifications; then `adapty stores app-store test-notification --app <app_id>` and `adapty stores app-store test-result` until `received` → `https://adapty.io/docs/enable-app-store-server-notifications.md`
 - If `adapty stores --help` fails (an older CLI), try `npx --yes adapty@latest stores --help` once; else say that the CLI does not support it yet and use the Adapty Dashboard → App settings → App Store
 
 **Option 3: Google side** — print checklist, then run the `adapty stores` steps (see "Stores" below):

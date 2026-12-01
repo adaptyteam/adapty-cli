@@ -881,7 +881,8 @@ adapty stores play-store set --app APP_UUID --service-account-key-file service-a
 - **Keys come from files**: a key comes only from its file or from stdin (`-`), never from a flag value; a key given
   as a flag value is refused with exit 2 and the error does not print it. Pass each key file by path and never print
   its content.
-- **Confirmation**: the four writes ask first; with `--json`, a pipe or the key on stdin they exit 6 without `--yes`.
+- **Confirmation**: the four writes ask first; with `--json`, a pipe or the key on stdin (also at a terminal) they exit 6 without `--yes`, and a replace
+  needs `--replace --yes`.
 - **Replace**: a write over a stored key asks a second time and names the stored key, also with `--yes`; with no
   terminal it exits 6 with that text unless `--replace --yes`. Get a separate yes to the replacement first: a replaced
   key cannot be restored.
