@@ -21,8 +21,9 @@ import { csvNotice } from '../../views/analytics/segments.js';
 import type { ConversionInput, ConversionResponse } from '../../../sdk/adapty/index.js';
 
 export default class AnalyticsConversion extends AdaptyCommand {
-    static override description = 'Read one conversion of the analytics of an app (install → trial, trial → paid, ...): '
-        + 'the rate in percent with its two counts, per point and per group, the total first';
+    static override description = `Read one conversion of the analytics of an app (install → trial, trial → paid, ...): the rate in percent with its counts, per point and per group, the total first
+
+value: the rate in percent, value_to of value_from. For the renewal conversions (paid-2period to 4period-5period) and trial-paid, it is value_to_finished of value_from: value_from counts the X rows whose period has ended, value_to_finished those of them that converted. value_to counts the conversions over all X rows, finished or not, also over the value_from_unfinished rows (a point field) that have not ended yet. For every other conversion value_to_finished equals value_to. Each point, group, total (data) and data.compare has value_to_finished, so its value comes from its own counts; its counts are 0, not null, when the compared period has no rows (an older backend can still give null). An older backend gives no value_to_finished: its value is value_to of value_from. For the renewal conversions and trial-paid a rate over several groups is the summed value_to_finished of the summed value_from.`;
 
     static override examples = [
         '<%= config.bin %> analytics conversion --app APP_UUID --conversion trial-paid --date-from 2026-07-01 --date-to 2026-09-30',
