@@ -1,9 +1,11 @@
 import { storedKeys } from '../../../../sdk/adapty/index.js';
+import { validateGoogleKey } from '../../../../sdk/adapty/stores/index.js';
+import { assertValid } from '../../../../sdk/core/validation.js';
 import { AdaptyCommand } from '../../../base/adapty/index.js';
 import { storesCall } from '../../../errors/stores.js';
 import { appIdFlag } from '../../../input/app.js';
 import { yesFlag } from '../../../input/confirm.js';
-import { readSecret, refuseSecretValues, requiredSecretFileFlag, secretValueFlags } from '../../../input/secret.js';
+import { parseHidingValues, readSecret, refuseSecretValues, requiredSecretFileFlag, secretValueFlags } from '../../../input/secret.js';
 import { confirmStoreWrite, replaceFlag } from '../../../input/stores.js';
 import { renderStatus } from '../../../views/stores.js';
 
@@ -11,7 +13,7 @@ import type { StoreConnectionStatus } from '../../../../sdk/adapty/index.js';
 
 const FILE = 'service-account-key-file';
 
-const VALUE_FLAGS = { 'key': FILE, 'private-key': FILE, 'service-account-key': FILE };
+const VALUE_FLAGS = { 'api-key': FILE, 'key': FILE, 'private-key': FILE, 'secret': FILE, 'service-account-key': FILE };
 
 export default class StoresPlayStoreSet extends AdaptyCommand {
     static override summary = 'Write the Google service account key of an app';
@@ -38,11 +40,14 @@ export default class StoresPlayStoreSet extends AdaptyCommand {
     };
 
     async run(): Promise<StoreConnectionStatus> {
-        const { flags } = await this.parse(StoresPlayStoreSet);
+        const { flags } = await parseHidingValues(() => this.parse(StoresPlayStoreSet));
 
         refuseSecretValues(flags, VALUE_FLAGS);
 
         const serviceAccountKey = await readSecret(FILE, flags[FILE]);
+
+        assertValid(validateGoogleKey({ serviceAccountKey }));
+
         const status = await storesCall(() => this.adapty.stores.status(flags.app));
 
         const replace = await confirmStoreWrite({

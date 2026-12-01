@@ -114,7 +114,12 @@ describe('stores', () => {
 
         const rows: Row[] = [
             { args: ['status'], method: 'GET', path: `${BASE}/`, shows: 'Next step: write the In-App Purchase key' },
-            { args: ['notification-urls'], method: 'GET', path: `${BASE}/notification-urls/` },
+            {
+                args: ['notification-urls'],
+                method: 'GET',
+                path: `${BASE}/notification-urls/`,
+                shows: 'App Store server notification URL: https://a\nGoogle Play push URL: https://g',
+            },
             { args: ['app-store', 'check'], method: 'POST', path: `${BASE}/app-store/check/` },
             { args: ['play-store', 'check'], method: 'POST', path: `${BASE}/play-store/check/` },
             { args: ['app-store', 'test-notification'], method: 'POST', path: `${BASE}/app-store/test-notification/` },
@@ -247,6 +252,17 @@ describe('stores', () => {
                 id: 'a key with a newline in place of the path',
             },
             { args: ['play-store', 'set', '--service-account-key-file', `{"private_key": "${VALUE}"}`], id: 'a JSON key in place of the path' },
+            { args: ['app-store', 'set', `--app-store-connect-key=${VALUE}`], id: 'the App Store Connect key on app-store set' },
+            { args: ['app-store', 'set', `--secret=${VALUE}`], id: 'a hidden key-like name' },
+            { args: ['app-store', 'set', `--no-such-flag=${VALUE}`], id: 'an unknown flag with a value' },
+            { args: ['app-store', 'set', `--no-such-flag=${VALUE}`, '--json'], id: 'an unknown flag with a value, with --json' },
+            { args: ['app-store', 'set', `-----${VALUE}`], id: 'a key that starts with dashes, as a PEM line does' },
+            {
+                args: ['app-store', 'connect-key', '--key-file', 'x', '--issuer-id', ISSUER, '--key-id', 'K', VALUE],
+                id: 'a stray argument',
+            },
+            { args: ['play-store', 'topic', '--topic', 'projects/p/topics/t', VALUE], id: 'a stray argument of play-store topic' },
+            { args: ['app-store', 'set', '--apple-app-id', ''], id: 'an empty Apple App ID, before the status read' },
             { args: ['play-store', 'set', '--service-account-key-file', 'x', '--service-account-key', VALUE], id: 'the value flag of the Google key' },
             { args: ['app-store', 'set', '--shared-secret-file', `/no/such/dir/${VALUE}`], id: 'a path with no file' },
         ];

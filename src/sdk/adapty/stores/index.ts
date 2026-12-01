@@ -1,5 +1,5 @@
 export { stores } from './resource.js';
-export { appStoreKeysOf, storedKeys } from './write.js';
+export { appStoreKeysOf, storedKeys, validateAppStoreSettings, validateConnectKey, validateGoogleKey } from './write.js';
 export type {
     AppStoreConnection,
     AppStoreTestNotification,

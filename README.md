@@ -496,8 +496,8 @@ The API can refuse `on` with 409 (exit 4). A refusal changes nothing; read `erro
 
 - `refund_saver_addon_inactive`: the Refund Saver add-on is not active for this account; ask the account owner to
   turn it on in Billing in the Adapty dashboard, then retry.
-- `refund_saver_apple_credentials_invalid`: the Apple credentials of this account do not work; fix them in App
-  settings in the Adapty dashboard, then retry.
+- `refund_saver_apple_credentials_invalid`: the Apple credentials of this account do not work; check them with
+  `adapty stores app-store check`, write a working key with `adapty stores app-store connect-key`, then retry.
 - `refund_saver_addon_unavailable`: Refund Saver cannot be turned on for this account; do not retry, contact Adapty
   support.
 

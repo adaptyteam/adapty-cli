@@ -4,6 +4,7 @@ import { AdaptyCommand } from '../../../base/adapty/index.js';
 import { storesCall } from '../../../errors/stores.js';
 import { appIdFlag } from '../../../input/app.js';
 import { confirmAction, yesFlag } from '../../../input/confirm.js';
+import { parseHidingValues } from '../../../input/secret.js';
 import { renderTopic } from '../../../views/stores.js';
 
 import type { GoogleTopic } from '../../../../sdk/adapty/index.js';
@@ -25,7 +26,7 @@ export default class StoresPlayStoreTopic extends AdaptyCommand {
     };
 
     async run(): Promise<GoogleTopic> {
-        const { flags } = await this.parse(StoresPlayStoreTopic);
+        const { flags } = await parseHidingValues(() => this.parse(StoresPlayStoreTopic));
 
         await confirmAction({
             effect: `Move the Adapty push subscription of app ${flags.app} to the topic ${flags.topic}. Adapty then gets the `

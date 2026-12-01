@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import { Flags } from '@oclif/core';
+import { Errors, Flags } from '@oclif/core';
 
 import { errorCode, usageError } from '../errors.js';
 
@@ -41,6 +41,51 @@ export const refuseSecretValues = (flags: Record<string, unknown>, values: Recor
             throw usageError(`--${name} takes no key value: a key on the command line stays in the shell history. `
                 + `Give the path of the key file with --${fileFlag} PATH, or pipe it with --${fileFlag} -. Nothing was sent.`);
         }
+    }
+};
+
+const isStringList = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string');
+
+/** A flag name as a person types it; anything else (a PEM line starts with `-----`) can be a key: not printed. */
+const PLAIN_FLAG = /^-{1,2}[a-z][\da-z-]{0,63}$/i;
+
+/**
+ * oclif prints what was typed in two parse errors: an unknown flag with its `=value`, and an unexpected argument. In a
+ * command that takes a key, either one can be the key, so the error names only the plain flag names and counts the
+ * rest. Each other parse error names flags only and passes as it is.
+ */
+const withoutTypedValues = (error: unknown): unknown => {
+    if (!(error instanceof Errors.CLIError)) {
+        return error;
+    }
+
+    if ('flags' in error && isStringList(error.flags)) {
+        const names = [...new Set(error.flags.map(flag => flag.split('=')[0] ?? ''))];
+        const plain = names.filter(name => PLAIN_FLAG.test(name));
+        const hidden = names.length - plain.length;
+        const unprinted = `${hidden}${plain.length > 0 ? ' more' : ''} that ${hidden === 1 ? 'is' : 'are'} not printed`;
+        const listed = [...plain, ...(hidden > 0 ? [unprinted] : [])];
+
+        return usageError(`Nonexistent flag${names.length === 1 ? '' : 's'}: ${listed.join(', ')}. A value given to a flag is `
+            + 'not printed, as it can be a key; a key goes only by the path of its file or by stdin (-). See --help. Nothing was sent.');
+    }
+
+    if ('args' in error && isStringList(error.args)) {
+        const count = error.args.length;
+
+        return usageError(`${count} unexpected argument${count === 1 ? '' : 's'}, not printed, as ${count === 1 ? 'it' : 'one'} `
+            + 'can be a key; a key goes only by the path of its file or by stdin (-). See --help. Nothing was sent.');
+    }
+
+    return error;
+};
+
+/** `this.parse` of a command that takes a key: its parse errors never print a flag value or an argument. */
+export const parseHidingValues = async <T>(parse: () => Promise<T>): Promise<T> => {
+    try {
+        return await parse();
+    } catch (error) {
+        throw withoutTypedValues(error);
     }
 };
 

@@ -1,17 +1,25 @@
 import { Flags } from '@oclif/core';
 
 import { storedKeys } from '../../../../sdk/adapty/index.js';
+import { validateConnectKey } from '../../../../sdk/adapty/stores/index.js';
+import { assertValid } from '../../../../sdk/core/validation.js';
 import { AdaptyCommand } from '../../../base/adapty/index.js';
 import { storesCall } from '../../../errors/stores.js';
 import { appIdFlag } from '../../../input/app.js';
 import { yesFlag } from '../../../input/confirm.js';
-import { readSecret, refuseSecretValues, requiredSecretFileFlag, secretValueFlags } from '../../../input/secret.js';
+import { parseHidingValues, readSecret, refuseSecretValues, requiredSecretFileFlag, secretValueFlags } from '../../../input/secret.js';
 import { confirmStoreWrite, replaceFlag } from '../../../input/stores.js';
 import { renderStatus } from '../../../views/stores.js';
 
 import type { StoreConnectionStatus } from '../../../../sdk/adapty/index.js';
 
-const VALUE_FLAGS = { 'app-store-connect-key': 'key-file', 'key': 'key-file', 'private-key': 'key-file' };
+const VALUE_FLAGS = {
+    'api-key': 'key-file',
+    'app-store-connect-key': 'key-file',
+    'key': 'key-file',
+    'private-key': 'key-file',
+    'secret': 'key-file',
+};
 
 export default class StoresAppStoreConnectKey extends AdaptyCommand {
     static override summary = 'Write the App Store Connect API key of an app';
@@ -37,12 +45,15 @@ export default class StoresAppStoreConnectKey extends AdaptyCommand {
     };
 
     async run(): Promise<StoreConnectionStatus> {
-        const { flags } = await this.parse(StoresAppStoreConnectKey);
+        const { flags } = await parseHidingValues(() => this.parse(StoresAppStoreConnectKey));
 
         refuseSecretValues(flags, VALUE_FLAGS);
 
         const privateKey = await readSecret('key-file', flags['key-file']);
         const input = { issuerId: flags['issuer-id'], keyId: flags['key-id'], privateKey };
+
+        assertValid(validateConnectKey(input));
+
         const status = await storesCall(() => this.adapty.stores.status(flags.app));
 
         const replace = await confirmStoreWrite({

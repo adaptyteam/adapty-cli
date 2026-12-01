@@ -40,7 +40,8 @@ adapty stores play-store test-notification --app APP_UUID --json
 
 A key comes only from its file or from stdin (`-`), never from a flag value: a key on the command line stays in the
 shell history and in the process list. A key given as a flag value (`--shared-secret=...`, or a key in place of the
-path) is refused with exit 2 before any request, and the error does not print it. Only one key of a command can come
+path) is refused with exit 2 before any request, and the error does not print it. An unknown flag or an extra
+argument of a write is refused the same way: the error names the flag, never its value or the argument. Only one key of a command can come
 from stdin. Never print the content of a key file, and never pass it in an argument.
 
 ## Confirmation and replace
@@ -67,6 +68,13 @@ Bad input exits 2 before anything is sent. A server refusal exits 4 with its err
 - `store_key_not_set`: a test notification, a test result read or a topic write needs a key that is not stored.
 - `google_pubsub_permission_denied`: the service account may not create the topic or the push subscription.
 - `google_topic_not_found`, `google_topic_permission_denied`: the topic of `play-store topic` cannot be used.
+- `google_push_subscription_not_set`: `play-store test-notification` needs the Adapty push subscription; write the
+  Google key (or `play-store topic`) first.
+- `google_publish_forbidden`: the service account may not publish the test message to the topic; give it the Pub/Sub
+  Publisher role on the topic, then retry.
+- `app_store_test_notification_token_invalid`: Apple refused the `--token` of `app-store test-result`; give the token
+  that `app-store test-notification` answered.
+- `store_settings_nothing_to_write`: the write named no setting.
 
 A server that does not have the store routes yet answers 404: the CLI says that the server does not support the
 `stores` commands yet (exit 4, `stores_not_supported`); use the Adapty dashboard.

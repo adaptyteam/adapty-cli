@@ -1,12 +1,14 @@
 import { Flags } from '@oclif/core';
 
 import { appStoreKeysOf, storedKeys } from '../../../../sdk/adapty/index.js';
+import { validateAppStoreSettings } from '../../../../sdk/adapty/stores/index.js';
+import { assertValid } from '../../../../sdk/core/validation.js';
 import { AdaptyCommand } from '../../../base/adapty/index.js';
 import { storesCall } from '../../../errors/stores.js';
 import { usageError } from '../../../errors.js';
 import { appIdFlag } from '../../../input/app.js';
 import { yesFlag } from '../../../input/confirm.js';
-import { readSecrets, refuseSecretValues, secretFileFlag, secretValueFlags } from '../../../input/secret.js';
+import { parseHidingValues, readSecrets, refuseSecretValues, secretFileFlag, secretValueFlags } from '../../../input/secret.js';
 import { confirmStoreWrite, replaceFlag } from '../../../input/stores.js';
 import { renderStatus } from '../../../views/stores.js';
 
@@ -21,9 +23,12 @@ const SECRET_FILE = 'shared-secret-file';
 
 /** The names a person would try for a key value, and the file flag to use in their place. */
 const VALUE_FLAGS = {
+    'api-key': IAP_FILE,
     'in-app-purchase-key': IAP_FILE,
+    'key': IAP_FILE,
     'private-key': IAP_FILE,
     'promotional-offers-key': PROMO_FILE,
+    'secret': SECRET_FILE,
     'shared-secret': SECRET_FILE,
 };
 
@@ -102,7 +107,7 @@ export default class StoresAppStoreSet extends AdaptyCommand {
     };
 
     async run(): Promise<StoreConnectionStatus> {
-        const { flags } = await this.parse(StoresAppStoreSet);
+        const { flags } = await parseHidingValues(() => this.parse(StoresAppStoreSet));
 
         refuseSecretValues(flags, VALUE_FLAGS);
 
@@ -111,6 +116,9 @@ export default class StoresAppStoreSet extends AdaptyCommand {
         }
 
         const input = await settingsOf(flags);
+
+        assertValid(validateAppStoreSettings(input));
+
         const status = await storesCall(() => this.adapty.stores.status(flags.app));
 
         const replace = await confirmStoreWrite({
