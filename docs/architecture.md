@@ -111,10 +111,13 @@ can answer).
 
 `virtual-currencies/` is the apps shape: `create.ts`, `update.ts` (the read and both fields: the server clears the
 description on null), `mappings.ts` (the form of a mapping file, and the upsert body), `transactions.ts` (the ledger
-query, the profile address: exactly one of the profile id and the customer user id) and `resource.ts`. The update sends
+query, the profile address: exactly one of the profile id and the customer user id), `adjustment.ts` (the body and the
+idempotency key header of a manual credit or debit of one profile) and `resource.ts`. The update sends
 the `updated_at` of its read as `expected_updated_at`; the two mapping writes send `--expected-updated-at` when it is
 given (`--yes` needs it and then skips the read), else the `updated_at` of the read the user confirmed. A change in
-between is a 409. The create has no read and sends no token. No write is retried. The ledger lists page by cursor
+between is a 409. The create has no read and sends no token. The adjustment sends the caller's idempotency key (the
+command mints a UUID v4 when none is given and prints it to stderr before the send); a repeat with that key gives the
+first answer. No write is retried. The ledger lists page by cursor
 (`cursorPageFlags` in `cli/input/pagination.ts`), one page for each call.
 
 `flows`, `paywalls` and `placements` hold only `metrics` (`list`, `get` and `values`) for now (`flows` also holds `funnel`, below): the other operations of
@@ -126,7 +129,8 @@ analytics POSTs are never retried, like `attribution report`.
 
 `flows` also holds the read and the write of the builder config and the publish of `flows publish`. A config answer,
 read or write, that is not an object with the config and an integer `updated_at` is a `malformed_response`, and
-`requireWritableConfig` refuses to write back a read without `remote_configs`. Before the publish, `flow-fonts.ts`
+`requireWritableConfig` refuses to write back a read without `remote_configs`. A copy-to-app answer
+without the new flow or its `checklist` list is a `malformed_response` too, never an empty checklist. Before the publish, `flow-fonts.ts`
 rebuilds the `_meta.fonts` copy of a config from the app fonts, as the server's own refresh writes it
 (`refreshFlowFonts`); the command saves the config only when the copy changed (entries compare by family id, in any
 order). A reference it cannot match with certainty is a `FontReferenceIssue`: the reason, the reference and the family
@@ -357,7 +361,7 @@ resolve `../../base/adapty` to its index automatically. See
 | 3 | auth — no token, expired, or authorization refused |
 | 4 | api — the server rejected a well-formed request |
 | 5 | network — no whole answer came: the server was not reached, or the connection broke before the end of the answer body (a write can have gone through) |
-| 6 | confirm — nothing was done: the action cannot be undone and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `flows versions restore` over a draft, `flows versions get --output` over a file, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
+| 6 | confirm — nothing was done: the action cannot be undone and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `flows versions restore` over a draft, `flows versions get --output` over a file, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
 | 130 | cancelled — Ctrl+C (128 + SIGINT) |
 
 ### The `--json` contract

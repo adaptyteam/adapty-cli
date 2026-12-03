@@ -311,13 +311,14 @@ it is not published), the live version and the versions before them (`previous`)
 | `flows versions preview <flow_id> <version_id>` | `--app`; prints the link that opens the version on a test device |
 | `flows versions rename <flow_id> <version_id>` | `--app`, `--name` (`""` gives the "Version N" title again) |
 | `flows versions restore <flow_id> <version_id>` | `--app`; when the flow has a draft: a yes at the terminal, or `--yes` with `--expected-updated-at` |
-| `flows duplicate <flow_id>` | `--app`; optional `--version <version_id>` (the current version when omitted) |
+| `flows duplicate <flow_id>` | `--app`; optional `--version <version_id>` (the current version when omitted); optional `--to-app <app_id>` (another app of the same company, not with `--version`): a new unpublished flow there, with the checklist |
 
 ```sh
 adapty flows versions list FLOW_UUID --app APP_UUID --json
 adapty flows versions get FLOW_UUID VERSION_UUID --app APP_UUID --output version.json
 adapty flows versions restore FLOW_UUID VERSION_UUID --app APP_UUID --yes --expected-updated-at 1794219300000
 adapty flows duplicate FLOW_UUID --app APP_UUID --version VERSION_UUID
+adapty flows duplicate FLOW_UUID --app SOURCE_APP_UUID --to-app TARGET_APP_UUID --json
 ```
 
 - **Rows.** `list` gives every version in one answer (no pages), newest first: `title`, `state` (`draft`, `live`, `previous`), `publication_status`,
@@ -337,13 +338,24 @@ adapty flows duplicate FLOW_UUID --app APP_UUID --version VERSION_UUID
   the server answers `flow_version_not_found`.
 - **Duplicate.** A new flow "<name>_copy" with one unpublished draft; the source flow does not change. It works
   while the source publishes.
+- **Copy to another app.** `flows duplicate --to-app` makes a new unpublished flow with the source name in another app
+  of the same company, from the current version (`--version` is refused with it); the source flow does not change. `--json` gives `flow_id`, `name`,
+  `target_app_id` and `checklist` (items with `kind` and `message`: `products_removed`, `font_replaced`,
+  `font_not_in_source_app`, `font_import_failed`, `fonts_to_bundle`): show each item to the user before a publish.
+  The copy registers the custom fonts of the flow in the target app or reuses the ones there (`fonts list --app <target
+  app>` shows them); a font named by a `font_replaced`, `font_not_in_source_app` or `font_import_failed` item uses the
+  system font in the copy: upload that font to the target app or select another one.
+  Each call makes one more flow. After a network error (exit 5) the copy can exist: check
+  `flows list --app <target app>` before you run it again.
+  Errors: `target_app_not_available` (no access to the app, or an app of another company), `target_app_is_source_app`
+  (use `flows duplicate` with no `--to-app`; the `hint` says so).
 - **Dashboard words.** "Duplicate as draft" is `restore`; "Duplicate as new flow" and "Duplicate flow" are
-  `duplicate`.
+  `duplicate`; "Duplicate to another app" is `duplicate --to-app`.
 - **Errors** (exit 4, the server text, then the next step): `flow_config_conflict` (somebody changed the draft:
   list the versions again and retry), `flow_publishing` (wait until the publish ends), `flow_archived` (restore the
   flow from the archive in the dashboard first; list and view still work), `flow_draft_exists`,
   `flow_version_already_draft`, `flow_version_products_deleted`, `flow_version_not_found`, `flow_not_found`. In
-  `--json` the error has `error_code` and, for the first three, `hint`.
+  `--json` the error has `error_code` and, for the first three and `target_app_is_source_app`, `hint`.
 
 ## Segments
 
@@ -571,7 +583,7 @@ Apple Retention Messaging: the message that Apple shows on the App Store cancel 
 | `retention-messaging realtime-url get` | The Adapty URL for Apple, one for both modes |
 | `retention-messaging realtime-url configure` | `--mode sandbox\|production`; asks (`--yes`). Reads the setup status first; when Apple has the URL of another server in that mode it warns: with no terminal it exits 6 also with `--yes`, unless `--replace-other-url` (give it only after a separate yes of the user) |
 | `retention-messaging performance-test start` | Sandbox only; no question. Then read `setup-status` until the test is passed or failed |
-| `retention-messaging messages list` | `--mode`; optional `--search`, `--type default\|promo`, `--state in_review\|live\|rejected\|inactive`, `--ordering`, `--page`, `--page-size`. Six lifetime metrics per message |
+| `retention-messaging messages list` | `--mode`; optional `--search`, `--type default\|promo`, `--state in_review\|live\|rejected\|inactive`, `--ordering`, `--page`, `--page-size`. Six metrics per message, over the last 12 months; the dashboard table counts its selected period, so its numbers can differ |
 | `retention-messaging messages get <message_id>` | The texts, image, bullet points, products and localizations |
 | `retention-messaging messages create` | `--mode`, `--file` (the message; a bullet point has `image_path`, never `image_index`), optional `--image`; asks in both modes (`--yes`) |
 | `retention-messaging messages update <message_id>` | `--name`, `--title`, `--body`, `--alt-text`, `--image`, `--remove-image`, `--file` (the change); asks (`--yes`) |
@@ -609,16 +621,20 @@ The currencies of an app, the coins that each purchase of a product gives (the m
 | `virtual-currencies transactions list` | `--date-from`, `--date-to`; optional `--timezone`, `--currency-code`, `--operation`, `--feature`, `--sandbox`/`--no-sandbox`, `--page-size`, `--cursor`. One page, newest first |
 | `virtual-currencies profiles transactions list` | `--profile` or `--customer-user-id` (exactly one); optional `--date-from`, `--date-to` and the filters and page flags of `transactions list` |
 | `virtual-currencies profiles balances get` | `--profile` or `--customer-user-id` (exactly one). Balance, held, available and the coins that expire |
+| `virtual-currencies profiles transactions create` | `--profile` or `--customer-user-id` (exactly one), `--currency-code`, `--direction` (`credit` or `debit`), `--amount`, `--operation`, `--feature`; optional `--reference-id`, `--comment`, `--idempotency-key`; asks each time (`--yes`). A manual credit or debit of one profile in one currency |
 
 - **Mapping file.** A JSON array of full items: `{"product_id": "...", "product_type": "one-time", "credit_per_purchase": 30}` or `{"product_id": "...", "product_type": "subscription", "credit_per_cycle": 20, "expiring": false, "credit_on_trial_start": null}` (null: no coins on a trial). A file that is not a list with at least one object exits 2 with nothing sent.
 - **Questions and the token.** `create`, `mappings upsert` and `mappings delete` ask; the mapping writes read the currency first and show each product as new or old → new. With no terminal they exit 6 with that text and the `updated_at` of the read: show the text to the user, wait for a clear yes, then re-run with `--yes --expected-updated-at <updated_at>`. `--yes` without `--expected-updated-at` exits 6 with nothing sent. A currency changed after the read fails with 409 `virtual_currency_conflict` (exit 4): read it again and ask again.
 - **Lost answer.** No write is sent twice. After a network error or a 5xx, read the currency before you repeat: a repeat can give 409, 404 or the 400 of a used code although the first write passed.
+- **Adjustment.** `profiles transactions create` changes the coins of one profile: read the balances first (`profiles balances get`), show the user the profile and the change (for example `user-42: 40 → 50 GEMS, credit, adjustment`) and run it with `--yes` only after a clear yes; with no terminal and no `--yes` it exits 6 with that text and sends nothing. A credit takes the operation `reward`, `spend_reversal` or `adjustment`; a debit `reward_reversal`, `spend` or `adjustment`. A debit over the spendable balance fails with `insufficient_balance` (exit 4); a code that the app does not have with `unknown_currency` (exit 4). One profile for each call: it is not made for mass corrections.
+- **Idempotency key.** Each adjustment is sent with `--idempotency-key`, else a new UUID v4; stderr names the key before the send, and the answer (`idempotency_key` in `--json`) and each failure name it after. For one hour a repeat with the same key gives the first answer and writes nothing, also with other flags; the server does not compare them. After a lost answer (exit 5, or 4 on a 5xx) repeat the same command once with `--idempotency-key <key>`, never with a new key: a new key can write the coins twice. `idempotency_in_flight` (exit 4): wait a few seconds, then repeat with the same key.
 - **Pages.** The transaction lists give one page for each call. A page with more rows ends with `More rows:` and the command of the next page (the same flags and `--cursor`); `--json` has `meta.pagination.next_cursor` and `has_more`. A next page needs the same filters and time zone. For totals and trends use the virtual currency charts (`analytics catalog`): a chart leaves out each profile with a sandbox row, the list does not.
 
 ```sh
 adapty virtual-currencies get CURRENCY_UUID --app APP_UUID --json
 adapty virtual-currencies mappings upsert CURRENCY_UUID --app APP_UUID --file mappings.json --yes --expected-updated-at 1794219300000
 adapty virtual-currencies profiles balances get --app APP_UUID --customer-user-id user-42
+adapty virtual-currencies profiles transactions create --app APP_UUID --customer-user-id user-42 --currency-code GEMS --direction credit --amount 10 --operation adjustment --feature support --yes --json
 ```
 
 ## Feedback

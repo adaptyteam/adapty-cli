@@ -330,6 +330,7 @@ adapty flows versions preview FLOW_ID VERSION_ID --app UUID
 adapty flows versions rename FLOW_ID VERSION_ID --app UUID --name "Black Friday"
 adapty flows versions restore FLOW_ID VERSION_ID --app UUID [--yes --expected-updated-at MS]
 adapty flows duplicate FLOW_ID --app UUID [--version VERSION_ID]
+adapty flows duplicate FLOW_ID --app UUID --to-app TARGET_APP_UUID
 ```
 
 `list` shows every version in one answer (no pages): the title, the state (`draft`, `live` or `previous`), the date
@@ -350,6 +351,16 @@ duplicate it to a new flow first. `duplicate` makes a new flow "<name>_copy" wit
 content of `--version`, else of the current version. In the dashboard, "Duplicate as draft" is `restore` and
 "Duplicate as new flow" or "Duplicate flow" is `duplicate`. An archived flow can be listed and viewed only; restore
 it from the archive in the dashboard first.
+
+`duplicate --to-app` makes a new flow with the source name in another app of the same company ("Duplicate to another app"
+in the dashboard): one unpublished draft with the content of the current version (the draft, else the live one); the
+source flow does not change. It prints the new flow id, the target app and "not published", then each item to check
+before the publish (`kind` and text: removed products, replaced fonts, fonts to bundle); `--json` prints
+`{flow_id, name, target_app_id, checklist}`. An app the user cannot use, or an app of another company, gives "The
+target app is not available." (`target_app_not_available`, exit 4); the source app as the target gives
+`target_app_is_source_app`: use `duplicate` with no `--to-app` there. `--to-app` copies the current
+version and is refused with `--version` (exit 2, no request). Each call makes one more flow. After a network error (exit 5)
+the copy can exist: check `flows list --app TARGET_APP_UUID` before you run it again.
 
 #### Flow, paywall and placement metrics
 
@@ -714,6 +725,10 @@ adapty virtual-currencies profiles transactions list --app UUID (--profile UUID 
                                                      [--date-from YYYY-MM-DD] [--date-to YYYY-MM-DD] [filters as above]
                                                      [--page-size N] [--cursor CURSOR]
 adapty virtual-currencies profiles balances get --app UUID (--profile UUID | --customer-user-id ID)
+adapty virtual-currencies profiles transactions create --app UUID (--profile UUID | --customer-user-id ID)
+                                                       --currency-code CODE --direction credit|debit --amount N
+                                                       --operation OP --feature F [--reference-id ID] [--comment TEXT]
+                                                       [--idempotency-key UUID] [--yes]
 ```
 
 `--file` is a JSON array of full mapping items: `{product_id, product_type: "one-time", credit_per_purchase}` or
@@ -727,6 +742,21 @@ mapping writes read the currency first and send its `updated_at` as the token of
 `--expected-updated-at`, the `updated_at` that the user saw (exit 6 without it), and a currency changed after that read
 fails with 409 (exit 4). `update` does not ask: it reads the currency and sends a field you leave out as read. No write
 is sent twice: after a network error or a 5xx, read the currency before you repeat.
+
+`profiles transactions create` credits or debits the coins of one profile, in one currency: a manual balance
+adjustment, for a support case or a correction. It asks each time: in a terminal `Apply? [y/N]` after the profile and
+the change, with `--json`, a pipe or no terminal exit 6 unless `--yes`. `--amount` must be a whole number (exit 2
+otherwise); the other values are sent as given and the server checks them, the amount range too: a credit takes the
+operation `reward`, `spend_reversal` or `adjustment`, a debit `reward_reversal`, `spend` or `adjustment`; a debit stops
+at the spendable balance (`insufficient_balance`, exit 4), and a currency code that the app does not have is
+`unknown_currency` (exit 4). The ledger row keeps `--comment` and `--reference-id`.
+
+Each adjustment is sent with an idempotency key: `--idempotency-key`, else a new UUID v4. The key goes to stderr before
+the send and is named in the answer (`idempotency_key` in `--json`) and in each failure. For one hour a repeat with the
+same key gives the answer of the first write and writes nothing, also when the other flags differ; after that hour the
+same key writes again. The adjustment is never sent twice by the CLI: when its answer is lost (exit 5, or 4 on a 5xx),
+repeat the same command with `--idempotency-key` and the key of the failure, never with a new key. `idempotency_in_flight`
+(exit 4) means that the first write with the key still runs: wait, then repeat with the same key.
 
 The transaction lists give one page for each call, newest first. A page with more rows ends with `More rows:` and the
 command of the next page, with the same flags and `--cursor`; a next page needs the same filters and time zone. For
@@ -870,7 +900,7 @@ Keywords are always applied as a batch, at most 100 per call, and a partial reje
 ```sh
 adapty asa keywords list [--live-only]
 adapty asa keywords duplicates --app APP_UUID [--country US ...] [--ignore-match-type]  # same keyword in several ad groups / campaigns; max 500 groups
-adapty asa keywords recommend --adam-id 1668337467 --type brand|generic|competitor [--country US...]
+adapty asa keywords recommend --adam-id 1668337467 --country US [--type brand|generic|competitor] [--page 1] [--page-size 100]
 adapty asa keywords add --ad-group UUID --text "running shoes" --text "trail shoes" [--bid 1.20] [--match-type EXACT]
 adapty asa keywords add --ad-group UUID --from-file keywords.txt
 adapty asa keywords update KEYWORD_ID [KEYWORD_ID...] [--bid 2.00] [--status PAUSED]

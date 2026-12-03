@@ -4,7 +4,7 @@
  */
 export { validateChart } from './chart.js';
 export { validateCohort } from './cohort.js';
-export { validateConversion } from './conversion.js';
+export { finishedRateConversions, validateConversion } from './conversion.js';
 export { validateFunnel } from './funnel.js';
 export { validateLtv } from './ltv.js';
 export { periodTypes, periodUnits, revenueBases } from './model.js';

@@ -48,6 +48,7 @@ import type { RetryAttempt } from '../core/http/index.js';
 
 export { abTestStates, abTestTypes, stopContent } from './ab-tests/index.js';
 export {
+    finishedRateConversions,
     periodTypes,
     periodUnits,
     revenueBases,
@@ -133,7 +134,15 @@ export type { AuthApi, AuthUser, IssuedToken } from './auth/index.js';
 export type { FallbackInput, FallbackPlatform, FallbacksApi } from './fallbacks.js';
 export type { FeedbackApi, SendFeedbackInput, Sentiment } from './feedback/index.js';
 export type { FlowFunnelAnswer, FlowFunnelScreen, FlowFunnelStep } from './flow-funnel.js';
-export type { Flow, FlowConfig, FlowRemoteConfig, FlowsApi, WriteFlowConfigInput } from './flows.js';
+export type {
+    Flow,
+    FlowConfig,
+    FlowCopyChecklistItem,
+    FlowCopyToApp,
+    FlowRemoteConfig,
+    FlowsApi,
+    WriteFlowConfigInput,
+} from './flows.js';
 export type { FlowFontRefresh, FontReferenceIssue } from './flow-fonts.js';
 export type {
     AmbiguousFontFamily,
@@ -254,6 +263,8 @@ export type {
 export type { PageParams, Paginated, Pagination } from './pagination.js';
 export type { PlacementsApi } from './placements.js';
 export type {
+    Adjustment,
+    AdjustmentInput,
     Balance,
     Balances,
     CreateVirtualCurrencyInput,

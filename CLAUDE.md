@@ -44,7 +44,8 @@ src/
                      # funnel/ (get, values — the screen funnel of one flow version, --csv is the dashboard CSV from the server;
                      # implementation in src/cli/commands/flows/funnel);
                      # versions/ (list, get, preview, rename, restore — the version history; restore asks before it
-                     # replaces a draft, --yes needs --expected-updated-at); duplicate (a copy as a new flow);
+                     # replaces a draft, --yes needs --expected-updated-at); duplicate (a copy as a new flow;
+                     # --to-app: a copy as a new unpublished flow in another app, with a checklist);
                      # implementation in src/cli/commands/flows/versions and src/cli/commands/flows/duplicate.ts
                      # publish — refreshes the _meta.fonts copy of a config that names a custom font, saves it
                      # when it changed, then publishes; implementation in src/cli/commands/flows/publish, the rule
@@ -73,8 +74,10 @@ src/
                      # plugin or skills command. Implementation in src/cli/commands/skills
     access-levels/   # list, get, create, update
     virtual-currencies/ # list, get, create, update, mappings (upsert, delete), transactions list, profiles (transactions
-                     # list, balances get); create and the mapping writes ask (--yes; the mapping writes need
-                     # --expected-updated-at with --yes); the ledger lists page by --cursor, one page for each call.
+                     # list, transactions create, balances get); create, the mapping writes and the profile adjustment ask
+                     # (--yes; the mapping writes need --expected-updated-at with --yes); the adjustment sends an
+                     # idempotency key (--idempotency-key or a new one, on stderr before the send); the ledger lists page
+                     # by --cursor, one page for each call.
                      # Implementation in src/cli/commands/virtual-currencies, rules in src/sdk/adapty/virtual-currencies
     asa/             # Apple Search Ads: whoami, connect, orgs, apps, campaigns, ad-groups, keywords (incl. recommend, duplicates),
                      # negative-keywords, search-terms, ads, product-pages, creatives, automations, metrics,

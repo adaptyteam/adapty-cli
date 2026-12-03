@@ -1,3 +1,4 @@
+import { finishedRateConversions } from '../../../sdk/adapty/index.js';
 import { table } from '../table.js';
 
 import {
@@ -28,12 +29,11 @@ const asGiven: Format = (value) => {
 
 const money: Format = value => (typeof value === 'number' ? value.toFixed(2) : asGiven(value));
 
-/** One number of a group: its header and the segment field it shows. */
+/** One number of a group: its header and the segment field it shows, or how it is made from the segment. */
 type Column = {
-    field: string;
     format: Format;
     header: string;
-};
+} & ({ field: string } | { read: (segment: Segment) => unknown });
 
 export type HumanTable = {
     /** The numbers of a group after its title, the main value first. */
@@ -70,13 +70,29 @@ export const chartTable: HumanTable = {
     title: query => [['Chart', text(query.chart_id)].filter(part => part !== undefined).join(' '), text(query.revenue_basis), groupedBy(query)],
 };
 
+/** The unfinished X rows of a conversion group: a group has no such field, so the sum over its points. */
+const unfinishedOf = (segment: Segment): number => segment.values.reduce<number>((sum, point) => {
+    const unfinished = (point as Record<string, unknown>).value_from_unfinished;
+
+    return sum + (typeof unfinished === 'number' ? unfinished : 0);
+}, 0);
+
+/** The counts of a conversion whose rate counts only the finished X rows: the rows left out, then those converted. */
+const finishedRateColumns: Column[] = [
+    { format: asGiven, header: 'Unfinished', read: unfinishedOf },
+    { field: 'value_to_finished', format: asGiven, header: 'Converted (finished)' },
+];
+
 export const conversionTable: HumanTable = {
-    columns: () => [
+    // These conversions keep the unfinished rows out of the rate: the table shows them apart, and the rate is
+    // `Converted (finished)` of `From`
+    columns: query => [
         { field: 'value', format: asGiven, header: 'Conversion %' },
         { field: 'value_from', format: asGiven, header: 'From' },
         { field: 'value_to', format: asGiven, header: 'To' },
+        ...(finishedRateConversions.has(String(query.conversion_id)) ? finishedRateColumns : []),
     ],
-    omitted: 'the counts of each point (value_from, value_to, value_from_unfinished, has_unfinished)',
+    omitted: 'the counts of each point (value_from, value_to, value_to_finished, value_from_unfinished, has_unfinished)',
     points: () => asGiven,
     title: query => [['Conversion', text(query.conversion_id)].filter(part => part !== undefined).join(' '), groupedBy(query)],
 };
@@ -157,7 +173,7 @@ const tableOf = (spec: HumanTable, query: Query, segments: readonly Segment[]): 
 
     const rows = segments.map(segment => [
         formatValue(segment.title),
-        ...columns.map(column => column.format(fieldOf(segment, column.field))),
+        ...columns.map(column => column.format('read' in column ? column.read(segment) : fieldOf(segment, column.field))),
         ...[...points.keys()].map(id => format(fieldOf(segment.values.find(point => pointId(point) === id) ?? {}, 'value'))),
     ]);
 

@@ -74,6 +74,54 @@ const conversionAnswer = {
     meta: { ...meta, recommended_period: null },
 };
 
+// A renewal conversion: three January first periods have ended, two of them renewed; two November first periods
+// have not ended, one of them renewed early. The rate counts only the ended periods: 2 of 3. The group has no
+// unfinished field of its own: the human view sums it over the points.
+const renewalSegment = {
+    value: 66.7,
+    value_from: 3,
+    value_to: 3,
+    value_to_finished: 2,
+    values: [
+        { x: '2026-01-01', value: 66.7, value_from: 3, value_to: 2, value_to_finished: 2, value_from_unfinished: 0, has_unfinished: false },
+        { x: '2026-11-01', value: 0, value_from: 0, value_to: 1, value_to_finished: 0, value_from_unfinished: 2, has_unfinished: true },
+    ],
+};
+
+const renewalAnswer = {
+    data: {
+        value: 66.7,
+        value_from: 3,
+        value_to: 3,
+        value_to_finished: 2,
+        compare: null,
+        segments: [
+            { key: 'monthly', title: 'Monthly', is_total: false, ...renewalSegment },
+            { key: null, title: 'Conversion rate from paid to the 2nd period', is_total: true, ...renewalSegment },
+        ],
+    },
+    meta: { ...meta, recommended_period: null },
+};
+
+// The answer of an older backend: no value_to_finished on any level, and its rate is To of From, above 100% here.
+const olderTrialPaidSegment = {
+    value: 133.3,
+    value_from: 3,
+    value_to: 4,
+    values: [{ x: '2026-07-01', value: 133.3, value_from: 3, value_to: 4, value_from_unfinished: 2, has_unfinished: true }],
+};
+
+const olderTrialPaidAnswer = {
+    data: {
+        value: 133.3,
+        value_from: 3,
+        value_to: 4,
+        compare: null,
+        segments: [{ key: null, title: 'Conversion rate from trial to paid', is_total: true, ...olderTrialPaidSegment }],
+    },
+    meta: { ...meta, recommended_period: null },
+};
+
 const funnelAnswer = {
     data: {
         value: 3,
@@ -408,21 +456,22 @@ describe('analytics', () => {
                 ],
             },
             {
+                // A conversion whose rate is To of From: no Unfinished column
                 answer: conversionAnswer,
-                command: `analytics conversion ${APP} ${PERIOD} --conversion trial-paid`,
+                command: `analytics conversion ${APP} ${PERIOD} --conversion install-paid`,
                 csv: [
                     'key,title,is_total,value,value_from,value_to,2026-07-01,2026-07-01.value_from,2026-07-01.value_to,2026-07-01.value_from_unfinished,2026-07-01.has_unfinished,compare.value,compare.value_from,compare.value_to,compare.2026-06-01,compare.2026-06-01.value_from,compare.2026-06-01.value_to,compare.2026-06-01.value_from_unfinished,compare.2026-06-01.has_unfinished,data.value,data.value_from,data.value_to,data.compare.value,data.compare.value_from,data.compare.value_to,meta.query.timezone,meta.query.filters.date[0],meta.query.filters.date[1],meta.query.timezone_source,meta.recommended_period',
                     ',Conversion rate from trial to paid,true,25,4,1,25,4,1,0,false,20,5,1,20,5,1,0,false,25,4,1,20,5,1,UTC,2026-07-01,2026-09-30,app,',
                     'US,United States,false,0,4,0,,,,,,,,,,,,,,25,4,1,20,5,1,UTC,2026-07-01,2026-09-30,app,',
                 ],
                 query: {
-                    conversion_id: 'trial-paid',
+                    conversion_id: 'install-paid',
                     filters: { date: ['2026-07-01', '2026-09-30'], compare_date: ['2026-04-01', '2026-06-30'] },
                     period_unit: 'month',
                     segmentation: 'country',
                 },
                 human: [
-                    'Conversion trial-paid, by country',
+                    'Conversion install-paid, by country',
                     '2026-07-01 – 2026-09-30, month, time zone UTC (from the app)',
                     '',
                     '                                    Conversion %  From  To  2026-07-01',
@@ -433,7 +482,47 @@ describe('analytics', () => {
                     '                                    Conversion %  From  To  2026-06-01',
                     'Conversion rate from trial to paid            20     5   1          20',
                     '',
-                    '--json and --csv give every field: the counts of each point (value_from, value_to, value_from_unfinished, has_unfinished).',
+                    '--json and --csv give every field: the counts of each point (value_from, value_to, value_to_finished, value_from_unfinished, has_unfinished).',
+                ],
+            },
+            {
+                // A renewal conversion: the rate is Converted (finished) of From; Unfinished sums the points of a group
+                answer: renewalAnswer,
+                command: `analytics conversion ${APP} ${PERIOD} --conversion paid-2period`,
+                csv: [
+                    'key,title,is_total,value,value_from,value_to,value_to_finished,2026-01-01,2026-01-01.value_from,2026-01-01.value_to,2026-01-01.value_to_finished,2026-01-01.value_from_unfinished,2026-01-01.has_unfinished,2026-11-01,2026-11-01.value_from,2026-11-01.value_to,2026-11-01.value_to_finished,2026-11-01.value_from_unfinished,2026-11-01.has_unfinished,data.value,data.value_from,data.value_to,data.value_to_finished,data.compare,meta.query.timezone,meta.query.filters.date[0],meta.query.filters.date[1],meta.query.timezone_source,meta.recommended_period',
+                    ',Conversion rate from paid to the 2nd period,true,66.7,3,3,2,66.7,3,2,2,0,false,0,0,1,0,2,true,66.7,3,3,2,,UTC,2026-07-01,2026-09-30,app,',
+                    'monthly,Monthly,false,66.7,3,3,2,66.7,3,2,2,0,false,0,0,1,0,2,true,66.7,3,3,2,,UTC,2026-07-01,2026-09-30,app,',
+                ],
+                query: { conversion_id: 'paid-2period', period_unit: 'month', segmentation: 'duration' },
+                human: [
+                    'Conversion paid-2period, by duration',
+                    '2026-07-01 – 2026-09-30, month, time zone UTC (from the app)',
+                    '',
+                    '                                             Conversion %  From  To  Unfinished  Converted (finished)  2026-01-01  2026-11-01',
+                    'Conversion rate from paid to the 2nd period          66.7     3   3           2                     2        66.7           0',
+                    'Monthly                                              66.7     3   3           2                     2        66.7           0',
+                    '',
+                    '--json and --csv give every field: the counts of each point (value_from, value_to, value_to_finished, value_from_unfinished, has_unfinished).',
+                ],
+            },
+            {
+                // An older backend gives no value_to_finished: Converted (finished) is —, never 0, and the rest stays
+                answer: olderTrialPaidAnswer,
+                command: `analytics conversion ${APP} ${PERIOD} --conversion trial-paid`,
+                csv: [
+                    'key,title,is_total,value,value_from,value_to,2026-07-01,2026-07-01.value_from,2026-07-01.value_to,2026-07-01.value_from_unfinished,2026-07-01.has_unfinished,data.value,data.value_from,data.value_to,data.compare,meta.query.timezone,meta.query.filters.date[0],meta.query.filters.date[1],meta.query.timezone_source,meta.recommended_period',
+                    ',Conversion rate from trial to paid,true,133.3,3,4,133.3,3,4,2,true,133.3,3,4,,UTC,2026-07-01,2026-09-30,app,',
+                ],
+                query: { conversion_id: 'trial-paid', period_unit: 'month' },
+                human: [
+                    'Conversion trial-paid',
+                    '2026-07-01 – 2026-09-30, month, time zone UTC (from the app)',
+                    '',
+                    '                                    Conversion %  From  To  Unfinished  Converted (finished)  2026-07-01',
+                    'Conversion rate from trial to paid         133.3     3   4           2                     —       133.3',
+                    '',
+                    '--json and --csv give every field: the counts of each point (value_from, value_to, value_to_finished, value_from_unfinished, has_unfinished).',
                 ],
             },
             {

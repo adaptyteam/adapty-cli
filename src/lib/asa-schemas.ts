@@ -451,52 +451,65 @@ export type AsaBulkConvertResultDTO = {
     warnings: AsaTemplateIssueDTO[];
 };
 
-export type AsaKeywordPoolStatus = 'building' | 'empty' | 'failed' | 'missing' | 'ready';
+export type AsaKeywordCategory = 'competitor_brand' | 'generic' | 'my_brand' | 'other_brand';
 
-export type AsaBrandKeywordDTO = {
+export type AsaPreparationProgress = 'failed' | 'in_progress' | 'not_started' | 'ready';
+
+export type AsaPreparationDetailDTO = {
+    next_attempt_at: null | string;
+    reason: 'building' | 'error' | 'no_data' | 'not_found' | 'queued' | 'waiting_quota';
+};
+
+export type AsaPreparationGroupDTO = {
+    detail: AsaPreparationDetailDTO | null;
+    status: AsaPreparationProgress;
+};
+
+export type AsaAppRefDTO = {
     adam_id: number;
+    icon_url: null | string;
+    name: null | string;
+};
+
+export type AsaCompetitorProgressDTO = AsaAppRefDTO & {
+    status: AsaPreparationProgress;
+};
+
+export type AsaKeywordPreparationDTO = {
+    brand: AsaPreparationGroupDTO;
+    competitor: AsaPreparationGroupDTO;
+    competitors: AsaCompetitorProgressDTO[];
+    decision: AsaPreparationGroupDTO;
+    detail: AsaPreparationDetailDTO | null;
+    generic: AsaPreparationGroupDTO;
+    status: AsaPreparationProgress;
+};
+
+export type AsaKeywordSuggestionDTO = {
+    category: AsaKeywordCategory;
+    competitors: AsaAppRefDTO[];
     country: string;
-    median_organic_rank: null | number;
+    decision: { confidence: number; score: number } | null;
+    existing_status: 'active' | 'paused' | null;
+    organic_rank: null | number;
     popularity: null | number;
-    score: null | number;
-    source: 'llm' | 'name' | 'organic';
+    relevance: null | number;
     text: string;
 };
 
-export type AsaAppBrandDTO = {
-    adam_id: number;
-    brand_terms: string[];
-    source: 'llm' | 'manual';
+export type AsaKeywordSuggestionSummaryDTO = {
+    by_category: Partial<Record<AsaKeywordCategory, number>>;
+    hidden_existing: number;
+    total: number;
+    with_decision: number;
 };
 
-export type AsaBrandKeywordPoolDTO = {
-    brand: AsaAppBrandDTO | null;
-    keywords: AsaBrandKeywordDTO[];
-    status: AsaKeywordPoolStatus;
-};
-
-export type AsaGenericKeywordDTO = {
-    country: string;
-    median_organic_rank: null | number;
-    popularity: null | number;
-    relevance_tier: 'other' | 'top_organic';
-    score: null | number;
-    text: string;
-};
-
-export type AsaGenericKeywordPoolDTO = {
-    keywords: AsaGenericKeywordDTO[];
-    status: AsaKeywordPoolStatus;
-};
-
-export type AsaCompetitorBrandKeywordPoolDTO = {
-    competitor_adam_id: number;
-    keywords: AsaBrandKeywordDTO[];
-    status: AsaKeywordPoolStatus;
-};
-
-export type AsaCompetitorBrandKeywordPoolsDTO = {
-    pools: AsaCompetitorBrandKeywordPoolDTO[];
+export type AsaKeywordSuggestionsDTO = {
+    competitors?: AsaCompetitorProgressDTO[];
+    keywords: AsaKeywordSuggestionDTO[];
+    meta: { pagination: { count: number; page: number; pages: number } } | null;
+    preparation: AsaKeywordPreparationDTO;
+    summary: AsaKeywordSuggestionSummaryDTO;
 };
 
 export type AsaChangeHistoryEntityRefDTO = {
