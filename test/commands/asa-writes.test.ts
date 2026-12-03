@@ -153,6 +153,39 @@ describe('asa writes', () => {
         expect(fetchStub.callCount).to.equal(0);
     });
 
+    it('campaigns create and update send the campaign type, a value with a space included', async () => {
+        fetchStub = mockFetch([CAMPAIGN_OK, CAMPAIGN_OK]);
+
+        await runCommand(
+            `asa campaigns create --currency USD --yes --org ${TEST_APP_ID} --name x --adam-id 1 --country US --daily-budget 50 --campaign-type "Max Conversions"`,
+        );
+
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access -- FIXME if you see this
+        const created = JSON.parse(fetchStub.getCall(0).args[1].body as string);
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access -- FIXME if you see this
+        expect(created.campaign_type).to.equal('Max Conversions');
+
+        await runCommand(`asa campaigns update --yes ${TEST_RESOURCE_ID} --campaign-type Generic`);
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access -- FIXME if you see this
+        const updated = JSON.parse(fetchStub.getCall(1).args[1].body as string);
+        expect(updated).to.deep.equal({ campaign_type: 'Generic' });
+        assertFetch({ base: ASA_API_BASE, callIndex: 1, method: 'PUT', path: `/campaigns/${TEST_RESOURCE_ID}/`, stub: fetchStub });
+    });
+
+    it('campaigns create and update refuse an unknown campaign type without a request', async () => {
+        fetchStub = mockFetch([CAMPAIGN_OK, CAMPAIGN_OK]);
+
+        const created = await runCommand(
+            `asa campaigns create --currency USD --yes --org ${TEST_APP_ID} --name x --adam-id 1 --country US --daily-budget 50 --campaign-type Search`,
+        );
+
+        const updated = await runCommand(`asa campaigns update --yes ${TEST_RESOURCE_ID} --campaign-type generic`);
+
+        expect(created.error?.message).to.contain('--campaign-type');
+        expect(updated.error?.message).to.contain('--campaign-type');
+        expect(fetchStub.callCount).to.equal(0);
+    });
+
     it('ad-groups create and update carry only their own fields', async () => {
         fetchStub = mockFetch([AD_GROUP_OK, AD_GROUP_OK]);
         await runCommand(`asa ad-groups create --currency USD --yes --campaign ${TEST_RESOURCE_ID} --name "Brand terms" --default-bid 1.20`);
