@@ -224,7 +224,8 @@ describe('refund-saver', () => {
         const { stdout } = await runCommand(`refund-saver readiness ${APP}`);
 
         expect(stdout.trim().split('\n')).to.deep.equal([
-            'App Store: not ready: set the bundle ID and the App Store Connect API key ID, issuer ID and private key in App settings',
+            'App Store: not ready: set the bundle ID and the App Store Connect API key ID, issuer ID and private key '
+            + '(adapty stores app-store connect-key; adapty stores status names what is missing)',
             'Play Store: ready',
         ]);
     });
