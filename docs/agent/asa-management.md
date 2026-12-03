@@ -264,7 +264,7 @@ are about the campaign or the company: `maximize_conversions` (the campaign bids
 `multi_country` (the campaign targets several countries; passing `--country` does not help) and `company_limit_reached`. With `company_limit_reached` the line also prints the company limit and how many keywords are connected
 (`company_limit`, `company_connected`). A keyword that is already connected reads `already_enrolled`, also at the limit.
 
-**Company limit.** A company can have 1000 keywords under the autopilot by default; the limit can be raised for a company on the Adapty side, and there is no CLI command for that. Unenrolled keywords do not count, but enrolling one
+**Company limit.** A company can have 10000 keywords under the autopilot by default; the limit can be raised for a company on the Adapty side, and there is no CLI command for that. Unenrolled keywords do not count, but enrolling one
 again takes a place. The keyword report uses the same limit.
 
 **Enrolling.** `--target-cpp` is the target cost per paying user, a number in the currency of your Apple Ads account, which is
@@ -368,9 +368,9 @@ with `--date-from` / `--date-to`.
 
 **Report.** `--date-from` / `--date-to` are inclusive UTC dates, default the 7 days ending today; the window is at most
 60 days (longer, `--date-from` after `--date-to`, or a date that is not a real calendar date, exits 2 before the network). The server refuses rather than trims a
-report for a company with more keywords under the autopilot than the company limit (1000 by default) or more than 50000 journal entries in the window,
+report for a company with more keywords under the autopilot than the company limit (10000 by default) or more than 50000 journal entries in the window,
 hidden ones included (422). Narrowing the window helps only for the journal-entries limit: the keyword limit counts
-the keywords connected now, and the window does not change it. At 1000 keywords the 50000-entry limit covers about 10 days, so ask for a longer period in parts. The daily rows end at the last complete day, never today.
+the keywords connected now, and the window does not change it. The 50000-entry limit does not grow with the company limit: at 10000 keywords it covers about 1 day, so for a company near the limit ask for the period in one-day parts. The daily rows end at the last complete day, never today.
 
 ## Budget autopilot
 
