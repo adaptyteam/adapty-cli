@@ -21,7 +21,7 @@ export default class AsaKeywordAutopilotEligibility extends Command {
 
     static override flags = {
         'country': Flags.string({
-            description: 'Two-letter country code, applied to every keyword; needed for a keyword whose campaign targets more than one country',
+            description: 'Two-letter country code, applied to every keyword; needed for a keyword whose campaign has no country; a campaign with several countries is refused (multi_country) whatever you pass',
             parse: input => Promise.resolve(input).then((value) => {
                 if (!COUNTRY_REGEX.test(value)) {
                     throw new Error('Country must be a two-letter code, e.g. US.');
@@ -31,7 +31,7 @@ export default class AsaKeywordAutopilotEligibility extends Command {
             }),
         }),
         'target-cpp': positiveDecimalFlag(
-            'Target cost per paying user, applied to every keyword; with it an eligible keyword also gets its default_cap',
+            'Target cost per paying user, applied to every keyword; with it an eligible keyword also gets its default_cap and suggested_start_bid',
         ),
         'targeting-keyword': Flags.string({
             description: `Apple Ads keyword to check (UUID, the internal_id printed by asa keywords list); repeat for 1-${MAX_KEYWORDS} keywords`,
@@ -67,8 +67,13 @@ export default class AsaKeywordAutopilotEligibility extends Command {
         for (const item of result.items) {
             const verdict = item.eligible ? 'eligible' : `not eligible (${item.reason ?? 'no reason'})`;
             const cap = item.default_cap === null ? '' : `; default cap ${item.default_cap}`;
+            const bid = typeof item.suggested_start_bid === 'string' ? `; suggested start bid ${item.suggested_start_bid}` : '';
 
-            this.log(`${item.targeting_keyword_internal_id}: ${verdict}${cap}`);
+            const limit = typeof item.company_limit === 'number'
+                ? `; company limit ${item.company_limit}, ${item.company_connected ?? 'unknown'} keywords connected`
+                : '';
+
+            this.log(`${item.targeting_keyword_internal_id}: ${verdict}${cap}${bid}${limit}`);
         }
 
         return result;

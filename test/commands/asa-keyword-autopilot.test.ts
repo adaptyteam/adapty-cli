@@ -6,6 +6,7 @@ import {
     ASA_API_BASE,
     assertFetch,
     mockFetch,
+    mockFetchFailure,
     mockFetchSteps,
     requestOf,
     restoreFetch,
@@ -293,6 +294,50 @@ describe('asa keyword-autopilot', () => {
 
             expect(stdout).to.contain(`${TEST_RESOURCE_ID}: eligible; default cap 3.10`);
             expect(stdout).to.contain(`${OTHER_ID}: not eligible (country_required)`);
+        });
+
+        it('prints the suggested start bid, the company limit and the new refusal reasons', async () => {
+            const refusal = '33333333-3333-4333-8333-333333333333';
+
+            fetchStub = mockFetch([{
+                items: [
+                    {
+                        company_connected: null,
+                        company_limit: null,
+                        default_cap: '10.00',
+                        eligible: true,
+                        reason: null,
+                        suggested_start_bid: '5.50',
+                        targeting_keyword_internal_id: TEST_RESOURCE_ID,
+                    },
+                    {
+                        company_connected: 1000,
+                        company_limit: 1000,
+                        default_cap: null,
+                        eligible: false,
+                        reason: 'company_limit_reached',
+                        suggested_start_bid: null,
+                        targeting_keyword_internal_id: OTHER_ID,
+                    },
+                    {
+                        company_connected: null,
+                        company_limit: null,
+                        default_cap: null,
+                        eligible: false,
+                        reason: 'multi_country',
+                        suggested_start_bid: null,
+                        targeting_keyword_internal_id: refusal,
+                    },
+                ],
+            }]);
+
+            const { stdout } = await runCommand(
+                `asa keyword-autopilot eligibility --targeting-keyword ${TEST_RESOURCE_ID} --targeting-keyword ${OTHER_ID} --targeting-keyword ${refusal} --target-cpp 10`,
+            );
+
+            expect(stdout).to.contain(`${TEST_RESOURCE_ID}: eligible; default cap 10.00; suggested start bid 5.50`);
+            expect(stdout).to.contain(`${OTHER_ID}: not eligible (company_limit_reached); company limit 1000, 1000 keywords connected`);
+            expect(stdout).to.contain(`${refusal}: not eligible (multi_country)`);
         });
 
         it('sends only the ids when the optional flags are absent and keeps --json unchanged', async () => {
@@ -705,6 +750,218 @@ describe('asa keyword-autopilot', () => {
 
             expect(stdout).to.contain('Already applied earlier');
             expect(stdout).to.not.contain('Keyword autopilot updated.');
+        });
+    });
+
+    describe('bulk-enroll and bulk-status', () => {
+        const AD_GROUP_ID = '22222222-2222-4222-8222-222222222222';
+        const CAMPAIGN_ID = '33333333-3333-4333-8333-333333333333';
+        const PATH = '/keyword-autopilot/enrollment-operations/';
+
+        const operation = (status: string, summary: unknown = null, extra: Record<string, unknown> = {}) => ({
+            created_at: '2026-12-02T10:00:00Z',
+            finished_at: null,
+            operation_id: TEST_RESOURCE_ID,
+            scope_id: AD_GROUP_ID,
+            scope_type: 'ad_group',
+            started_at: null,
+            status,
+            summary,
+            ...extra,
+        });
+
+        const SUMMARY = {
+            company_limit: 1000,
+            connected_total: 640,
+            considered: 150,
+            enrolled: 120,
+            ranked_without_spend: 7,
+            skipped: { already_enrolled: 20, company_limit_reached: 6, paused_in_apple: 4 },
+        };
+
+        const QUEUED = operation('queued');
+        const DONE = operation('succeeded', SUMMARY, { finished_at: '2026-12-02T10:03:00Z', started_at: '2026-12-02T10:00:05Z' });
+
+        it('posts an ad group scope with the body fields and Idempotency-Key, then prints the summary by reason', async () => {
+            fetchStub = mockFetchSteps([
+                { body: QUEUED, status: 202 },
+                { body: operation('running') },
+                { body: DONE },
+            ]);
+
+            const { stdout } = await runCommand(
+                `asa keyword-autopilot bulk-enroll --yes --ad-group ${AD_GROUP_ID} --target-cpp 12.50 --country us --aggressiveness 1.5 --poll-interval 0 --idempotency-key k-9`,
+            );
+
+            assertFetch({
+                base: ASA_API_BASE,
+                body: { aggressiveness: '1.5', ad_group_internal_id: AD_GROUP_ID, country: 'US', target_cpp: '12.50' },
+                callIndex: 0,
+                headers: { 'Idempotency-Key': 'k-9' },
+                method: 'POST',
+                path: PATH,
+                stub: fetchStub,
+            });
+
+            assertFetch({ base: ASA_API_BASE, callIndex: 1, method: 'GET', path: `${PATH}${TEST_RESOURCE_ID}/`, stub: fetchStub });
+            expect(fetchStub.callCount).to.equal(3);
+            expect(stdout).to.contain(`Operation accepted: ${TEST_RESOURCE_ID}`);
+            expect(stdout).to.contain('Status: running');
+            expect(stdout).to.contain('Status: succeeded');
+            expect(stdout).to.contain('Considered: 150');
+            expect(stdout).to.contain('Enrolled: 120');
+            expect(stdout).to.contain('Ranked without spend: 7');
+            expect(stdout).to.contain('Company limit: 1000');
+            expect(stdout).to.contain('Connected in total: 640');
+            expect(stdout).to.contain('Skipped, already_enrolled: 20');
+            expect(stdout).to.contain('Skipped, company_limit_reached: 6');
+            expect(stdout).to.contain('Skipped, paused_in_apple: 4');
+        });
+
+        it('posts a campaign scope and sends only the required fields when the optional ones are absent', async () => {
+            fetchStub = mockFetchSteps([{ body: QUEUED, status: 202 }]);
+
+            await runCommand(`asa keyword-autopilot bulk-enroll --yes --no-wait --campaign ${CAMPAIGN_ID} --target-cpp 5`);
+
+            expect(sentBody(fetchStub, 0)).to.deep.equal({ campaign_internal_id: CAMPAIGN_ID, target_cpp: '5' });
+            expect(requestOf(fetchStub, 0).headers.get('Idempotency-Key')).to.match(/^[\da-f-]{36}$/);
+        });
+
+        it('refuses both scopes together, neither scope, a bad id and a bad amount before the network', async () => {
+            fetchStub = mockFetchSteps([{ body: QUEUED, status: 202 }]);
+
+            const both = await runCommand(
+                `asa keyword-autopilot bulk-enroll --yes --ad-group ${AD_GROUP_ID} --campaign ${CAMPAIGN_ID} --target-cpp 5`,
+            );
+
+            const neither = await runCommand('asa keyword-autopilot bulk-enroll --yes --target-cpp 5');
+            const uuid = await runCommand('asa keyword-autopilot bulk-enroll --yes --ad-group nope --target-cpp 5');
+            const noTarget = await runCommand(`asa keyword-autopilot bulk-enroll --yes --ad-group ${AD_GROUP_ID}`);
+            const zero = await runCommand(`asa keyword-autopilot bulk-enroll --yes --ad-group ${AD_GROUP_ID} --target-cpp 0`);
+
+            expect(both.error?.message).to.contain('--campaign');
+            expect(neither.error?.message).to.contain('Exactly one');
+            expect(uuid.error?.oclif?.exit).to.equal(2);
+            expect(noTarget.error?.message).to.contain('target-cpp');
+            expect(zero.error?.message).to.contain('positive');
+            expect(fetchStub.called).to.equal(false);
+        });
+
+        it('refuses to start without --yes under --json and says what the operation does', async () => {
+            fetchStub = mockFetchSteps([{ body: QUEUED, status: 202 }]);
+
+            const { stderr } = await runCommand(
+                `asa keyword-autopilot bulk-enroll --json --ad-group ${AD_GROUP_ID} --target-cpp 5`,
+            );
+
+            const text = unwrap(stderr);
+
+            expect(text).to.contain('--yes');
+            expect(stderr).to.contain(`POST ${PATH}`);
+            expect(text).to.contain('Connect every eligible keyword of the ad group');
+            expect(text).to.contain('changes their bids');
+            expect(text).to.contain('company limit');
+            expect(text).to.contain('highest 28-day spend');
+            expect(text).to.contain('no cancel');
+            expect(fetchStub.called).to.equal(false);
+        });
+
+        it('returns the operation id at once with --no-wait', async () => {
+            fetchStub = mockFetchSteps([{ body: QUEUED, status: 202 }]);
+
+            const { stdout } = await runCommand(
+                `asa keyword-autopilot bulk-enroll --yes --no-wait --ad-group ${AD_GROUP_ID} --target-cpp 5`,
+            );
+
+            expect(fetchStub.callCount).to.equal(1);
+            expect(stdout).to.contain(`bulk-status ${TEST_RESOURCE_ID}`);
+        });
+
+        it('on timeout names the operation and how to read it, and exits 0 like bulk-create', async () => {
+            fetchStub = mockFetchSteps([{ body: QUEUED, status: 202 }, { body: operation('running') }]);
+
+            const { error, stderr } = await runCommand(
+                `asa keyword-autopilot bulk-enroll --yes --ad-group ${AD_GROUP_ID} --target-cpp 5 --timeout 0 --poll-interval 0`,
+            );
+
+            expect(error).to.equal(undefined);
+            expect(unwrap(stderr)).to.contain(`Operation ${TEST_RESOURCE_ID} keeps running`);
+            expect(unwrap(stderr)).to.contain(`adapty asa keyword-autopilot bulk-status ${TEST_RESOURCE_ID}`);
+        });
+
+        it('exits 1 when the operation ends failed', async () => {
+            fetchStub = mockFetchSteps([{ body: QUEUED, status: 202 }, { body: operation('failed') }]);
+
+            const { error, stdout } = await runCommand(
+                `asa keyword-autopilot bulk-enroll --yes --ad-group ${AD_GROUP_ID} --target-cpp 5 --poll-interval 0`,
+            );
+
+            expect(stdout).to.contain('The operation failed.');
+            expect(error?.message).to.contain('Enrollment operation failed');
+        });
+
+        it('says so on a replay and still waits for the stored operation', async () => {
+            fetchStub = mockFetchSteps([
+                { body: QUEUED, headers: { 'Idempotency-Replayed': 'true' }, status: 202 },
+                { body: DONE },
+            ]);
+
+            const { stdout } = await runCommand(
+                `asa keyword-autopilot bulk-enroll --yes --ad-group ${AD_GROUP_ID} --target-cpp 5 --poll-interval 0 --idempotency-key k-9`,
+            );
+
+            expect(stdout).to.contain('Already applied earlier');
+            expect(stdout).to.contain('Enrolled: 120');
+            expect(fetchStub.callCount).to.equal(2);
+        });
+
+        it('bulk-status prints a succeeded operation and returns the answer unchanged for --json', async () => {
+            fetchStub = mockFetchSteps([{ body: DONE }]);
+
+            const human = await runCommand(`asa keyword-autopilot bulk-status ${TEST_RESOURCE_ID}`);
+
+            assertFetch({ base: ASA_API_BASE, callIndex: 0, method: 'GET', path: `${PATH}${TEST_RESOURCE_ID}/`, stub: fetchStub });
+            expect(human.stdout).to.contain(`Operation ${TEST_RESOURCE_ID}: succeeded`);
+            expect(human.stdout).to.contain('Enrolled: 120');
+            expect(human.stdout).to.contain('Skipped, already_enrolled: 20');
+
+            const json = await runCommand(`asa keyword-autopilot bulk-status ${TEST_RESOURCE_ID} --json`);
+
+            expect(JSON.parse(json.stdout)).to.deep.equal(DONE);
+        });
+
+        it('bulk-status prints a running operation without a summary yet', async () => {
+            fetchStub = mockFetchSteps([{ body: operation('running') }]);
+
+            const { stdout } = await runCommand(`asa keyword-autopilot bulk-status ${TEST_RESOURCE_ID}`);
+
+            expect(stdout).to.contain(': running');
+            expect(stdout).to.contain('No summary yet.');
+        });
+
+        it('bulk-status says plainly that a failed operation failed and why a stale one reads that way', async () => {
+            fetchStub = mockFetchSteps([{ body: operation('failed') }]);
+
+            const { stdout } = await runCommand(`asa keyword-autopilot bulk-status ${TEST_RESOURCE_ID}`);
+
+            expect(stdout).to.contain(': failed');
+            expect(stdout).to.contain('The operation failed.');
+            expect(stdout).to.contain('90 minutes after it was created also reads as failed');
+        });
+
+        it('bulk-status shows the server message for an unknown operation and refuses a bad id before the network', async () => {
+            fetchStub = mockFetchFailure(
+                { errors: [{ error_code: 'enrollment_operation_not_found_error', message: `Keyword enrollment operation ${TEST_RESOURCE_ID} not found` }] },
+                { status: 404 },
+            );
+
+            const missing = await runCommand(`asa keyword-autopilot bulk-status ${TEST_RESOURCE_ID}`);
+            const callsBefore = fetchStub.callCount;
+            const bad = await runCommand('asa keyword-autopilot bulk-status nope');
+
+            expect(missing.error?.message).to.contain('not found');
+            expect(bad.error?.oclif?.exit).to.equal(2);
+            expect(fetchStub.callCount).to.equal(callsBefore);
         });
     });
 });

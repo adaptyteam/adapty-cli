@@ -200,6 +200,14 @@ export function moneyFlag(description: string, opts: { required?: boolean } = {}
     });
 }
 
+export const CAMPAIGN_TYPES = ['Brand', 'Competitor', 'Custom', 'Discovery', 'Generic', 'Max Conversions'];
+
+export const campaignTypeFlag = Flags.string({
+    description:
+    'Adapty label that tells the autopilot the role of the campaign; it is not sent to Apple and is not the Apple ad channel type',
+    options: CAMPAIGN_TYPES,
+});
+
 export const currencyFlag = {
     currency: Flags.string({
         description:

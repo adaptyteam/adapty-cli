@@ -5,6 +5,7 @@ import {
     ASA_API_BASE,
     assertFetch,
     mockFetch,
+    mockFetchFailure,
     mockFetchSteps,
     requestOf,
     restoreFetch,
@@ -71,6 +72,7 @@ const CANDIDATES = {
     rows: [
         {
             adam_id: 1668337467,
+            client_target_cpp: '20.00',
             country_or_region: 'US',
             cpp: '14.20',
             currency: 'USD',
@@ -83,6 +85,7 @@ const CANDIDATES = {
         },
         {
             adam_id: 1668337467,
+            client_target_cpp: null,
             country_or_region: 'DE',
             cpp: null,
             currency: 'EUR',
@@ -422,10 +425,43 @@ describe('asa budget-autopilot', () => {
             assertFetch({ base: ASA_API_BASE, callIndex: 0, method: 'GET', path: '/budget-autopilot/candidates/', stub: fetchStub });
 
             expect(stdout).to.contain('Data complete through 2026-11-22.');
-            expect(stdout).to.contain('1668337467 US: target 18.50 USD; cost per paying user 14.20 USD; spend 170.40 USD; paying users 12; eligible campaigns 2; eligible keywords 31');
-            expect(stdout).to.contain('1668337467 DE: no target (thin_cohort)');
+            expect(stdout).to.contain('1668337467 US: estimated target 18.50 USD; your target 20.00 USD; cost per paying user 14.20 USD; spend 170.40 USD; paying users 12; eligible campaigns 2; eligible keywords 31');
+            expect(stdout).to.contain('1668337467 DE: no estimated target (thin_cohort); your target not set');
+            expect(stdout).to.contain('cost per paying user n/a; spend 20.00 EUR');
             expect(stdout).to.contain('Brand US [1668337467 US]: not eligible (skipped_locked)');
             expect(stdout).to.contain('spend 170.40 USD, paying users 12, cost per paying user 14.20 USD');
+        });
+
+        it('prints amounts in the row currency, reads null as USD and shows mixed roles and the new skip kind', async () => {
+            const row = { ...CANDIDATES.rows[0], client_target_cpp: '16.00', country_or_region: 'FR', currency: 'EUR', target_cpp: '15.00' };
+            const noCurrencyRow = { ...CANDIDATES.rows[0], client_target_cpp: '21.00', country_or_region: 'CA', currency: null, target_cpp: '19.00' };
+
+            const mixed = {
+                ...CANDIDATES.campaigns[0],
+                campaign_name: 'Mixed FR',
+                currency: 'EUR',
+                eligible: true,
+                mixed_roles: true,
+                mixed_roles_reasons: ['search_match', 'broad_keywords'],
+                skip_kind: null,
+            };
+
+            const unsupported = { ...CANDIDATES.campaigns[0], campaign_name: 'Max Conv', currency: null, eligible: false, skip_kind: 'skipped_unsupported_setup' };
+            const clean = { ...CANDIDATES.campaigns[0], campaign_name: 'Clean', eligible: true, skip_kind: null };
+
+            const campaigns = [mixed, unsupported, clean];
+
+            fetchStub = mockFetch([{ ...CANDIDATES, campaigns, rows: [row, noCurrencyRow] }]);
+
+            const { stdout } = await runCommand('asa budget-autopilot candidates');
+
+            expect(stdout).to.contain('1668337467 FR: estimated target 15.00 EUR; your target 16.00 EUR; cost per paying user 14.20 EUR; spend 170.40 EUR;');
+            expect(stdout).to.contain('1668337467 CA: estimated target 19.00 USD; your target 21.00 USD; cost per paying user 14.20 USD; spend 170.40 USD;');
+            expect(stdout).to.contain('Mixed FR [1668337467 US]: eligible; spend 170.40 EUR');
+            expect(stdout).to.contain('mixed roles (search_match, broad_keywords)');
+            expect(stdout).to.contain('Max Conv [1668337467 US]: not eligible (skipped_unsupported_setup); spend 170.40 USD');
+            expect(stdout).to.match(/Clean \[[^\n]*\n?/);
+            expect(stdout.split('\n').find(line => line.includes('Clean ['))).to.not.contain('mixed roles');
         });
 
         it('keeps --json unchanged', async () => {
@@ -627,6 +663,148 @@ describe('asa budget-autopilot', () => {
             expect(bad.error?.oclif?.exit).to.equal(2);
             expect(unwrap(unconfirmed.stderr)).to.contain('--yes');
             expect(fetchStub.called).to.equal(false);
+        });
+    });
+
+    describe('set-target', () => {
+        const TARGET = { adam_id: 1668337467, country_or_region: 'US', currency: 'EUR', set_at: '2026-12-02T10:00:00Z', target_cpp: '18.50' };
+
+        it('puts the target with the given currency and prints the stored target', async () => {
+            fetchStub = mockFetch([TARGET]);
+
+            const { stdout } = await runCommand('asa budget-autopilot set-target --adam-id 1668337467 --country us --target-cpp 18.50 --currency EUR --yes --idempotency-key k-4');
+
+            expect(methodsOf(fetchStub)).to.deep.equal(['PUT']);
+
+            assertFetch({
+                base: ASA_API_BASE,
+                body: { currency: 'EUR', target_cpp: '18.50' },
+                callIndex: 0,
+                headers: { 'Idempotency-Key': 'k-4' },
+                method: 'PUT',
+                path: '/budget-autopilot/targets/1668337467/US/',
+                stub: fetchStub,
+            });
+
+            expect(stdout).to.contain('Target set to 18.50 EUR. It applies from the next weekly review.');
+            expect(stdout).to.contain('Target Cpp: 18.50');
+        });
+
+        it('fails before any request when --currency is missing', async () => {
+            fetchStub = mockFetch([TARGET]);
+
+            const { error } = await runCommand('asa budget-autopilot set-target --adam-id 1668337467 --country US --target-cpp 18.50 --yes');
+
+            expect(error?.message).to.contain('currency');
+            expect(fetchStub.called).to.equal(false);
+        });
+
+        it('refuses without --yes under --json and says when the target applies', async () => {
+            fetchStub = mockFetch([TARGET]);
+
+            const { stderr } = await runCommand('asa budget-autopilot set-target --json --adam-id 1668337467 --country US --target-cpp 18.50 --currency EUR');
+
+            expect(unwrap(stderr)).to.contain('from the next weekly review');
+            expect(unwrap(stderr)).to.contain('18.50 EUR');
+            expect(unwrap(stderr)).to.contain('--yes');
+            expect(fetchStub.called).to.equal(false);
+        });
+
+        it('refuses a bad country, a zero amount and an unknown currency before any request', async () => {
+            fetchStub = mockFetch([TARGET]);
+
+            const country = await runCommand('asa budget-autopilot set-target --adam-id 1 --country USA --target-cpp 5 --currency EUR --yes');
+            const amount = await runCommand('asa budget-autopilot set-target --adam-id 1 --country US --target-cpp 0 --currency EUR --yes');
+            const currency = await runCommand('asa budget-autopilot set-target --adam-id 1 --country US --target-cpp 5 --currency CNY --yes');
+
+            expect(country.error?.message).to.contain('two-letter');
+            expect(amount.error?.message).to.contain('positive');
+            expect(currency.error?.message).to.contain('CNY');
+            expect(fetchStub.called).to.equal(false);
+        });
+
+        it('says so on a replay and returns the answer unchanged for --json', async () => {
+            fetchStub = mockFetchSteps([{ body: TARGET, headers: { 'Idempotency-Replayed': 'true' } }]);
+
+            const human = await runCommand('asa budget-autopilot set-target --adam-id 1668337467 --country US --target-cpp 18.50 --currency EUR --yes');
+
+            expect(human.stdout).to.contain('Already applied earlier');
+            expect(human.stdout).to.not.contain('Target set to');
+
+            restoreFetch(fetchStub);
+            fetchStub = mockFetch([TARGET]);
+
+            const json = await runCommand('asa budget-autopilot set-target --json --adam-id 1668337467 --country US --target-cpp 18.50 --currency EUR --yes');
+
+            expect(JSON.parse(json.stdout)).to.deep.equal(TARGET);
+        });
+
+        it('prints the not-enrolled refusal of the backend', async () => {
+            fetchStub = mockFetchFailure(
+                { errors: [{ error_code: 'budget_autopilot_not_enrolled_error', message: 'Company is not connected to the budget autopilot' }] },
+                { status: 404 },
+            );
+
+            const { error } = await runCommand('asa budget-autopilot set-target --adam-id 1668337467 --country US --target-cpp 18.50 --currency EUR --yes');
+
+            expect(error?.message).to.contain('Company is not connected to the budget autopilot');
+            expect(fetchStub.callCount).to.equal(1);
+        });
+    });
+
+    describe('reset-target', () => {
+        it('posts to the reset route without a body and accepts the 204', async () => {
+            fetchStub = mockFetchSteps([NO_CONTENT]);
+
+            const { stdout } = await runCommand('asa budget-autopilot reset-target --adam-id 1668337467 --country us --yes --idempotency-key k-5');
+
+            assertFetch({
+                base: ASA_API_BASE,
+                callIndex: 0,
+                headers: { 'Idempotency-Key': 'k-5' },
+                method: 'POST',
+                path: '/budget-autopilot/targets/1668337467/US/reset/',
+                stub: fetchStub,
+            });
+
+            expect(requestOf(fetchStub, 0).body).to.equal(undefined);
+            expect(stdout).to.contain('Target reset. The estimated target applies from the next weekly review.');
+        });
+
+        it('returns an acknowledgement for --json and notes a replayed 204', async () => {
+            fetchStub = mockFetchSteps([{ ...NO_CONTENT, headers: { 'Idempotency-Replayed': 'true' } }]);
+
+            const human = await runCommand('asa budget-autopilot reset-target --adam-id 1668337467 --country US --yes');
+
+            expect(human.stdout).to.contain('Already applied earlier');
+
+            restoreFetch(fetchStub);
+            fetchStub = mockFetchSteps([NO_CONTENT]);
+
+            const json = await runCommand('asa budget-autopilot reset-target --json --adam-id 1668337467 --country US --yes');
+
+            expect(JSON.parse(json.stdout)).to.deep.equal({ adam_id: 1668337467, country_or_region: 'US', reset: true });
+        });
+
+        it('refuses without --yes under --json and says when it applies', async () => {
+            fetchStub = mockFetchSteps([NO_CONTENT]);
+
+            const { stderr } = await runCommand('asa budget-autopilot reset-target --json --adam-id 1668337467 --country US');
+
+            expect(unwrap(stderr)).to.contain('from the next weekly review');
+            expect(unwrap(stderr)).to.contain('--yes');
+            expect(fetchStub.called).to.equal(false);
+        });
+
+        it('prints the not-enrolled refusal of the backend', async () => {
+            fetchStub = mockFetchFailure(
+                { errors: [{ error_code: 'budget_autopilot_not_enrolled_error', message: 'Company is not connected to the budget autopilot' }] },
+                { status: 404 },
+            );
+
+            const { error } = await runCommand('asa budget-autopilot reset-target --adam-id 1668337467 --country US --yes');
+
+            expect(error?.message).to.contain('Company is not connected to the budget autopilot');
         });
     });
 });
