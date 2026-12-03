@@ -48,6 +48,7 @@ import type { RetryAttempt } from '../core/http/index.js';
 
 export { abTestStates, abTestTypes, stopContent } from './ab-tests/index.js';
 export {
+    finishedRateConversions,
     periodTypes,
     periodUnits,
     revenueBases,
