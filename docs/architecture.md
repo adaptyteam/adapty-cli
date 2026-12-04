@@ -93,7 +93,12 @@ and `resource.ts` holds only what the resource *is* — the `DeviceAuthApi` port
 `product-offers/` is the apps shape too, except that `update` reads the stored offer first: the
 server replaces the whole offer, so `validateMergedProductOffer` checks the merge after the read and
 before the write. `products` does the same for its update, and `product-prices` previews before it saves: the CLI
-decides on the preview (`decideSave`) and saves the rows of the preview answer.
+decides on the preview (`decideSave`) and saves the rows of the preview answer. `product-offers` `push.ts` is the push of
+an offer into the store, the same preview then write: the request body is the server's shape and goes out as given (every
+rule on the offer and its prices is the server's), and only the store, a part of the path, is checked here. The app,
+the product and the store come only from required flags (`product-prices set` also requires `--app` and `--product`,
+`products push` also requires `--app` and `--store`), so no value has two sources; the command adds no text of its own
+to a failure row of the answer.
 
 `hypotheses/` is the apps shape. Every write is sent as idempotent, so it is retried like a read: a create is keyed by
 its client-minted `hypothesis_id` (`withHypothesisIds` mints the missing ones, and the caller keeps them), and a
@@ -361,7 +366,7 @@ resolve `../../base/adapty` to its index automatically. See
 | 3 | auth — no token, expired, or authorization refused |
 | 4 | api — the server rejected a well-formed request |
 | 5 | network — no whole answer came: the server was not reached, or the connection broke before the end of the answer body (a write can have gone through) |
-| 6 | confirm — nothing was done: the action cannot be undone and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `flows versions restore` over a draft, `flows versions get --output` over a file, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
+| 6 | confirm — nothing was done: the action cannot be undone and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
 | 130 | cancelled — Ctrl+C (128 + SIGINT) |
 
 ### The `--json` contract

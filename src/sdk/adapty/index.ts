@@ -60,7 +60,7 @@ export {
     validateRetention,
 } from './analytics/index.js';
 export { platforms } from './apps/index.js';
-export { offerTypes } from './product-offers/index.js';
+export { offerPushStores, offerTypes } from './product-offers/index.js';
 export { decideSave, isFailed, isPending, isSynced, storePrices, storesWritten } from './product-prices/index.js';
 export { productPeriods, productStores } from './products/index.js';
 export { appStorePreferences, customPreferences, playStorePreferences, refundStores } from './refund-saver/index.js';
@@ -220,6 +220,10 @@ export type {
 } from './migrations/index.js';
 export type {
     CreateProductOfferInput,
+    OfferPushError,
+    OfferPushInput,
+    OfferPushPreview,
+    OfferPushResult,
     OfferType,
     ProductOffer,
     ProductOffersApi,
