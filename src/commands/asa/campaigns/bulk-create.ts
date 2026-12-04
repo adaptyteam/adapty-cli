@@ -4,7 +4,7 @@ import { basename } from 'node:path';
 import { Command, Flags } from '@oclif/core';
 
 import { asaWrite, createAsaClient, noteReplay } from '../../../lib/asa-client.js';
-import { idempotencyFlags } from '../../../lib/asa-flags.js';
+import { idempotencyFlags, keywordOriginFlag } from '../../../lib/asa-flags.js';
 import { confirmFlags, confirmMutation } from '../../../lib/confirm.js';
 import { printResponse } from '../../../lib/output.js';
 
@@ -36,11 +36,13 @@ export default class AsaCampaignsBulkCreate extends Command {
         'cat structure.json | <%= config.bin %> asa campaigns bulk-create --file -',
         '<%= config.bin %> asa campaigns bulk-create --from-file Campaign_And_Adgroup_Template.xlsx --org-id 1234567',
         '<%= config.bin %> asa campaigns bulk-create --from-file keywords_template.csv --org-id 1234567 --preview',
+        '<%= config.bin %> asa campaigns bulk-create --file suggested.json --origin keyword_suggester',
     ];
 
     static override flags = {
         ...confirmFlags,
         ...idempotencyFlags,
+        ...keywordOriginFlag('the operation creates'),
         'file': Flags.string({
             description: 'JSON file with the campaign structure (the POST /bulk-operations/ body); use "-" for stdin',
             exactlyOne: ['file', 'from-file'],
@@ -68,7 +70,8 @@ export default class AsaCampaignsBulkCreate extends Command {
         const client = await createAsaClient(this);
 
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- FIXME if you see this
-        const body = flags['from-file'] ? await this.convertTemplate(client, flags) : await this.readStructure(flags.file!);
+        const structure = flags['from-file'] ? await this.convertTemplate(client, flags) : await this.readStructure(flags.file!);
+        const body = this.withOrigin(structure, flags.origin);
 
         if (flags.preview) {
             this.log(JSON.stringify(body, null, 2));
@@ -225,6 +228,20 @@ export default class AsaCampaignsBulkCreate extends Command {
         if (state.status === 'partial') {
             this.warn('Some objects were not created — see the failures above.');
         }
+    }
+
+    private withOrigin(body: Record<string, unknown>, origin: string | undefined): Record<string, unknown> {
+        if (origin === undefined) {
+            return body;
+        }
+
+        if (body.origin !== undefined && body.origin !== null && body.origin !== origin) {
+            this.error(`The structure already sets origin ${JSON.stringify(body.origin)}, which differs from --origin ${origin}.`, {
+                exit: 2,
+            });
+        }
+
+        return { ...body, origin };
     }
 
     private async waitForCompletion(

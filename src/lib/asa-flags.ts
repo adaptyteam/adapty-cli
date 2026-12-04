@@ -240,6 +240,23 @@ export const addKeywordActionFlags = {
     }),
 };
 
+// Root `origin` of POST /keywords/ and POST /bulk-operations/: the server records it for every keyword
+// the call creates (asa_targeting_keyword_origin). It cannot tell the source itself, so the caller
+// says it, and only for keywords taken from the Keyword Suggester (`asa keywords recommend`).
+export const KEYWORD_ORIGINS = ['keyword_suggester'];
+
+export function keywordOriginFlag(scope: string) {
+    return {
+        origin: Flags.string({
+            description:
+                `Where the keywords came from. Pass keyword_suggester only when every keyword ${scope} was taken from `
+                + '`asa keywords recommend` (the Keyword Suggester); omit it for keywords the user or an agent made up '
+                + '— split a mixed set into two calls. Recorded for each created keyword',
+            options: KEYWORD_ORIGINS,
+        }),
+    };
+}
+
 export const idempotencyFlags = {
     'idempotency-key': Flags.string({
         description:

@@ -48,10 +48,10 @@ function state(status: string, applied: number, failed = 0) {
     };
 }
 
-async function structureFile(): Promise<string> {
+async function structureFile(structure: Record<string, unknown> = STRUCTURE): Promise<string> {
     const dir = await mkdtemp(join(tmpdir(), 'adapty-bulk-'));
     const path = join(dir, 'structure.json');
-    await writeFile(path, JSON.stringify(STRUCTURE));
+    await writeFile(path, JSON.stringify(structure));
 
     return path;
 }
@@ -80,6 +80,43 @@ describe('asa bulk', () => {
             expect(stdout).to.contain(`Operation accepted: ${TEST_RESOURCE_ID}`);
             expect(stdout).to.contain('running: 1/3 applied, 0 failed');
             expect(stdout).to.contain('Finished: success — 3/3 applied, 0 failed');
+        });
+
+        it('adds the root origin only when --origin is passed', async () => {
+            fetchStub = mockFetch([ACCEPTED]);
+            await runCommand(`asa campaigns bulk-create --yes --file ${await structureFile()} --origin keyword_suggester --no-wait`);
+
+            assertFetch({
+                base: ASA_API_BASE,
+                body: { ...STRUCTURE, origin: 'keyword_suggester' },
+                callIndex: 0,
+                method: 'POST',
+                path: '/bulk-operations/',
+                stub: fetchStub,
+            });
+        });
+
+        it('refuses an origin in the file that differs from --origin without calling the API', async () => {
+            fetchStub = mockFetch([ACCEPTED]);
+            const path = await structureFile({ ...STRUCTURE, origin: 'web' });
+            const { error } = await runCommand(`asa campaigns bulk-create --yes --file ${path} --origin keyword_suggester`);
+
+            expect(error?.message).to.contain('differs from --origin');
+            expect(fetchStub.callCount).to.equal(0);
+        });
+
+        it('with --preview shows the origin the converted request will carry', async () => {
+            const converted = { errors: [], request: STRUCTURE, warnings: [] };
+            fetchStub = mockFetch([converted]);
+            const dir = await mkdtemp(join(tmpdir(), 'adapty-bulk-'));
+            const path = join(dir, 'keywords_template.csv');
+            await writeFile(path, 'Action,Keyword\nCREATE,yoga\n');
+
+            const { stdout } = await runCommand(
+                `asa campaigns bulk-create --from-file ${path} --org-id 555777 --origin keyword_suggester --preview`,
+            );
+
+            expect(JSON.parse(stdout)).to.deep.equal({ ...STRUCTURE, origin: 'keyword_suggester' });
         });
 
         it('returns the operation id immediately with --no-wait', async () => {

@@ -3,7 +3,15 @@ import { readFile } from 'node:fs/promises';
 import { Command, Flags } from '@oclif/core';
 
 import { asaWrite, createAsaClient, noteReplay, resolveCurrency } from '../../../lib/asa-client.js';
-import { currencyFlag, idempotencyFlags, MAX_BULK_ITEMS, money, moneyFlag, reportBulkOutcome } from '../../../lib/asa-flags.js';
+import {
+    currencyFlag,
+    idempotencyFlags,
+    keywordOriginFlag,
+    MAX_BULK_ITEMS,
+    money,
+    moneyFlag,
+    reportBulkOutcome,
+} from '../../../lib/asa-flags.js';
 import { confirmFlags, confirmMutation } from '../../../lib/confirm.js';
 import { isValidUuid } from '../../../lib/flags.js';
 
@@ -15,12 +23,14 @@ export default class AsaKeywordsAdd extends Command {
     static override examples = [
         '<%= config.bin %> asa keywords add --ad-group UUID --text "running shoes" --text "trail shoes" --bid 1.20',
         '<%= config.bin %> asa keywords add --ad-group UUID --from-file keywords.txt --match-type EXACT',
+        '<%= config.bin %> asa keywords add --ad-group UUID --text "meditation app" --origin keyword_suggester',
     ];
 
     static override flags = {
         ...currencyFlag,
         ...confirmFlags,
         ...idempotencyFlags,
+        ...keywordOriginFlag('in this call'),
         'ad-group': Flags.string({ description: 'Ad group ID (UUID) — the campaign is resolved from it', required: true }),
         'bid': moneyFlag('Bid per keyword'),
         'from-file': Flags.string({ description: 'File with one keyword per line, combined with any --text values' }),
@@ -57,6 +67,7 @@ export default class AsaKeywordsAdd extends Command {
                 status: flags.status,
                 text,
             })),
+            ...(flags.origin ? { origin: flags.origin } : {}),
         };
 
         await confirmMutation(
