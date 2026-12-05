@@ -36,13 +36,12 @@ export default class AsaCampaignsBulkCreate extends Command {
         'cat structure.json | <%= config.bin %> asa campaigns bulk-create --file -',
         '<%= config.bin %> asa campaigns bulk-create --from-file Campaign_And_Adgroup_Template.xlsx --org-id 1234567',
         '<%= config.bin %> asa campaigns bulk-create --from-file keywords_template.csv --org-id 1234567 --preview',
-        '<%= config.bin %> asa campaigns bulk-create --file suggested.json --origin keyword_suggester',
     ];
 
     static override flags = {
         ...confirmFlags,
         ...idempotencyFlags,
-        ...keywordOriginFlag('the operation creates'),
+        ...keywordOriginFlag,
         'file': Flags.string({
             description: 'JSON file with the campaign structure (the POST /bulk-operations/ body); use "-" for stdin',
             exactlyOne: ['file', 'from-file'],

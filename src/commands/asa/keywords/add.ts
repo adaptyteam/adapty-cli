@@ -23,14 +23,13 @@ export default class AsaKeywordsAdd extends Command {
     static override examples = [
         '<%= config.bin %> asa keywords add --ad-group UUID --text "running shoes" --text "trail shoes" --bid 1.20',
         '<%= config.bin %> asa keywords add --ad-group UUID --from-file keywords.txt --match-type EXACT',
-        '<%= config.bin %> asa keywords add --ad-group UUID --text "meditation app" --origin keyword_suggester',
     ];
 
     static override flags = {
         ...currencyFlag,
         ...confirmFlags,
         ...idempotencyFlags,
-        ...keywordOriginFlag('in this call'),
+        ...keywordOriginFlag,
         'ad-group': Flags.string({ description: 'Ad group ID (UUID) — the campaign is resolved from it', required: true }),
         'bid': moneyFlag('Bid per keyword'),
         'from-file': Flags.string({ description: 'File with one keyword per line, combined with any --text values' }),

@@ -245,17 +245,12 @@ export const addKeywordActionFlags = {
 // says it, and only for keywords taken from the Keyword Suggester (`asa keywords recommend`).
 export const KEYWORD_ORIGINS = ['keyword_suggester'];
 
-export function keywordOriginFlag(scope: string) {
-    return {
-        origin: Flags.string({
-            description:
-                `Where the keywords came from. Pass keyword_suggester only when every keyword ${scope} was taken from `
-                + '`asa keywords recommend` (the Keyword Suggester); omit it for keywords the user or an agent made up '
-                + '— split a mixed set into two calls. Recorded for each created keyword',
-            options: KEYWORD_ORIGINS,
-        }),
-    };
-}
+export const keywordOriginFlag = {
+    origin: Flags.string({
+        description: 'Only if every keyword in this call was taken as is from `asa keywords recommend`. If unsure, omit it.',
+        options: KEYWORD_ORIGINS,
+    }),
+};
 
 export const idempotencyFlags = {
     'idempotency-key': Flags.string({

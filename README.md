@@ -885,7 +885,6 @@ cat structure.json | adapty asa campaigns bulk-create --file -  # same, from std
 adapty asa campaigns bulk-create --file structure.json --no-wait
 adapty asa campaigns bulk-create --from-file Campaign_And_Adgroup_Template.xlsx --org-id 1234567
 adapty asa campaigns bulk-create --from-file keywords_template.csv --org-id 1234567 --preview
-adapty asa campaigns bulk-create --file suggested.json --origin keyword_suggester  # every keyword is from keywords recommend
 adapty asa campaigns bulk-status OPERATION_ID
 ```
 
@@ -904,7 +903,6 @@ adapty asa keywords duplicates --app APP_UUID [--country US ...] [--ignore-match
 adapty asa keywords recommend --adam-id 1668337467 --country US [--type brand|generic|competitor] [--page 1] [--page-size 100]
 adapty asa keywords add --ad-group UUID --text "running shoes" --text "trail shoes" [--bid 1.20] [--match-type EXACT]
 adapty asa keywords add --ad-group UUID --from-file keywords.txt
-adapty asa keywords add --ad-group UUID --text "meditation app" --origin keyword_suggester  # taken from keywords recommend
 adapty asa keywords update KEYWORD_ID [KEYWORD_ID...] [--bid 2.00] [--status PAUSED]
 
 adapty asa negative-keywords list
