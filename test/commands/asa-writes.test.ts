@@ -379,6 +379,30 @@ describe('asa writes', () => {
         expect(stdout).to.contain('1 keywords applied, 0 rejected');
     });
 
+    it('keywords add marks Keyword Suggester keywords with origin, and only when asked', async () => {
+        fetchStub = mockFetch([KEYWORDS_OK, KEYWORDS_OK]);
+
+        await runCommand(`asa keywords add --yes --ad-group ${TEST_RESOURCE_ID} --text "meditation app" --origin keyword_suggester`);
+        await runCommand(`asa keywords add --yes --ad-group ${TEST_RESOURCE_ID} --text "meditation app"`);
+
+        const sent = (call: number) =>
+            JSON.parse((fetchStub.getCall(call).args[1] as { body: string }).body) as Record<string, unknown>;
+
+        const tagged = sent(0);
+        const plain = sent(1);
+        expect(tagged.origin).to.equal('keyword_suggester');
+        expect(plain).to.not.have.property('origin');
+    });
+
+    it('keywords add refuses an origin other than keyword_suggester before the network', async () => {
+        fetchStub = mockFetch([KEYWORDS_OK]);
+
+        const { error } = await runCommand(`asa keywords add --yes --ad-group ${TEST_RESOURCE_ID} --text a --origin web`);
+
+        expect(error?.message).to.contain('keyword_suggester');
+        expect(fetchStub.callCount).to.equal(0);
+    });
+
     it('keywords add reads a file and merges it with --text', async () => {
         const dir = await mkdtemp(join(tmpdir(), 'asa-cli-'));
         const path = join(dir, 'keywords.txt');
