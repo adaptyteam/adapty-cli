@@ -464,6 +464,33 @@ describe('asa budget-autopilot', () => {
             expect(stdout.split('\n').find(line => line.includes('Clean ['))).to.not.contain('mixed roles');
         });
 
+        it('sends the filters and drops the campaigns with --no-campaigns', async () => {
+            fetchStub = mockFetch([{ ...CANDIDATES, campaigns: [] }]);
+
+            const { stdout } = await runCommand('asa budget-autopilot candidates --adam-id 1668337467 --country us --no-campaigns');
+
+            assertFetch({
+                base: ASA_API_BASE,
+                callIndex: 0,
+                method: 'GET',
+                path: '/budget-autopilot/candidates/',
+                query: { adam_id: '1668337467', country_or_region: 'US', include_campaigns: 'false' },
+                stub: fetchStub,
+            });
+
+            expect(stdout).to.contain('1668337467 US: estimated target 18.50 USD');
+            expect(stdout).to.not.contain('Campaigns:');
+        });
+
+        it('rejects a country that is not two letters before any request', async () => {
+            fetchStub = mockFetch([CANDIDATES]);
+
+            const { error } = await runCommand('asa budget-autopilot candidates --country USA');
+
+            expect(error?.message).to.contain('Country must be a two-letter code');
+            expect(fetchStub.called).to.equal(false);
+        });
+
         it('keeps --json unchanged', async () => {
             fetchStub = mockFetch([CANDIDATES]);
 

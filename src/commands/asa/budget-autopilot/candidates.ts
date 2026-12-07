@@ -1,4 +1,4 @@
-import { Command } from '@oclif/core';
+import { Command, Flags } from '@oclif/core';
 
 import { createAsaClient } from '../../../lib/asa-client.js';
 
@@ -9,6 +9,7 @@ import type {
 } from '../../../lib/asa-schemas.js';
 
 const BACKEND_DEFAULT_CURRENCY = 'USD';
+const COUNTRY_REGEX = /^[a-z]{2}$/i;
 
 export default class AsaBudgetAutopilotCandidates extends Command {
     static override description
@@ -18,14 +19,36 @@ export default class AsaBudgetAutopilotCandidates extends Command {
     static override examples = [
         '<%= config.bin %> asa budget-autopilot candidates',
         '<%= config.bin %> asa budget-autopilot candidates --json',
+        '<%= config.bin %> asa budget-autopilot candidates --adam-id 1668337467 --country US --no-campaigns',
     ];
 
-    async run(): Promise<AsaBudgetAutopilotCandidatesDTO> {
-        await this.parse(AsaBudgetAutopilotCandidates);
+    static override flags = {
+        'adam-id': Flags.integer({ description: 'Keep only this Apple App Store ID (adam_id), from `asa apps list`', min: 1 }),
+        'campaigns': Flags.boolean({ allowNo: true, description: 'Use --no-campaigns to leave out the campaigns list and get the app and country rows only' }),
+        'country': Flags.string({
+            description: 'Two-letter country code, e.g. US',
+            parse: input => Promise.resolve(input).then((value) => {
+                if (!COUNTRY_REGEX.test(value)) {
+                    throw new Error('Country must be a two-letter code, e.g. US.');
+                }
 
+                return value.toUpperCase();
+            }),
+        }),
+    };
+
+    async run(): Promise<AsaBudgetAutopilotCandidatesDTO> {
+        const { flags } = await this.parse(AsaBudgetAutopilotCandidates);
+
+        // An allowNo boolean without a default stays undefined when unset, though oclif types it boolean
+        const campaigns = flags.campaigns as boolean | undefined;
         const client = await createAsaClient(this);
 
-        const result = await client.get<AsaBudgetAutopilotCandidatesDTO>('/budget-autopilot/candidates');
+        const result = await client.get<AsaBudgetAutopilotCandidatesDTO>('/budget-autopilot/candidates', {
+            adam_id: flags['adam-id'] === undefined ? undefined : String(flags['adam-id']),
+            country_or_region: flags.country,
+            include_campaigns: campaigns === false ? 'false' : undefined,
+        });
 
         if (result.rows.length === 0 && result.campaigns.length === 0) {
             this.log('No apps or campaigns to show yet.');
