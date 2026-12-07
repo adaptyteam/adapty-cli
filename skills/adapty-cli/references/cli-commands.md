@@ -839,7 +839,9 @@ adapty refund-saver requests --app APP_UUID --date-from 2026-10-01 --date-to 202
 - **Refusals of `on`**: the API can refuse `on` with 409 (exit 4). A refusal changes nothing; read `error.code` in
   `--json`: `refund_saver_addon_inactive` (the Refund Saver add-on is not active for this account; ask the account
   owner to turn it on in Billing in the Adapty dashboard, then retry), `refund_saver_apple_credentials_invalid` (the
-  Apple credentials of this account do not work; fix them in App settings in the Adapty dashboard, then retry),
+  Apple credentials of this account (the App Store Connect API key) do not work; `adapty stores status` shows whether
+  that key is set (`adapty stores app-store check` does not test it); write a working key with
+  `adapty stores app-store set --app-store-connect-key-file`, then retry),
   `refund_saver_addon_unavailable` (Refund Saver cannot be turned on for this account; do not retry, contact Adapty
   support).
 - **Edit rights**: `on`, `off`, `update` and `profile update` need edit rights in the company that owns the app. An
@@ -849,6 +851,43 @@ adapty refund-saver requests --app APP_UUID --date-from 2026-10-01 --date-to 202
   is null.
 - **Dates** are UTC days on the date the request was handled; a reversed range is an empty answer.
 - **Profile ID** is the Adapty profile ID (UUID), not the customer user ID.
+
+## Stores (`stores` topic)
+
+The store connection of one app: the status with the notification URLs (no next step), the App Store and Google Play
+keys, the key checks and the test notifications. Every command takes `--app`. No answer holds a key.
+The full agent guide is `docs/agent/stores.md` in the adapty-cli repository.
+
+| Command                                     | Required flags / notes                                                  |
+|---------------------------------------------|-------------------------------------------------------------------------|
+| `stores status`                             | `--app`; each key set or not with its IDs, the valid marks and the notification state with the App Store server notification URL (`app_store.notifications.url`) and the Google Play push URL (`play_store.notifications.url`); start here |
+| `stores app-store set`                      | `--app`; at least one of `--apple-app-id`, `--in-app-purchase-key-file` (with `--in-app-purchase-issuer-id`, `--in-app-purchase-key-id`), `--shared-secret-file`, `--promotional-offers-key-file` (with `--promotional-offers-key-id`), `--app-store-connect-key-file` (with `--app-store-connect-issuer-id`, `--app-store-connect-key-id`); `--replace`, `--yes`; with no separate key, Adapty also saves the In-App Purchase key as the promotional offers key when the app has none or one with the same key ID; `written` of the answer names each place saved or kept |
+| `stores app-store check`                    | `--app`; a result for each App Store key that has a check (none for the App Store Connect API key); writes nothing |
+| `stores app-store test-notification`        | `--app`; answers `pending` with `test_notification_token` and `requested_at`, or `not_received` with the `cause` |
+| `stores app-store test-result`              | `--app`, `--token`, `--requested-at`; `received`, `pending` or `not_received` with the `cause` |
+| `stores play-store set`                     | `--app`, `--service-account-key-file`; `--replace`, `--yes`; the answer names the topic to paste into Play Console and `topic_created` |
+| `stores play-store create-topic`            | `--app`; `--yes`; creates the topic and the Adapty push subscription again, after the service account got the Pub/Sub rights |
+| `stores play-store check`                   | `--app`; the result of the stored Google key; writes nothing            |
+| `stores play-store test-notification`       | `--app`; publishes a test message to the topic; answers `requested_at`  |
+| `stores play-store test-result`             | `--app`, `--requested-at`; `received`, `pending` or `not_received`      |
+
+```sh
+adapty stores status --app APP_UUID --json
+adapty stores app-store set --app APP_UUID --in-app-purchase-key-file AuthKey_ABC123DEFG.p8 --in-app-purchase-issuer-id ISSUER_UUID --in-app-purchase-key-id ABC123DEFG --yes
+adapty stores play-store set --app APP_UUID --service-account-key-file service-account.json --yes
+```
+
+- **Keys come from files**: a key comes only from its file or from stdin (`-`), never from a flag value; a key given
+  as a flag value is refused with exit 2 and the error does not print it. An extra argument of a `stores` command,
+  also one before the flags, is refused with exit 2 and is not printed. Pass each key file by path and never print
+  its content.
+- **Confirmation**: the three writes ask first; with `--json`, a pipe or the key on stdin (also at a terminal) they
+  exit 6 without `--yes`.
+- **Replace**: the CLI reads nothing before a write. The server refuses a write over a stored key (409
+  `store_key_already_set`) and names the stored key; in a terminal the CLI asks a second time with that text, also
+  with `--yes`, and on a yes sends the write again as a replace; with no terminal it exits 6 with that text unless
+  `--replace --yes` was given. Get a separate yes to the replacement first: a replaced key cannot be restored.
+- **Edit rights**: every command but `status` needs edit rights (403 `edit_rights_required`, exit 3).
 
 ## Analytics (`analytics` topic)
 

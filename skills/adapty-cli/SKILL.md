@@ -1,6 +1,6 @@
 ---
 name: adapty-cli
-description: Use when setting up or managing Adapty in-app subscriptions, paywalls, placements, or migrations via CLI, when reading an app's analytics (revenue, MRR, conversions, funnel, retention, LTV, cohorts) with `adapty analytics`, when reading Attribution analytics (spend, installs, ROAS, cohort revenue, predictions) with `adapty attribution`, or when managing Refund Saver (the switch, store refund preferences, readiness, requests, metrics) with `adapty refund-saver`.
+description: Use when setting up or managing Adapty in-app subscriptions, paywalls, placements, or migrations via CLI, when reading an app's analytics (revenue, MRR, conversions, funnel, retention, LTV, cohorts) with `adapty analytics`, when reading Attribution analytics (spend, installs, ROAS, cohort revenue, predictions) with `adapty attribution`, when managing Refund Saver (the switch, store refund preferences, readiness, requests, metrics) with `adapty refund-saver`, or when connecting an app to the App Store or Google Play (store keys, notification URLs, key checks, test notifications) with `adapty stores`.
 ---
 
 # Adapty CLI Skill
@@ -128,15 +128,20 @@ Custom paywall quickstarts:
 - Flutter: `https://adapty.io/docs/flutter-quickstart-manual.md`
 - React Native: `https://adapty.io/docs/react-native-quickstart-manual.md`
 
-**Option 2: Apple side** — print checklist:
+**Option 2: Apple side** — print checklist, then run the `adapty stores` steps (see "Stores" below):
 - Create subscription products in App Store Connect with IDs: `<list ios_product_ids>`
-- Adapty Dashboard → App Store Connect: upload In-App Purchase Key (.p8), enter Key ID, Issuer ID, Bundle ID, App Apple ID → `https://adapty.io/docs/app-store-connection-configuration.md`
-- App Store Connect → Server Notifications V2: set URL from Adapty Dashboard → `https://adapty.io/docs/enable-app-store-server-notifications.md`
+- `adapty stores status --app <app_id>` shows which settings are set; follow the steps below in their order
+- In-App Purchase key: the user downloads the .p8 file in App Store Connect (Users and Access → Integrations → In-App Purchase); write it by path, never print it: `adapty stores app-store set --app <app_id> --in-app-purchase-key-file <path> --in-app-purchase-issuer-id <issuer_id> --in-app-purchase-key-id <key_id>`; the Apple App ID too with `--apple-app-id`. Adapty also saves the key as the promotional offers key when the app has none or one with the same key ID (a promotional offers key with another key ID is kept); the answer names each place in `written`: tell the user each place that was saved or kept → `https://adapty.io/docs/app-store-connection-configuration.md`
+- Shared secret: the user copies the App-Specific Shared Secret in App Store Connect (App Information → App-Specific Shared Secret); write it by path, never print it: `adapty stores app-store set --app <app_id> --shared-secret-file <path>`
+- Server notifications: `adapty stores status --app <app_id>` gives the URL (`app_store.notifications.url`); the user sets it as both the Production Server URL and the Sandbox Server URL (Version 2) in App Store Connect → App Information → App Store Server Notifications; then `adapty stores app-store test-notification --app <app_id>` and `adapty stores app-store test-result` until `received` → `https://adapty.io/docs/enable-app-store-server-notifications.md`
+- App Store Connect API key: the user downloads the .p8 file in App Store Connect (Users and Access → Integrations → App Store Connect API); write it by path, never print it: `adapty stores app-store set --app <app_id> --app-store-connect-key-file <path> --app-store-connect-issuer-id <issuer_id> --app-store-connect-key-id <key_id>`; Adapty saves it as the dashboard does, with no check with Apple
+- If `adapty stores --help` fails (an older CLI), try `npx --yes adapty@latest stores --help` once; else say that the CLI does not support it yet and use the Adapty Dashboard → App settings → App Store
 
-**Option 3: Google side** — print checklist:
+**Option 3: Google side** — print checklist, then run the `adapty stores` steps (see "Stores" below):
 - Create subscription products in Google Play Console with IDs: `<list android_product_ids>`, base plans: `<list base_plan_ids>`
-- Adapty Dashboard → Google Play: upload service account JSON key, enter Package Name → `https://adapty.io/docs/google-play-store-connection-configuration.md`
-- Google Play Console → RTDN: configure Pub/Sub topic from Adapty Dashboard → `https://adapty.io/docs/enable-real-time-developer-notifications-rtdn.md`
+- Service account key: the user creates the service account and its JSON key in Google Cloud and gives it access in Play Console → `https://adapty.io/docs/google-play-store-connection-configuration.md`; write it by path, never print it: `adapty stores play-store set --app <app_id> --service-account-key-file <path>` (the app needs its Google bundle ID)
+- RTDN: the answer names the topic (`play_store.notifications.topic`) and whether Adapty created it (`topic_created`); when it is false, the key is saved: the user gives the service account the Pub/Sub rights, then `adapty stores play-store create-topic --app <app_id>`; the user pastes it in Play Console → Monetization setup → Real-time developer notifications; then `adapty stores play-store test-notification --app <app_id>` and `adapty stores play-store test-result` until `received`. That test proves the delivery from the topic to Adapty; the Play Console test button proves the Play Console setting → `https://adapty.io/docs/enable-real-time-developer-notifications-rtdn.md`
+- If `adapty stores --help` fails (an older CLI), try `npx --yes adapty@latest stores --help` once; else say that the CLI does not support it yet and use the Adapty Dashboard → App settings → Google Play
 
 **Option 4: Paywall Builder** — link to dashboard paywalls section and guide: `https://adapty.io/docs/adapty-paywall-builder.md`
 
@@ -212,6 +217,18 @@ profile, the handled refund requests and the metrics) lives in the `adapty refun
 `--app`. See the `refund-saver` section of `references/cli-commands.md`. It is a paid add-on that the account owner
 manages in Billing in the Adapty dashboard, not with the CLI. The API can refuse `on` with 409: read `error.code` in
 `--json`. `on`, `off`, `update` and `profile update` need edit rights in the company that owns the app.
+
+---
+
+## Stores
+
+The store connection of one app lives in the `adapty stores` topic; every command takes `--app`. See the `stores`
+section of `references/cli-commands.md`. `adapty stores status` shows which settings are set; it gives no next step, so follow the order of the steps above (App Store: bundle ID, Apple App ID, In-App Purchase key, shared secret (required), notification URL and its test, App Store Connect API key; the In-App Purchase key write fills the promotional offers key too, so a separate promotional offers key only when the app needs another one; Google Play: bundle ID, service account key, topic in Play Console, test). A key comes only
+from its file or from stdin (`-`), never from a flag value: pass each key file by path and never print or read out
+its content. The writes ask first (`--yes` when nobody can answer, exit 6 without it). A write over a stored key needs
+a separate yes to the replacement: the server refuses it and names the stored key; with no terminal the CLI exits 6
+with that text; show it to the user, get a yes, then re-run with `--replace --yes`. Every command but `status` needs
+edit rights.
 
 ---
 

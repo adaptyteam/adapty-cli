@@ -10,6 +10,7 @@ const MANIFEST = fileURLToPath(new URL('../oclif.manifest.json', import.meta.url
 const ATTRIBUTION_DOC = fileURLToPath(new URL('../docs/agent/attribution.md', import.meta.url));
 const ANALYTICS_DOC = fileURLToPath(new URL('../docs/agent/analytics.md', import.meta.url));
 const REFUND_SAVER_DOC = fileURLToPath(new URL('../docs/agent/refund-saver.md', import.meta.url));
+const STORES_DOC = fileURLToPath(new URL('../docs/agent/stores.md', import.meta.url));
 
 const INVENTORY_DOCS = [
     fileURLToPath(new URL('../docs/agent/asa-management.md', import.meta.url)),
@@ -17,6 +18,7 @@ const INVENTORY_DOCS = [
     ATTRIBUTION_DOC,
     ANALYTICS_DOC,
     REFUND_SAVER_DOC,
+    STORES_DOC,
 ];
 
 const SETUP_DOC = fileURLToPath(new URL('../docs/agent/skills/adapty-cli-setup/SKILL.md', import.meta.url));
@@ -29,17 +31,17 @@ const EXAMPLE_DOCS = [
 ];
 
 /** The topics whose commands the agent docs must cover. */
-const TOPICS = ['analytics', 'asa', 'attribution', 'refund-saver'];
+const TOPICS = ['analytics', 'asa', 'attribution', 'refund-saver', 'stores'];
 const TOPIC_PATTERN = TOPICS.join('|');
 
 /**
  * Topics whose inventory row must name every flag, not only the required ones. `asa` rows keep the
  * original rule (required flags only).
  */
-const FULL_FLAG_TOPICS = new Set(['analytics', 'attribution', 'refund-saver']);
+const FULL_FLAG_TOPICS = new Set(['analytics', 'attribution', 'refund-saver', 'stores']);
 
 /** Topics the skill reference must list command by command, with every written flag real. */
-const REFERENCE_TOPICS = ['analytics', 'attribution', 'refund-saver'];
+const REFERENCE_TOPICS = ['analytics', 'attribution', 'refund-saver', 'stores'];
 
 /** Flags every command inherits; an inventory row does not repeat them. */
 const GLOBAL_FLAGS = new Set(['json']);
@@ -334,5 +336,6 @@ const countTopic = topic => [...commands.keys()].filter(id => topicOf(id) === to
 
 console.log(
     `Agent docs match ${countTopic('asa')} executable Apple Ads commands, ${countTopic('attribution')} attribution commands, `
-    + `${countTopic('analytics')} analytics commands and ${countTopic('refund-saver')} Refund Saver commands in oclif.manifest.json.`,
+    + `${countTopic('analytics')} analytics commands, ${countTopic('refund-saver')} Refund Saver commands and `
+    + `${countTopic('stores')} stores commands in oclif.manifest.json.`,
 );

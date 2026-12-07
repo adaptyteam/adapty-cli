@@ -70,6 +70,10 @@
     "plugins": [
       "@oclif/plugin-help"
     ],
+    "hooks": {
+      "command_not_found": "./dist/cli/hooks/command-not-found.js",
+      "init": "./dist/cli/hooks/init.js"
+    },
     "topicSeparator": " ",
     "topics": {
       "auth": {
@@ -149,6 +153,15 @@
       },
       "refund-saver:profile": {
         "description": "The Refund Saver settings of one profile: its custom preference and its consent"
+      },
+      "stores": {
+        "description": "The store connection of an app: the status with the notification URLs, the App Store and Google Play keys, the key checks and the test notifications"
+      },
+      "stores:app-store": {
+        "description": "App Store settings: Apple App ID, In-App Purchase key, App Store Connect API key, shared secret, promotional offers key; the key check and the test notification"
+      },
+      "stores:play-store": {
+        "description": "Google Play: the service account key, the Pub/Sub topic, the key check and the test notification"
       },
       "migrations": {
         "description": "Manage migrations: catalog, transactions and store events"

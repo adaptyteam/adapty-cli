@@ -496,8 +496,9 @@ The API can refuse `on` with 409 (exit 4). A refusal changes nothing; read `erro
 
 - `refund_saver_addon_inactive`: the Refund Saver add-on is not active for this account; ask the account owner to
   turn it on in Billing in the Adapty dashboard, then retry.
-- `refund_saver_apple_credentials_invalid`: the Apple credentials of this account do not work; fix them in App
-  settings in the Adapty dashboard, then retry.
+- `refund_saver_apple_credentials_invalid`: the Apple credentials of this account (the App Store Connect API key) do
+  not work; `adapty stores status` shows whether that key is set (`adapty stores app-store check` does not test it);
+  write a working key with `adapty stores app-store set --app-store-connect-key-file`, then retry.
 - `refund_saver_addon_unavailable`: Refund Saver cannot be turned on for this account; do not retry, contact Adapty
   support.
 
@@ -509,6 +510,41 @@ admin for edit rights, then retry.
 Refund Saver off does not cancel the Refund Saver add-on. The account owner manages it in Billing in the Adapty
 dashboard. `readiness` names the store credentials that a store misses. The dates of `requests` and `metrics`
 are UTC days.
+
+### Stores
+
+```sh
+adapty stores status --app UUID
+adapty stores app-store set --app UUID [--apple-app-id ID] [--in-app-purchase-key-file PATH|- --in-app-purchase-issuer-id ID --in-app-purchase-key-id ID] [--shared-secret-file PATH|-] [--promotional-offers-key-file PATH|- --promotional-offers-key-id ID] [--app-store-connect-key-file PATH|- --app-store-connect-issuer-id ID --app-store-connect-key-id ID] [--replace] [--yes]
+adapty stores app-store check --app UUID
+adapty stores app-store test-notification --app UUID
+adapty stores app-store test-result --app UUID --token TOKEN --requested-at TIME
+adapty stores play-store set --app UUID --service-account-key-file PATH|- [--replace] [--yes]
+adapty stores play-store create-topic --app UUID [--yes]
+adapty stores play-store check --app UUID
+adapty stores play-store test-notification --app UUID
+adapty stores play-store test-result --app UUID --requested-at TIME
+```
+
+`status` shows for each store, as the dashboard does, the IDs of each key, whether it is set and the notification
+state with the App Store server notification URL and the Google Play push URL. No answer holds a key. A key comes
+only from its file or from stdin (`-`), never from a flag value: a key given as a flag value is refused with exit 2,
+and the error does not print it; an extra argument of a `stores` command is refused with exit 2 and is not printed
+either. One In-App Purchase key file serves both places: with `--in-app-purchase-key-file` and no
+`--promotional-offers-key-file`, Adapty also saves it as the promotional offers key, in the same save, when the app
+has none or one with the same key ID; another promotional offers key is kept. The answer names each place that the
+write saved or kept (`written`), and the CLI prints it. Adapty checks the In-App Purchase key and
+the Google service account key with Apple or Google before the save; when a check fails, nothing is saved. The App
+Store Connect API key is saved as the dashboard saves it, with no check with Apple. After a Google key save, Adapty
+creates the Pub/Sub topic and the Adapty push subscription; the answer names the topic to paste into Play Console and
+whether it is created. When it is not created, the key stays saved: give the service account the Pub/Sub rights, then
+run `play-store create-topic`.
+
+The writes ask first; with `--json`, a pipe or the key on stdin (also at a terminal) they need `--yes` (exit 6 without
+it). The CLI reads nothing before a write: when the write would replace a stored key, Adapty refuses it (409) and
+names the stored key. In a terminal the CLI then asks a second time with that text, also with `--yes`, and on a yes
+sends the write again as a replace; with no terminal it exits 6 unless `--replace --yes` was given. A replaced key
+cannot be restored. Every command but `status` needs edit rights.
 
 ### Migrations
 
