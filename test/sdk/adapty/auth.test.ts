@@ -80,6 +80,21 @@ describe('adapty.auth', () => {
         expect(calls[0]?.url).to.equal(`${DEFAULT_ADAPTY_API_URL}/auth/token/`);
     });
 
+    it('keeps the email of the issued user only when the server names one', async () => {
+        const users = [
+            { expected: { email: 'dev@example.com', name: 'Dev' }, sent: { email: 'dev@example.com', name: 'Dev' } },
+            { expected: { name: 'Dev' }, sent: { email: null, name: 'Dev' } },
+            { expected: { name: 'Dev' }, sent: { email: '', name: 'Dev' } },
+        ];
+
+        for (const { expected, sent } of users) {
+            const { adapty } = setup([{ body: { ...tokenResponse, user: sent } }]);
+            const result = await adapty.auth.pollToken('dc_1');
+
+            expect(result.status === 'authorized' && result.token.user, JSON.stringify(sent)).to.deep.equal(expected);
+        }
+    });
+
     it('turns the protocol codes into states instead of errors', async () => {
         const expected: Record<string, PollResult<never>['status']> = {
             access_denied: 'denied',

@@ -4,6 +4,8 @@
  */
 
 export type AuthUser = {
+    /** Absent when the server names none: an older server, or an account with no email. */
+    email?: string | undefined;
     name: string;
 };
 

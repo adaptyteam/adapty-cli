@@ -10,7 +10,8 @@ type TokenSuccessResponse = {
     access_token: string;
     expires_in: number;
     token_type: string;
-    user: AuthUser;
+    /** `email` is null for an account with no email, and absent from an older server. */
+    user: { email?: null | string; name: string };
 };
 
 type TokenResponse = TokenSuccessResponse | { error: string };
@@ -39,6 +40,9 @@ const toPollResult = (code: string, body: unknown): PollResult<IssuedToken> => {
     return result;
 };
 
+const toAuthUser = ({ email, name }: TokenSuccessResponse['user']): AuthUser =>
+    (typeof email === 'string' && email !== '' ? { email, name } : { name });
+
 /**
  * Step two, asked over and over until the user is done: the answer is a token, a state of the
  * protocol, or a failure — and telling the three apart is the whole of this operation.
@@ -63,7 +67,7 @@ export const pollToken = async (http: Http, deviceCode: string): Promise<PollRes
             token: {
                 accessToken: response.access_token,
                 expiresInSec: response.expires_in,
-                user: response.user,
+                user: toAuthUser(response.user),
             },
         };
     } catch (error) {

@@ -8,12 +8,17 @@ import { BaseCommand } from '../../base/base-command.js';
 import { exitCode } from '../../errors.js';
 import { regionFlag } from '../../input/region.js';
 
+import type { SessionUser } from '../../../sdk/core/session.js';
+
 /**
  * The confirmation page reads the region from the browser, not from the link: an EU login works
  * only in a browser that last signed in to the EU dashboard.
  */
 const EU_BROWSER_HINT = 'EU account: open the link in a browser signed in through https://app.adapty.io/eu-login; '
     + 'if you are not signed in there, or are signed in as a US account, sign in there first.';
+
+/** The name, else the email: a profile name can be empty, and an older server sends no email. */
+const userLabel = (user: SessionUser): string | undefined => (user.name === '' ? user.email : user.name);
 
 export default class AuthLogin extends BaseCommand {
     static override description = 'Authenticate with Adapty via browser';
@@ -30,7 +35,9 @@ export default class AuthLogin extends BaseCommand {
         const session = await openSession(this.config, { region: flags.region, replacesFile: true });
 
         if (session.user !== undefined) {
-            this.log(`Already authenticated as ${session.user.name}. Re-authenticating...`);
+            const label = userLabel(session.user);
+
+            this.log(`Already authenticated${label === undefined ? '' : ` as ${label}`}. Re-authenticating...`);
         }
 
         // No token yet: the same factory without one, which leaves only auth reachable
@@ -76,7 +83,9 @@ export default class AuthLogin extends BaseCommand {
         // The whole session is replaced: a US login over an EU one leaves no EU behind
         await session.store.save({ region: session.region, token: issued.accessToken, user: issued.user });
 
-        this.log(`\nAuthenticated as ${issued.user.name}`);
+        const label = userLabel(issued.user);
+
+        this.log(label === undefined ? '\nAuthenticated.' : `\nAuthenticated as ${label}`);
         this.log(`Session saved to ${session.store.path}`);
     }
 

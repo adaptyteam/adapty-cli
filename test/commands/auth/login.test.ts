@@ -6,6 +6,7 @@ import { runCommand } from '@oclif/test';
 import { expect } from 'chai';
 
 import { resolveToken } from '../../../src/lib/auth.js';
+import { createFileSessionStore } from '../../../src/sdk/core/session.js';
 import { assertFetch, mockFetch, restoreFetch } from '../../helpers/mock-fetch.js';
 
 import type sinon from 'sinon';
@@ -65,10 +66,37 @@ describe('auth login', () => {
         });
     });
 
-    it('names the user it authenticated', async () => {
-        const { stdout } = await runCommand('auth login');
+    // A profile name can be empty; a new server then names the account by `email`
+    const authenticatedLines = [
+        { expected: 'Authenticated as Ann', title: 'by the name', user: { email: 'ann@example.com', name: 'Ann' } },
+        {
+            expected: 'Authenticated as user@example.com',
+            title: 'by the email when the name is empty',
+            user: { email: 'user@example.com', name: '' },
+        },
+    ];
 
-        expect(stdout).to.contain('Authenticated as Test User');
+    for (const { expected, title, user } of authenticatedLines) {
+        it(`names the user it authenticated ${title}`, async () => {
+            restoreFetch(fetchStub);
+            fetchStub = mockFetch([deviceBody, { ...tokenBody, user }]);
+
+            const { stdout } = await runCommand('auth login');
+
+            expect(stdout.split('\n')).to.include(expected);
+        });
+    }
+
+    it('shows no empty value after "as" when an older login and an older server give an empty name and no email', async () => {
+        const config = await Config.load(ROOT);
+        await createFileSessionStore(config.configDir).save({ token: 'stored-token', user: { name: '' } });
+        restoreFetch(fetchStub);
+        fetchStub = mockFetch([deviceBody, { ...tokenBody, user: { name: '' } }]);
+
+        const { error, stdout } = await runCommand('auth login');
+
+        expect(error).to.equal(undefined);
+        expect(stdout.split('\n')).to.include.members(['Already authenticated. Re-authenticating...', 'Authenticated.']);
     });
 
     it('saves the session in the shape the untouched commands read', async () => {
