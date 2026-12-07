@@ -67,9 +67,6 @@
         "!**/lib/**"
       ]
     },
-    "hooks": {
-      "postrun": "./dist/cli/hooks/postrun/autopilot-beta-notice"
-    },
     "plugins": [
       "@oclif/plugin-help"
     ],
