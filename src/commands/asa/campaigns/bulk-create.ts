@@ -28,7 +28,7 @@ type StructureCounts = {
 
 export default class AsaCampaignsBulkCreate extends Command {
     static override description
-        = 'Create a whole campaign structure (campaigns → ad groups → keywords/negative keywords/ads) in one bulk operation';
+        = 'Create a whole campaign structure (campaigns → ad groups → keywords/negative keywords/ads) in one bulk operation. A campaign in the --file structure may carry campaign_type (campaigns[].payload.campaign_type to create, campaigns[].update_payload.campaign_type for an existing anchor campaign); the Apple template (--from-file) cannot carry it';
 
     static override enableJsonFlag = true;
     static override examples = [

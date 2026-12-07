@@ -2,6 +2,7 @@ import { Command, Flags } from '@oclif/core';
 
 import { asaWrite, createAsaClient, noteReplay, resolveCurrency } from '../../../lib/asa-client.js';
 import {
+    campaignTypeFlag,
     currencyFlag,
     idempotencyFlags,
     invoiceFlags,
@@ -18,7 +19,7 @@ import type { AsaCampaignMutationDTO } from '../../../lib/asa-schemas.js';
 
 export default class AsaCampaignsCreate extends Command {
     static override description
-        = 'Create a campaign in Apple Search Ads. A Max Conversions campaign also needs an automated ad group (`asa ad-groups create --automated`); line-of-credit organizations must pass all five --invoice-* flags';
+        = 'Create a campaign in Apple Search Ads; --campaign-type sets the Adapty label the autopilot reads (not sent to Apple). A Max Conversions campaign also needs an automated ad group (`asa ad-groups create --automated`); line-of-credit organizations must pass all five --invoice-* flags';
 
     static override enableJsonFlag = true;
     static override examples = [
@@ -39,6 +40,7 @@ export default class AsaCampaignsCreate extends Command {
             options: ['MANUAL_CPT', 'MAX_CONVERSIONS'],
         }),
         'billing-event': Flags.string({ default: 'TAPS', description: 'Billing event', options: ['IMPRESSIONS', 'TAPS'] }),
+        'campaign-type': campaignTypeFlag,
         'country': Flags.string({ description: 'Country or region code, repeatable', multiple: true, required: true }),
         'daily-budget': moneyFlag('Daily budget', { required: true }),
         'name': Flags.string({ description: 'Campaign name', required: true }),
@@ -78,6 +80,7 @@ export default class AsaCampaignsCreate extends Command {
             adam_id: flags['adam-id'],
             bidding_strategy: flags['bidding-strategy'],
             billing_event: flags['billing-event'],
+            campaign_type: flags['campaign-type'],
             campaign_group_id: flags.org,
             countries_or_regions: flags.country,
             daily_budget_amount: money(flags['daily-budget'], currency),

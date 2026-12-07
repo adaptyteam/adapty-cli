@@ -2,6 +2,7 @@ import { Args, Command, Flags } from '@oclif/core';
 
 import { asaWrite, createAsaClient, noteReplay, resolveCurrency } from '../../../lib/asa-client.js';
 import {
+    campaignTypeFlag,
     currencyFlag,
     idempotencyFlags,
     invoiceFlags,
@@ -22,12 +23,13 @@ export default class AsaCampaignsUpdate extends Command {
     };
 
     static override description
-        = 'Change a campaign: daily budget, countries, status or Invoicing Options (all five --invoice-* flags together; they replace the stored set)';
+        = 'Change a campaign: daily budget, countries, status, the Adapty campaign type label (--campaign-type, not sent to Apple) or Invoicing Options (all five --invoice-* flags together; they replace the stored set)';
 
     static override enableJsonFlag = true;
     static override examples = [
         '<%= config.bin %> asa campaigns update UUID --status PAUSED',
         '<%= config.bin %> asa campaigns update UUID --daily-budget 80',
+        '<%= config.bin %> asa campaigns update UUID --campaign-type Generic',
         '<%= config.bin %> asa campaigns update UUID --invoice-advertiser "Acme Inc" --invoice-order-number PO-42 --invoice-contact-name "Jane Doe" --invoice-contact-email jane@acme.com --invoice-billing-email billing@acme.com',
     ];
 
@@ -40,6 +42,7 @@ export default class AsaCampaignsUpdate extends Command {
             description: 'Bidding strategy',
             options: ['MANUAL_CPT', 'MAX_CONVERSIONS'],
         }),
+        'campaign-type': campaignTypeFlag,
         'country': Flags.string({ description: 'Replace the country list, repeatable', multiple: true }),
         'daily-budget': moneyFlag('Daily budget'),
         'name': Flags.string({ description: 'Campaign name' }),
@@ -86,6 +89,10 @@ export default class AsaCampaignsUpdate extends Command {
             body.bidding_strategy = flags['bidding-strategy'];
         }
 
+        if (flags['campaign-type'] !== undefined) {
+            body.campaign_type = flags['campaign-type'];
+        }
+
         try {
             const details = locInvoiceDetails(flags);
 
@@ -98,7 +105,7 @@ export default class AsaCampaignsUpdate extends Command {
 
         if (Object.keys(body).length === 0) {
             this.error(
-                'Nothing to change. Pass at least one field, e.g. --status PAUSED, or the five --invoice-* flags for a line-of-credit organization.',
+                'Nothing to change. Pass at least one field, e.g. --status PAUSED or --campaign-type Generic, or the five --invoice-* flags for a line-of-credit organization.',
                 { exit: 2 },
             );
         }
