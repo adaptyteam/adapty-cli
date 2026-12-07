@@ -61,6 +61,12 @@ src/
     fallbacks/       # get. Implementation in src/cli/commands/fallbacks
     refund-saver/    # get, on, off, update, readiness, requests, metrics, profile (get, update).
                      # Implementation in src/cli/commands/refund-saver
+    stores/          # status, notification-urls, app-store (set, connect-key, check, test-notification, test-result),
+                     # play-store (set, topic, check, test-notification, test-result) — the store connection of an app;
+                     # a key comes only from a file or stdin (cli/input/secret.ts), the writes ask, a write over a
+                     # stored key asks again (cli/input/stores.ts; --replace with no terminal); no error prints a
+                     # typed value or argument (parseHidingValues; the command_not_found and init hooks in cli/hooks).
+                     # Implementation in src/cli/commands/stores, the resource in src/sdk/adapty/stores
     segments/        # list, get
     hypotheses/      # list, get, summary, by-ab-test, create (from a JSON file, always the batch route, client-minted
                      # hypothesis_id), accept, link, resolve, reresolve, unaccept, dismiss, restore, unlink — the backlog

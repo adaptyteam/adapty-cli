@@ -21,6 +21,7 @@ import { productPrices } from './product-prices/index.js';
 import { products } from './products/index.js';
 import { refundSaver } from './refund-saver/index.js';
 import { retentionMessaging } from './retention-messaging/index.js';
+import { stores } from './stores/index.js';
 import { virtualCurrencies } from './virtual-currencies/index.js';
 
 import type { AbTestsApi } from './ab-tests/index.js';
@@ -42,6 +43,7 @@ import type { ProductPricesApi } from './product-prices/index.js';
 import type { ProductsApi } from './products/index.js';
 import type { RefundSaverApi } from './refund-saver/index.js';
 import type { RetentionMessagingApi } from './retention-messaging/index.js';
+import type { StoresApi } from './stores/index.js';
 import type { VirtualCurrenciesApi } from './virtual-currencies/index.js';
 import type { Clock } from '../core/clock.js';
 import type { RetryAttempt } from '../core/http/index.js';
@@ -64,6 +66,7 @@ export { offerTypes } from './product-offers/index.js';
 export { decideSave, isFailed, isPending, isSynced, storePrices, storesWritten } from './product-prices/index.js';
 export { productPeriods, productStores } from './products/index.js';
 export { appStorePreferences, customPreferences, playStorePreferences, refundStores } from './refund-saver/index.js';
+export { appStoreKeysOf, storedKeys } from './stores/index.js';
 export { developerErrorParser } from './errors.js';
 export { sentiments } from './feedback/index.js';
 export { validateMetricsInput } from './metrics.js';
@@ -259,6 +262,25 @@ export type {
     UpdateProfileSettingsInput,
     UpdateRefundSaverInput,
 } from './refund-saver/index.js';
+export type {
+    ApiKeyInput,
+    AppStoreConnection,
+    AppStoreConnectKeyInput,
+    AppStoreSettingsInput,
+    AppStoreTestNotification,
+    GoogleKeyInput,
+    GoogleTopic,
+    NotificationUrls,
+    PlayStoreConnection,
+    PlayStoreTestNotification,
+    StoreCheck,
+    StoreCheckResult,
+    StoreConnectionStatus,
+    StoredKey,
+    StoreKeySetting,
+    StoresApi,
+    TestNotificationStatus,
+} from './stores/index.js';
 export type { PageParams, Paginated, Pagination } from './pagination.js';
 export type { PlacementsApi } from './placements.js';
 export type {
@@ -323,6 +345,7 @@ export type Adapty = {
     products: ProductsApi;
     refundSaver: RefundSaverApi;
     retentionMessaging: RetentionMessagingApi;
+    stores: StoresApi;
     virtualCurrencies: VirtualCurrenciesApi;
 };
 
@@ -388,6 +411,7 @@ export const createAdapty = (options: AdaptyOptions = {}): Adapty => {
         products: products(http),
         refundSaver: refundSaver(http),
         retentionMessaging: retentionMessaging(http),
+        stores: stores(http),
         virtualCurrencies: virtualCurrencies(http),
     };
 };
