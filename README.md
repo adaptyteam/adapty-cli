@@ -132,8 +132,12 @@ It always previews first (each region with its store price and App Store price p
 a preview with errors pushes nothing and exits 4, and `--dry-run` stops after the preview. Then it asks: `--yes`, else
 exit 6 without a terminal. A store refusal in the answer exits 4 with the first failure code, after the answer is printed.
 An introductory offer has no store offer id or reference name; a free trial with no rows goes to every territory where the
-subscription has a price. An introductory push has a time budget on the server: territories it could not create in time
-fail with `deadline_exceeded` or `store_timeout`, and the same command run again creates only those.
+subscription has a price. Each push has a time limit on the server: `deadline_exceeded` or `store_timeout` can come from
+any push (introductory, promotional, win-back or Google Play), either as a failure row (an introductory territory, a
+Google Play activate, or a create that reached its timeout), after which `offer` null does not mean that the store took
+nothing, or as a 424 refusal with nothing written (a read, or a write that cannot start). In both cases run the same
+command again with the same file, the same store offer id and reference name, never new ones: it skips an equal offer,
+activates a Google Play draft and creates only what is missing.
 `app_store.billing_plan_type` in the file picks the App Store billing plan of the offer: `monthly` is Apple's monthly plan
 with a 12-month commitment of a 1-year subscription; left out or `null` (the default) is the plan paid up front, and any
 other value is a request validation error (exit 4). Set up the monthly plan in App Store Connect first; Apple never sells

@@ -6,6 +6,7 @@ import { PassThrough } from 'node:stream';
 import { runCommand } from '@oclif/test';
 import { expect } from 'chai';
 
+import ProductOffersPush from '../../src/cli/commands/product-offers/push/command.js';
 import { exitCode } from '../../src/cli/errors.js';
 import {
     assertFetch,
@@ -261,6 +262,18 @@ describe('product-offers', () => {
         expect(create.error?.oclif?.exit).to.equal(exitCode.usage);
         expect(update.error?.oclif?.exit).to.equal(exitCode.usage);
         expect(fetchStub.callCount).to.equal(0);
+    });
+});
+
+// Admitted as `external`: the help that an agent reads before it pushes an offer again.
+describe('product-offers push help', () => {
+    it('the help says that a timeout can come from any push, as a failure row or a refusal, and that the same request is pushed again with the same ids', () => {
+        const description = ProductOffersPush.description.replaceAll(/\s+/g, ' ');
+
+        expect(description).to.contain('can come from any push: introductory, promotional, win-back or Google Play');
+        expect(description).to.contain('offer null does not mean that the store took nothing');
+        expect(description).to.contain('or as a 424 refusal with nothing written');
+        expect(description).to.contain('the same store_offer_id and reference_name, never new ones; it skips an equal offer');
     });
 });
 

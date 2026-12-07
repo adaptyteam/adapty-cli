@@ -83,9 +83,13 @@ export default class ProductOffersPush extends AdaptyCommand {
         + 'or reference name, and the errors. A preview with errors pushes nothing and exits 4 with the first error code. '
         + 'Then it asks (--yes; exit 6 when nobody can answer) and pushes, also when the store already has the equal offer, '
         + 'so the store counts show what was created and skipped. A store refusal in the answer exits 4 with the first '
-        + 'failure code, after the answer is printed. An introductory push has a time budget on the server: territories it '
-        + 'could not create in time fail with deadline_exceeded or store_timeout; run the same command again, and it creates '
-        + 'only those and skips the rest.',
+        + 'failure code, after the answer is printed. Each push has a time limit on the server, so deadline_exceeded (not '
+        + 'started in time) or store_timeout (no store answer in time) can come from any push: introductory, promotional, '
+        + 'win-back or Google Play. It comes as a failure row (an introductory territory, a Google Play activate, or a '
+        + 'create that reached its timeout), after which offer null does not mean that the store took nothing, or as a '
+        + '424 refusal with nothing written (a read, or a write that cannot start). In both cases run the same command '
+        + 'again with the same file, the same store_offer_id and reference_name, never new ones; it skips an equal '
+        + 'offer, activates a Google Play draft and creates only what is missing.',
     ].join('\n\n');
 
     static override examples = [
