@@ -26,8 +26,9 @@ src/
                      # implementation in src/cli/commands/product-prices
     product-offers/  # list, get, create, update (no delete: dashboard only); push (promotional, win-back, introductory:
                      # creates the store offer and its Adapty offer: preview, then push; required --app, --product, --store;
-                     # --file is only the request body, sent as given; --dry-run; asks first);
-                     # implementation in src/cli/commands/product-offers
+                     # --file is only the request body, sent as given; --dry-run; asks first); price-points (App Store
+                     # price points at or below a target, or of a range, as push rows; reads only; the body is sent as
+                     # given); implementation in src/cli/commands/product-offers
     paywalls/        # list, get, create, update, placements (placements using a paywall);
                      # metrics/ (list, get, values — the dashboard metrics page; implementation in src/cli/commands/paywalls/metrics)
     ab-tests/        # list, get, create, update, start, stop, replace, archive — regular paywall and flow tests;

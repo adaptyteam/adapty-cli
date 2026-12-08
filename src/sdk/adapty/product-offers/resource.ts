@@ -7,6 +7,7 @@ import { mergeProductOffer, validateMergedProductOffer, validateUpdateProductOff
 
 import type { CreateProductOfferInput } from './create.js';
 import type { ProductOffer } from './model.js';
+import type { PricePoints, PricePointsRequest } from './price-points.js';
 import type { OfferPushInput, OfferPushPreview, OfferPushResult } from './push.js';
 import type { UpdateProductOfferInput } from './update.js';
 import type { Http } from '../../core/http/index.js';
@@ -50,6 +51,10 @@ export const productOffers = (http: Http) => ({
 
         return http.put<ProductOffer>(`/apps/${appId}/offers/${offerId}`, toWriteRequest(merged));
     },
+
+    /** Nothing is written: the App Store price point of each target, or of each range, for the rows of a push. */
+    pricePoints: async (appId: string, productId: string, body: PricePointsRequest): Promise<PricePoints> =>
+        http.post<PricePoints>(`/apps/${appId}/products/${productId}/offers/push/app_store/price-points`, body),
 
     /** Nothing is written: the store price and price point of each region, the store offers that exist, the errors. */
     pushPreview: async (appId: string, productId: string, input: OfferPushInput): Promise<OfferPushPreview> =>
