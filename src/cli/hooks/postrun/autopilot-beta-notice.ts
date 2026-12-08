@@ -8,6 +8,8 @@ export const OPT_OUT_ENV_VAR = 'ADAPTY_NO_AUTOPILOT_NOTICE';
 /** The one line to change when the beta opens to everyone or the way to join changes. */
 export const JOIN_LINE = 'Connect it yourself: adapty asa budget-autopilot enroll';
 
+export const SETUP_GUIDE_URL = 'https://adapty.io/docs/ads-autopilot-skill';
+
 const SKIPPED_TOPICS = ['asa:budget-autopilot:', 'asa:keyword-autopilot:'];
 const NOTICE_FILE = 'autopilot-notice.json';
 
@@ -41,9 +43,15 @@ const buildNotice = (colored: boolean): string => {
         = 'Autopilot for Apple Ads is in beta: it steers keyword bids toward your target cost per paying user '
             + 'and moves budget between campaigns, starting in Preview.';
 
+    const skills
+        = 'The agent needs the new Adapty skills and playbooks: adapty skills install '
+            + '(already installed? update the plugin, the guide shows how)';
+
     return [
         '',
         colored ? `${BOLD}${headline}${RESET}` : headline,
+        `Set it up with your AI agent: ${SETUP_GUIDE_URL}`,
+        skills,
         'Try it: adapty asa budget-autopilot status · adapty asa keyword-autopilot --help',
         JOIN_LINE,
         `Hide this notice: ${OPT_OUT_ENV_VAR}=1`,

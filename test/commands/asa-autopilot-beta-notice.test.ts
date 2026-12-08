@@ -5,7 +5,7 @@ import { Config } from '@oclif/core';
 import { runCommand } from '@oclif/test';
 import { expect } from 'chai';
 
-import { JOIN_LINE, OPT_OUT_ENV_VAR } from '../../src/cli/hooks/postrun/autopilot-beta-notice.js';
+import { JOIN_LINE, OPT_OUT_ENV_VAR, SETUP_GUIDE_URL } from '../../src/cli/hooks/postrun/autopilot-beta-notice.js';
 import { mockFetch, mockFetchFailure, restoreFetch } from '../helpers/mock-fetch.js';
 
 import type sinon from 'sinon';
@@ -40,6 +40,8 @@ describe('asa autopilot beta notice', () => {
         fetchStub = mockFetch([ME_RESPONSE]);
         const { stderr, stdout } = await runCommand('asa whoami');
         expect(stderr).to.contain(NOTICE_HEAD);
+        expect(stderr).to.contain(SETUP_GUIDE_URL);
+        expect(stderr).to.contain('adapty skills install');
         expect(stderr).to.contain('adapty asa budget-autopilot status');
         expect(stderr).to.contain(JOIN_LINE);
         expect(stderr).to.contain(`${OPT_OUT_ENV_VAR}=1`);
