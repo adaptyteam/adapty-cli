@@ -8,7 +8,7 @@ export const OPT_OUT_ENV_VAR = 'ADAPTY_NO_AUTOPILOT_NOTICE';
 /** The one line to change when the beta opens to everyone or the way to join changes. */
 export const JOIN_LINE = 'Connect it yourself: adapty asa budget-autopilot enroll';
 
-const AUTOPILOT_TOPICS = ['asa:budget-autopilot:', 'asa:keyword-autopilot:'];
+const SKIPPED_TOPICS = ['asa:budget-autopilot:', 'asa:keyword-autopilot:'];
 const NOTICE_FILE = 'autopilot-notice.json';
 
 const BOLD = '\u001B[1m';
@@ -17,7 +17,7 @@ const RESET = '\u001B[0m';
 const isOptedOut = (value: string | undefined): boolean => value !== undefined && !['', '0', 'false'].includes(value);
 
 const isCoveredCommand = (id: string): boolean =>
-    id.startsWith('asa:') && !AUTOPILOT_TOPICS.some(topic => `${id}:`.startsWith(topic));
+    id.startsWith('asa:') && !SKIPPED_TOPICS.some(topic => `${id}:`.startsWith(topic));
 
 const today = (): string => {
     const now = new Date();
