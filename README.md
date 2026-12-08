@@ -115,11 +115,34 @@ adapty product-offers list --app UUID --product UUID
 adapty product-offers get OFFER_ID --app UUID
 adapty product-offers create --app UUID --product UUID --title "Spring" --type promotional|win_back [--ios-offer-id ID] [--android-offer-id ID]
 adapty product-offers update OFFER_ID --app UUID [--title ...] [--type ...] [--ios-offer-id ID | --clear-ios-offer-id] [--android-offer-id ID | --clear-android-offer-id]
+adapty product-offers push --app UUID --product UUID --store app_store|play_store --file offer.json [--dry-run] [--yes]
 ```
 
 `list` returns every offer on one page. `create` needs at least one store offer id; `win_back` is App Store only.
 `update` reads the offer and writes it back whole: it keeps every field you leave out, overwrites a dashboard edit made
 in between, and refuses to clear the last store side. Introductory offers are read-only. Offers are deleted in the dashboard.
+
+`push` creates the offer in the App Store (promotional, win-back or introductory) or Google Play (base-plan offer) and
+writes its Adapty offer. `--app`, `--product` and `--store` are required; there is no `--type` flag. `--file` holds only the
+JSON request body and goes to the server as given: `offer_type`, the offer, its store terms and one store price per region.
+A row holds only the price and currency of the pushed store: a row taken from the price preview of `product-prices set`
+loses the other store's price and currency first (the preview error `terms_of_the_other_store`, exit 4), and a key the
+request does not take, `app_id`, `product_id` or `store` among them, is the server's request validation error (exit 4).
+It always previews first (each region with its store price and App Store price point);
+a preview with errors pushes nothing and exits 4, and `--dry-run` stops after the preview. Then it asks: `--yes`, else
+exit 6 without a terminal. A store refusal in the answer exits 4 with the first failure code, after the answer is printed.
+An introductory offer has no store offer id or reference name; a free trial with no rows goes to every territory where the
+subscription has a price. Each push has a time limit on the server: `deadline_exceeded` or `store_timeout` can come from
+any push (introductory, promotional, win-back or Google Play), either as a failure row (an introductory territory, a
+Google Play activate, or a create that reached its timeout), after which `offer` null does not mean that the store took
+nothing, or as a 424 refusal with nothing written (a read, or a write that cannot start). In both cases run the same
+command again with the same file, the same store offer id and reference name, never new ones: it skips an equal offer,
+activates a Google Play draft and creates only what is missing.
+`app_store.billing_plan_type` in the file picks the App Store billing plan of the offer: `monthly` is Apple's monthly plan
+with a 12-month commitment of a 1-year subscription; left out or `null` (the default) is the plan paid up front, and any
+other value is a request validation error (exit 4). Set up the monthly plan in App Store Connect first; Apple never sells
+it in the United States or Singapore, and the offer applies only where a paywall or flow puts it on the monthly plan row of
+the product.
 
 ### Paywalls
 
