@@ -97,23 +97,41 @@ describe('auth login', () => {
 
         const { stdout } = await runCommand('auth login');
 
-        expect(stdout.split('\n')).to.include('Already authenticated as old@example.com. Re-authenticating...');
+        expect(stdout.split('\n')).to.include.members(['Already authenticated as old@example.com', 'Re-authenticating...']);
     });
 
-    it('saves the email of the token answer with the session', async () => {
-        stubTokenUser({ email: 'user@example.com', name: '' });
+    // A field of user that this client does not know yet reaches the session file as sent: the server
+    // adds fields, and a user rebuilt field by field drops each new one with no error to say so.
+    const savedUsers = [
+        {
+            saved: { email: 'user@example.com', name: '' },
+            sent: { email: 'user@example.com', name: '' },
+            title: 'the email',
+        },
+        {
+            saved: { email: 'user@example.com', id: 'user-1', name: 'Ann' },
+            sent: { email: 'user@example.com', id: 'user-1', name: 'Ann' },
+            title: 'a field of user this client does not know',
+        },
+        {
+            saved: { id: 'user-1', name: 'Ann' },
+            sent: { email: null, id: 'user-1', name: 'Ann' },
+            title: 'a field of user this client does not know, without the null email',
+        },
+    ];
 
-        await runCommand('auth login');
+    for (const { saved, sent, title } of savedUsers) {
+        it(`saves ${title} of the token answer with the session`, async () => {
+            stubTokenUser(sent);
 
-        const config = await Config.load(ROOT);
-        const raw = await readFile(join(config.configDir, 'config.json'), 'utf8');
+            await runCommand('auth login');
 
-        expect(JSON.parse(raw)).to.deep.equal({
-            access_token: 'new-token',
-            region: 'us',
-            user: { email: 'user@example.com', name: '' },
+            const config = await Config.load(ROOT);
+            const raw = await readFile(join(config.configDir, 'config.json'), 'utf8');
+
+            expect(JSON.parse(raw)).to.deep.equal({ access_token: 'new-token', region: 'us', user: saved });
         });
-    });
+    }
 
     it('saves the session in the shape the untouched commands read', async () => {
         await runCommand('auth login');

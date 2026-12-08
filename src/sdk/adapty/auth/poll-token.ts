@@ -5,13 +5,13 @@ import { CLIENT_ID } from './model.js';
 import type { AuthUser, IssuedToken } from './model.js';
 import type { PollResult } from '../../core/auth/device-flow.js';
 import type { Http } from '../../core/http/index.js';
+import type { SessionUser } from '../../core/session.js';
 
 type TokenSuccessResponse = {
     access_token: string;
     expires_in: number;
     token_type: string;
-    /** `email` is null for an account with no email, and absent from an older server. */
-    user: { email?: null | string; name: string };
+    user: AuthUser;
 };
 
 type TokenResponse = TokenSuccessResponse | { error: string };
@@ -40,8 +40,8 @@ const toPollResult = (code: string, body: unknown): PollResult<IssuedToken> => {
     return result;
 };
 
-const toAuthUser = ({ email, name }: TokenSuccessResponse['user']): AuthUser =>
-    (typeof email === 'string' ? { email, name } : { name });
+/** Only a null email goes: each other field, a new one too, stays as the server sent it. */
+const withoutNullEmail = ({ email, ...rest }: AuthUser): SessionUser => (email == null ? rest : { ...rest, email });
 
 /**
  * Step two, asked over and over until the user is done: the answer is a token, a state of the
@@ -67,7 +67,7 @@ export const pollToken = async (http: Http, deviceCode: string): Promise<PollRes
             token: {
                 accessToken: response.access_token,
                 expiresInSec: response.expires_in,
-                user: toAuthUser(response.user),
+                user: withoutNullEmail(response.user),
             },
         };
     } catch (error) {
