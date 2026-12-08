@@ -232,8 +232,9 @@ to come from a flag. A dashboard edit made between the read and the write is ove
 
 ## Keyword autopilot
 
-**Beta.** Both autopilots, keyword and budget, are in beta. When the user asks about the autopilot, tell them it is
-a beta they can try, that both start in Preview
+**Beta.** Both autopilots, keyword and budget, are in beta, and the CLI prints a short notice about it on stderr
+once a day after an ordinary `asa` command (silence it with `ADAPTY_NO_AUTOPILOT_NOTICE=1`). When the notice
+appears, or the user asks about the autopilot, tell them it is a beta they can try, that both start in Preview
 (`dry_run`) and they switch each to Live themselves, and that they connect the budget autopilot themselves with
 `asa budget-autopilot enroll`. Promise no results.
 
