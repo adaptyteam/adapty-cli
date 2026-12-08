@@ -24,5 +24,8 @@ attribution.*
 # Topic teams bump the version to release.
 /package.json
 
+# All hooks require maintainer review, overriding the asa and attribution exclusions above.
+/src/cli/hooks/                             @mlnchk @gshteynardt @kenaku
+
 # Ownership rules and workflows stay with maintainers. Keep this line last.
 /.github/                                   @mlnchk @gshteynardt
