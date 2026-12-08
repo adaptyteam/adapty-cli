@@ -73,6 +73,21 @@ describe('A/B test metrics views', () => {
         expect(lines.at(-1)).to.contain('2 × mean / mean / 0 for a negative mean');
     });
 
+    it('a null P2BB with no arm above its viewers (one arm with no viewers) prints as a dash too', () => {
+        const viewed = { ...positive, values: [{ ...positive, period: '2026-09-01T00:00:00Z' }] };
+
+        const unseen: AbMetricsNode = {
+            average_per_1000: 0, low_boundary: 0, p_value: null, probability: null, purchases: 0, revenue: 0,
+            title: 'Variant C', unique_paid_subscribers: 0, upper_boundary: 0, views: 0, weight: 50,
+        };
+
+        const lines = renderAbTestDetail({ data: { metrics: [viewed, unseen], state: 'live' } }, 1).split('\n');
+
+        expect(lines[2]).to.match(/^ {2}Variant B +50 +5\.00 +3 +10 +— +0\.00 \/ 500\.00 \/ 1000\.00 +—$/);
+        expect(lines[3]).to.match(/^ {4}2026-09-01 +50 +5\.00 +3 +10 +— +0\.00 \/ 500\.00 \/ 1000\.00 +—$/);
+        expect(lines[4]).to.match(/^ {2}Variant C +50 +0\.00 +0 +0 +— +0\.00 \/ 0\.00 \/ 0\.00 +—$/);
+    });
+
     it('the period points and the list rows take a null P2BB too', () => {
         const detail = renderAbTestDetail({ data: { metrics: [refunded, positive], state: 'live' } }, 1).split('\n');
 
