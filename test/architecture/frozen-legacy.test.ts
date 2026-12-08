@@ -100,6 +100,7 @@ const FROZEN_COMMANDS = [
     'asa/product-pages/list.ts',
     'asa/product-pages/sync.ts',
     'asa/search-terms/list.ts',
+    'asa/search-terms/low-volume.ts',
     'asa/segments/create.ts',
     'asa/segments/list.ts',
     'asa/segments/update.ts',

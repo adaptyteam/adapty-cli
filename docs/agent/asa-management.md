@@ -116,6 +116,20 @@ Invoicing Options. They map to `loc_invoice_details` in the request: advertiser 
 | `asa negative-keywords list` | scope filters only | Metadata only. `ad_group_id` is empty (`null`) on campaign-level rows; `--campaign-level-only` keeps only those rows. |
 | `asa negative-keywords add` | exactly one of `--ad-group` / `--campaign`, plus `--text` (repeatable); optional `--match-type` (`BROAD`/`EXACT`, default `EXACT`), `--status` (`ACTIVE`/`PAUSED`, default `ACTIVE`) | `--all-ad-groups` applies the negative keyword to every ad group in the campaign and requires `--campaign`. Same 100-item batch cap as `keywords add`, and the same 15-per-call practice (see `SKILL.md`'s `## Never`). Default match type here is `EXACT` — the opposite of `keywords add`'s `BROAD` default. |
 
+## Low volume search terms
+
+| Command | Flags | Notes |
+|---|---|---|
+| `asa search-terms low-volume` | `--adam-id` (Apple App Store ID from `asa apps list`); optional `--date-from` / `--date-to` (UTC, default the last 28 days including today), `--country` (repeatable ISO code), `--targeting-status` (`new` / `keyword` / `negative`, repeatable), `--search`, `--min-impressions`, `--order-by` (default `impressions`), `--order` (default `desc`), `--page`, `--page-size` (default 100, max 1000) | The terms Apple hides in the regular search terms report, read live from Apple for one app. One row per term, country and campaign group, already summed over Apple's Sunday-to-Saturday weeks (UTC) inside the period: `weeks`, `impressions`, `taps`, `tap_installs`, `local_spend` with `currency` (the ad account's currency), the rates `ttr`, `avg_cpt`, `tap_install_rate`, `tap_install_cpi` (`null` when the denominator is 0) and `low_volume_impressions_pct`. Numbers with decimals arrive as strings. `targeting_status` is `keyword` when a live keyword of the app in that country has the same text (any match type), `negative` when negatives block the term in every live ad group of the app there, `new` otherwise; `matched_campaign_ids` lists the campaigns behind a `keyword` or `negative` mark, as the ids the other commands take. A period over 28 days, one that ends before it starts or one that starts more than 65 weeks ago is refused with 422. Rows with `null` in the `--order-by` field go last in either direction. |
+
+A row belongs to the app, not to an ad group: to act on a `new` term, choose the campaign or ad group
+yourself, then use `asa keywords add` or `asa negative-keywords add`. The marks are recomputed on every
+call, so a term you have just added shows its new mark on the next read; Apple's rows themselves are
+cached for 6 hours. The first read of an app goes to Apple and takes a few seconds. An Apple failure
+comes back as an error, never as an empty list; a very large app can answer 502 when Apple's pages
+shift between requests, and a repeat of the same call helps. The command draws on the same per-company
+budget as `search-terms list`.
+
 ## Product pages
 
 | Command | Flags | Notes |
