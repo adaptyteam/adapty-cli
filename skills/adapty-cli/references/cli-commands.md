@@ -102,9 +102,12 @@ Regular paywall and flow tests. `ab-tests list` reads one type per call: flow te
 
 **A/B test metrics** — weight, revenue, purchases, views, P2BB, the range and the p-value of each arm. Read-only. `--type` is required and must be the stored type of the test (`ab-tests get` shows it); the server refuses another (exit 4). The detail has no Total line; the list has one for each test.
 
-- **P2BB** is the chance, in percent, that the arm is the best by revenue per viewer. 0 on every arm means it is not computed (no views, more payers than viewers, or the model failed). The same P2BB on every arm with no purchase means it is not computed. With no views on any arm it is no result, whatever its value.
+- **P2BB** is the chance, in percent, that the arm is the best by revenue per viewer. When it is not computed it is empty (`—`; `null` in `--json`, an empty CSV cell) on every arm, and so is the p-value: an arm has more payers than viewers (purchases counted while the view was never logged), or the model gave no number. Revenue per 1,000 viewers and its range are still there. In a period this holds for each period on its own. An arm with nothing to compare with has no P2BB either. A P2BB of 0 is a real value, not "not computed". The same P2BB on every arm with no purchase on any arm is no result (nothing to tell apart). With no views on any arm it is no result, whatever its value.
 - **The P2BB of a period** is a running total from the start of the window for a paywall test (it holds on days with no views), and the value of that period for a flow test. Take the leader only from `total` or `list`, never from a period.
-- **The range** is the 99 % range of revenue per 1,000 unique viewers (low / mean / high). With fewer than 50 payers it is 0, the mean and two times the mean.
+- **The range** is the 99 % range of revenue per 1,000 unique viewers (low / mean / high). Revenue is net of refunds, for paywall and flow tests alike, so the mean can be below 0 (a period of refunds of earlier purchases). The range is always ordered and holds the mean. A payer is a user of the arm with at least 0.01 USD of revenue net of refunds:
+  - 50 payers or more: the model's 99 % range, stretched to the mean when the mean falls outside it;
+  - 1 to 49 payers: 0, the mean and two times the mean (for a negative mean: two times the mean, the mean and 0);
+  - no payers: from 0 to the mean (0 / 0 / 0 with no revenue or no viewers; the mean, the mean and 0 for a negative mean).
 - **The p-value** exists only for a flow test with exactly two arms.
 
 ```sh

@@ -9,12 +9,18 @@ import type { Cell } from '../csv.js';
  * numbers; the table shows what answers "which arm is ahead": the weight, the revenue, the
  * purchases, the views, the P2BB (the chance, in percent, that the arm is the best by revenue per
  * viewer), the 99 % range of revenue per 1,000 unique viewers and the p-value. `--json` and `--csv`
- * have all of them.
+ * have all of them. A P2BB or a p-value that is not computed comes as null and prints as `—`; the
+ * revenue is net of refunds, so the range can be below 0.
  */
 
-/** Below this many payers the server does not model the range: it is 0, the mean and two times the mean. */
+/**
+ * Below this many payers the server does not model the range: it is 0, the mean and two times the mean
+ * (two times the mean, the mean and 0 for a negative mean), and from 0 to the mean with no payers.
+ */
 const MIN_PAYERS = 50;
-const NOTE = `Fewer than ${String(MIN_PAYERS)} payers on an arm: its range is 0 / mean / 2 × mean.`;
+
+const NOTE = `Fewer than ${String(MIN_PAYERS)} payers on an arm: its range is 0 / mean / 2 × mean `
+    + '(2 × mean / mean / 0 for a negative mean), and from 0 to the mean with no payers.';
 
 const HEADERS = [
     'weight',
@@ -30,7 +36,7 @@ type Line = { cells: string[]; label: string };
 
 const isNumber = (value: unknown): value is number => typeof value === 'number';
 
-const fixed = (digits: number) => (value: number | undefined): string =>
+const fixed = (digits: number) => (value: null | number | undefined): string =>
     (isNumber(value) ? value.toFixed(digits) : MISSING);
 
 const range = ({ average_per_1000: mean, low_boundary: low, upper_boundary: high }: AbMetricsNode): string => {
@@ -52,7 +58,7 @@ const cellsOf = (node: AbMetricsNode): string[] => [
     isNumber(node.views) ? String(node.views) : MISSING,
     fixed(2)(node.probability),
     range(node),
-    fixed(3)(node.p_value ?? undefined),
+    fixed(3)(node.p_value),
 ];
 
 /** A period point has no title, only a timestamp (`Z`, `.000Z` or an offset like `+02:00`): its label is the date. */

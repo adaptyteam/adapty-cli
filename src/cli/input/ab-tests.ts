@@ -19,12 +19,18 @@ const contentParser = idParser('content', 'Run `adapty paywalls list --app <app>
 /** What the numbers of the A/B metrics mean, in the help of the commands that print them. */
 export const metricsNumbersHelp = {
     notComputed: 'P2BB is the chance, in percent, that an arm is the best by revenue per viewer. '
-        + 'P2BB 0 on every arm means it is not computed (no views with purchases, more payers than viewers, or a model failure); '
+        + 'When it is not computed it is empty (null in --json) on every arm, and so is the p-value: an arm has more payers than viewers '
+        + '(purchases counted while the view was never logged), or the model gave no number; the revenue per 1,000 viewers and its range stay. '
+        + 'In a period this holds for each period on its own. An arm with no other arm to compare with has no P2BB either. '
         + 'P2BB 0 on one arm beside an arm above 0 is a real 0. '
-        + 'The same P2BB on every arm with no purchase on any arm means it is not computed. '
+        + 'The same P2BB on every arm with no purchase on any arm is no result: there is nothing to tell apart. '
         + 'With no views on any arm there is no result, whatever the P2BB. ',
-    range: 'The range is the 99 % range of revenue per 1,000 unique viewers (low / mean / high); '
-        + 'with fewer than 50 payers (paying users of the arm) it is 0, the mean and two times the mean, and with no payers 0, 0 and 0. ',
+    range: 'The range is the 99 % range of revenue per 1,000 unique viewers (low / mean / high). Revenue is net of refunds, '
+        + 'so the mean is below 0 where refunds outweigh purchases. The range is always ordered and holds the mean: '
+        + 'with 50 payers (users of the arm whose net revenue is at least 0.01 USD) or more it is the model\'s range, stretched to the mean '
+        + 'when the mean is outside it; with 1 to 49 payers it is 0, the mean and two times the mean (two times the mean, the mean and 0 '
+        + 'for a negative mean); with no payers it runs from 0 to the mean (the mean, the mean and 0 for a negative mean; '
+        + '0, 0 and 0 only with no revenue or no viewers). ',
     pValue: 'The p-value exists only for a flow test with exactly two arms; it is empty (null in --json) when it is not computed '
         + 'or with three or more arms.',
 };
