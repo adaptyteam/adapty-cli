@@ -8,12 +8,25 @@ import { BaseCommand } from '../../base/base-command.js';
 import { exitCode } from '../../errors.js';
 import { regionFlag } from '../../input/region.js';
 
+import type { SessionUser } from '../../../sdk/core/session.js';
+
 /**
  * The confirmation page reads the region from the browser, not from the link: an EU login works
  * only in a browser that last signed in to the EU dashboard.
  */
 const EU_BROWSER_HINT = 'EU account: open the link in a browser signed in through https://app.adapty.io/eu-login; '
     + 'if you are not signed in there, or are signed in as a US account, sign in there first.';
+
+/** The name, else the email: a profile can have an empty name, and an older server sends no email. */
+const accountOf = (user: SessionUser): string | undefined =>
+    [user.name, user.email].find(value => value !== undefined && value.trim() !== '');
+
+/** " as <account>", or nothing when nothing names the account: never an empty value after "as". */
+const asAccount = (user: SessionUser): string => {
+    const account = accountOf(user);
+
+    return account === undefined ? '' : ` as ${account}`;
+};
 
 export default class AuthLogin extends BaseCommand {
     static override description = 'Authenticate with Adapty via browser';
@@ -30,7 +43,7 @@ export default class AuthLogin extends BaseCommand {
         const session = await openSession(this.config, { region: flags.region, replacesFile: true });
 
         if (session.user !== undefined) {
-            this.log(`Already authenticated as ${session.user.name}. Re-authenticating...`);
+            this.log(`Already authenticated${asAccount(session.user)}. Re-authenticating...`);
         }
 
         // No token yet: the same factory without one, which leaves only auth reachable
@@ -76,7 +89,9 @@ export default class AuthLogin extends BaseCommand {
         // The whole session is replaced: a US login over an EU one leaves no EU behind
         await session.store.save({ region: session.region, token: issued.accessToken, user: issued.user });
 
-        this.log(`\nAuthenticated as ${issued.user.name}`);
+        const account = asAccount(issued.user);
+
+        this.log(`\nAuthenticated${account === '' ? '.' : account}`);
         this.log(`Session saved to ${session.store.path}`);
     }
 

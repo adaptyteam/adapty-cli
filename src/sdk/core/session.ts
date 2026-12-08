@@ -43,8 +43,8 @@ export type StoredRecord = {
 /**
  * The file and field names the published CLI already writes. A rename would log every existing
  * user out, so the on-disk contract stays `{ "access_token", "user": { "email", "name" }, "region" }`,
- * where only a file written before the server stopped sending the email still has one, and only a
- * file written by a login that knows regions has `region`. An older reader ignores the field.
+ * where `email` is there only when the server sent one, and only a file written by a login that
+ * knows regions has `region`. An older reader ignores the field.
  */
 const FILE_NAME = 'config.json';
 

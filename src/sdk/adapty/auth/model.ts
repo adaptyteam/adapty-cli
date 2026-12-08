@@ -3,7 +3,9 @@
  * gives itself. An input shape belongs to its operation, not here.
  */
 
+/** `email` only when the server sent one: an older server sends the name alone. */
 export type AuthUser = {
+    email?: string;
     name: string;
 };
 
