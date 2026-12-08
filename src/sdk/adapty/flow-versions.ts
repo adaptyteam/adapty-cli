@@ -1,3 +1,4 @@
+import type { FlowConfigSize } from './flow-size.js';
 import type { Paginated } from './pagination.js';
 import type { Http, QueryParams } from '../core/http/index.js';
 
@@ -12,6 +13,11 @@ export type FlowVersionState = 'draft' | 'live' | 'previous';
 
 /** One row of the history, newest first. */
 export type FlowVersionRow = {
+    /**
+     * The size of the SDK config the version serves, measured at its publish; null for a version that
+     * never finished a publish, one published before sizes were measured, and absent from an older server.
+     */
+    config_size?: FlowConfigSize | null;
     created_at: string;
     flow_version_id: string;
     is_current: boolean;

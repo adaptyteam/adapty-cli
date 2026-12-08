@@ -165,6 +165,7 @@ export type {
     UploadChoice,
     UploadDecision,
 } from './fonts/index.js';
+export type { FlowConfigPartSize, FlowConfigSize, FlowSingleLocaleSize, WithConfigSize } from './flow-size.js';
 export type {
     FlowVersionDetail,
     FlowVersionPreview,

@@ -50,7 +50,9 @@ export default class FlowsPublish extends AdaptyCommand {
             + 'A malformed config response stops the publish (exit 4). If the save response is malformed, the save may have gone through. '
             + 'Read it with `adapty flows config get --app APP_ID FLOW_ID` before publishing again. A missing flow exits 4. '
             + 'The command returns status `publishing`. Poll `adapty flows get <flow_id>` for `published` or `publication_failed`. '
-            + 'On failure, `adapty flows config get <flow_id>` shows why.';
+            + 'On failure, `adapty flows config get <flow_id>` shows why. '
+            + 'Once published, `adapty flows versions list <flow_id>` warns when the new live version is heavy to download '
+            + '(its `config_size` in --json).';
 
     static override examples = ['<%= config.bin %> flows publish --app UUID 550e8400-e29b-41d4-a716-446655440000'];
     static override flags = { ...appIdFlag, ...yesFlag };
@@ -82,6 +84,7 @@ export default class FlowsPublish extends AdaptyCommand {
             'Publishing started — status: publishing. This is asynchronous; the flow is NOT published yet.',
             `Check progress:  adapty flows get --app ${flags.app} ${args.flow_id}   (wait for status 'published' or 'publication_failed')`,
             `If it fails:     adapty flows config get --app ${flags.app} ${args.flow_id}   (shows why)`,
+            `Once published:  adapty flows versions list --app ${flags.app} ${args.flow_id}   (warns when the flow is heavy to download)`,
             renderRecord(value),
         ].join('\n'));
 

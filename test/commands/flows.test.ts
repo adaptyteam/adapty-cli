@@ -167,6 +167,8 @@ describe('flows', () => {
             throw new Error(`Missing async guidance: ${human.stdout}`);
         }
 
+        expect(human.stdout).to.contain(`Once published:  adapty flows versions list --app ${TEST_APP_ID} ${TEST_RESOURCE_ID}`);
+
         restoreFetch(fetchStub);
         fetchStub = mockFetch([FLOW_RESPONSE, CONFIG_RESPONSE, { ...FLOW_RESPONSE, status: 'publishing' }]);
 
@@ -193,6 +195,60 @@ describe('flows', () => {
             method: 'GET',
             path: `/apps/${TEST_APP_ID}/flows/${TEST_RESOURCE_ID}/config/`,
             stub: fetchStub,
+        });
+    });
+
+    describe('config get of a heavy flow', () => {
+        const heavy = {
+            ...CONFIG_RESPONSE,
+            config_size: {
+                brotli_bytes: 461_422,
+                gzip_bytes: 906_368,
+                is_heavy: true,
+                locales_count: 5,
+                raw_bytes: 1_210_000,
+                single_locale: { brotli_bytes: 199_929, gzip_bytes: 377_700, is_heavy: false, locale: 'de', raw_bytes: 500_214 },
+            },
+            status: 'published',
+        };
+
+        it('prints the config, then the warning on stderr', async () => {
+            process.env.ADAPTY_TOKEN = 'test-token';
+            fetchStub = mockFetch([heavy]);
+
+            const { stderr, stdout } = await runCommand(`flows config get ${TEST_RESOURCE_ID} --app ${TEST_APP_ID}`);
+
+            expect(stdout).to.contain('welcome').and.not.to.contain('Warning');
+
+            expect(stderr).to.equal('Warning: The flow downloads 885 KB on Android, so it opens late. '
+                + 'On SDK 4.6+ it loads 369 KB. Keep flows light: https://adapty.io/docs/flow-size\n');
+        });
+
+        it('--json returns config_size and prints no warning', async () => {
+            process.env.ADAPTY_TOKEN = 'test-token';
+            fetchStub = mockFetch([heavy]);
+
+            const { stderr, stdout } = await runCommand(`flows config get ${TEST_RESOURCE_ID} --app ${TEST_APP_ID} --json`);
+
+            expect(JSON.parse(stdout)).to.deep.equal(heavy);
+            expect(stderr).to.equal('');
+        });
+
+        it('says nothing for a light flow, a draft with no size, or an answer without config_size', async () => {
+            process.env.ADAPTY_TOKEN = 'test-token';
+
+            for (const answer of [
+                { ...heavy, config_size: { ...heavy.config_size, is_heavy: false } },
+                { ...CONFIG_RESPONSE, config_size: null },
+                CONFIG_RESPONSE,
+            ]) {
+                fetchStub = mockFetch([answer]);
+
+                const { stderr } = await runCommand(`flows config get ${TEST_RESOURCE_ID} --app ${TEST_APP_ID}`);
+
+                expect(stderr).to.equal('');
+                restoreFetch(fetchStub);
+            }
         });
     });
 
