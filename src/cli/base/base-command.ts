@@ -100,15 +100,4 @@ export abstract class BaseCommand extends Command {
             this.log(view(value));
         }
     }
-
-    /**
-     * A warning about the answer, after its view: one line on stderr, as `flows media upload` prints a
-     * heavy image (this.warn() would wrap it at the terminal width and add a margin). Under --json the
-     * answer carries what the warning is about, and nothing is printed.
-     */
-    protected warnLine(text: string | undefined): void {
-        if (text !== undefined && !this.jsonEnabled()) {
-            process.stderr.write(`Warning: ${text}\n`);
-        }
-    }
 }

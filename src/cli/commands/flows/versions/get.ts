@@ -7,6 +7,7 @@ import { CliError, errorCode } from '../../../errors.js';
 import { appIdFlag } from '../../../input/app.js';
 import { confirmAction, yesFlag } from '../../../input/confirm.js';
 import { flowVersionIdArg } from '../../../input/flow-versions.js';
+import { writeWarning } from '../../../output/warning.js';
 import { renderVersion, versionWarning } from '../../../views/flow-versions.js';
 
 import type { FlowVersionDetail } from '../../../../sdk/adapty/index.js';
@@ -51,7 +52,11 @@ export default class FlowsVersionsGet extends AdaptyCommand {
         }
 
         this.render(version, value => renderVersion(value, flags.output !== undefined));
-        this.warnLine(versionWarning(version));
+        const warning = this.jsonEnabled() ? undefined : versionWarning(version);
+
+        if (warning !== undefined) {
+            writeWarning(warning);
+        }
 
         return version;
     }

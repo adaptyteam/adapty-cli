@@ -7,6 +7,7 @@ import { expect } from 'chai';
 import sinon from 'sinon';
 
 import { exitCode } from '../../src/cli/errors.js';
+import { configSize } from '../helpers/flow-size.js';
 import {
     assertFetch,
     EMPTY_LIST_RESPONSE,
@@ -199,18 +200,7 @@ describe('flows', () => {
     });
 
     describe('config get of a heavy flow', () => {
-        const heavy = {
-            ...CONFIG_RESPONSE,
-            config_size: {
-                brotli_bytes: 461_422,
-                gzip_bytes: 906_368,
-                is_heavy: true,
-                locales_count: 5,
-                raw_bytes: 1_210_000,
-                single_locale: { brotli_bytes: 199_929, gzip_bytes: 377_700, is_heavy: false, locale: 'de', raw_bytes: 500_214 },
-            },
-            status: 'published',
-        };
+        const heavy = { ...CONFIG_RESPONSE, config_size: configSize(), status: 'published' };
 
         it('prints the config, then the warning on stderr', async () => {
             process.env.ADAPTY_TOKEN = 'test-token';
@@ -220,7 +210,7 @@ describe('flows', () => {
 
             expect(stdout).to.contain('welcome').and.not.to.contain('Warning');
 
-            expect(stderr).to.equal('Warning: The flow downloads 885 KB on Android, so it opens late. '
+            expect(stderr).to.equal('Warning: The flow downloads 884 KB on Android, so it opens late. '
                 + 'On SDK 4.6+ it loads 369 KB. Keep flows light: https://adapty.io/docs/flow-size\n');
         });
 
@@ -234,22 +224,23 @@ describe('flows', () => {
             expect(stderr).to.equal('');
         });
 
-        it('says nothing for a light flow, a draft with no size, or an answer without config_size', async () => {
-            process.env.ADAPTY_TOKEN = 'test-token';
+        const silent = [
+            { answer: { ...heavy, config_size: configSize({ is_heavy: false }) }, name: 'a light flow' },
+            { answer: { ...heavy, status: 'publication_failed' }, name: 'a draft that a failed publish measured' },
+            { answer: { ...CONFIG_RESPONSE, config_size: null }, name: 'a draft with no size' },
+            { answer: CONFIG_RESPONSE, name: 'an answer without config_size' },
+        ];
 
-            for (const answer of [
-                { ...heavy, config_size: { ...heavy.config_size, is_heavy: false } },
-                { ...CONFIG_RESPONSE, config_size: null },
-                CONFIG_RESPONSE,
-            ]) {
+        for (const { answer, name } of silent) {
+            it(`says nothing for ${name}`, async () => {
+                process.env.ADAPTY_TOKEN = 'test-token';
                 fetchStub = mockFetch([answer]);
 
                 const { stderr } = await runCommand(`flows config get ${TEST_RESOURCE_ID} --app ${TEST_APP_ID}`);
 
                 expect(stderr).to.equal('');
-                restoreFetch(fetchStub);
-            }
-        });
+            });
+        }
     });
 
     it('config update calls PUT /apps/{app}/flows/{id}/config with the inline config', async () => {

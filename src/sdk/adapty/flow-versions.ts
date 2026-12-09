@@ -62,6 +62,10 @@ export type RestoreFlowVersionInput = {
 export const findDraft = (rows: readonly FlowVersionRow[]): FlowVersionRow | undefined =>
     rows.find(row => row.state === 'draft');
 
+/** The live version of a history, the one the SDK serves, when the flow is published. */
+export const findLive = (rows: readonly FlowVersionRow[]): FlowVersionRow | undefined =>
+    rows.find(row => row.state === 'live');
+
 /** Until the first publish the history has only the draft (or nothing at all). */
 export const hasPublishedHistory = (rows: readonly FlowVersionRow[]): boolean =>
     rows.some(row => row.state !== 'draft');
