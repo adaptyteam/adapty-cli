@@ -650,4 +650,67 @@ describe('asa reads', () => {
         expect(traversal.error?.message).to.contain('Invalid detail ID');
         expect(fetchStub.callCount).to.equal(0);
     });
+
+    it('search-terms low-volume sends the app and every filter to the low volume route', async () => {
+        fetchStub = mockFetch([EMPTY_LIST_RESPONSE]);
+
+        await runCommand(
+            'asa search-terms low-volume --adam-id 1668337467 --date-from 2026-07-01 --date-to 2026-07-28 '
+            + '--country us --country DE --targeting-status new --targeting-status negative --search shoes '
+            + '--min-impressions 50 --order-by local_spend --order asc --page 2 --page-size 50',
+        );
+
+        assertFetch({
+            base: ASA_API_BASE,
+            callIndex: 0,
+            method: 'GET',
+            path: '/search-terms/low-volume/',
+            query: {
+                'adam_id': '1668337467',
+                'date_from': '2026-07-01',
+                'date_to': '2026-07-28',
+                'min_impressions': '50',
+                'order': 'asc',
+                'order_by': 'local_spend',
+                'page[number]': '2',
+                'page[size]': '50',
+                'search': 'shoes',
+            },
+            stub: fetchStub,
+        });
+
+        const { searchParams } = new URL(fetchStub.getCall(0).args[0] as string);
+        expect(searchParams.getAll('country_or_region')).to.deep.equal(['US', 'DE']);
+        expect(searchParams.getAll('targeting_status')).to.deep.equal(['new', 'negative']);
+    });
+
+    it('search-terms low-volume leaves the period and the order to the server and prints the rows unchanged under --json', async () => {
+        const response = {
+            data: [{ country_or_region: 'US', local_spend: '5.00', matched_campaign_ids: [], search_term: 'red shoes', targeting_status: 'new', ttr: null }],
+            meta: { pagination: { count: 1, page: 1, pages: 1 } },
+        };
+
+        fetchStub = mockFetch([response]);
+
+        const { stdout } = await runCommand('asa search-terms low-volume --adam-id 1668337467 --json');
+
+        const { searchParams } = new URL(fetchStub.getCall(0).args[0] as string);
+        expect([...searchParams.keys()]).to.have.members(['adam_id', 'page[number]', 'page[size]']);
+        expect(JSON.parse(stdout)).to.deep.equal(response);
+    });
+
+    it('search-terms low-volume refuses a missing app, a bad country, mark or date before the network', async () => {
+        fetchStub = mockFetch([EMPTY_LIST_RESPONSE]);
+        const noApp = await runCommand('asa search-terms low-volume');
+        const badCountry = await runCommand('asa search-terms low-volume --adam-id 1 --country USA');
+        const badMark = await runCommand('asa search-terms low-volume --adam-id 1 --targeting-status blocked');
+        const badDate = await runCommand('asa search-terms low-volume --adam-id 1 --date-from 01-07-2026');
+
+        expect(noApp.error?.message).to.contain('adam-id');
+        expect(badCountry.error?.message).to.contain('--country');
+        expect(badCountry.error?.oclif?.exit).to.equal(2);
+        expect(badMark.error?.message).to.contain('--targeting-status');
+        expect(badDate.error?.message).to.contain('YYYY-MM-DD');
+        expect(fetchStub.callCount).to.equal(0);
+    });
 });

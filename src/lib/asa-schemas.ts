@@ -202,6 +202,27 @@ export type AsaSearchTermDTO = {
     text: null | string;
 };
 
+export type AsaLowVolumeSearchTermDTO = {
+    ad_account_id: number;
+    app_name: null | string;
+    avg_cpt: null | string;
+    campaign_group_id: string;
+    country_or_region: string;
+    currency: null | string;
+    impressions: number;
+    local_spend: string;
+    low_volume_impressions_pct: null | string;
+    matched_campaign_ids: string[];
+    search_term: string;
+    tap_install_cpi: null | string;
+    tap_install_rate: null | string;
+    tap_installs: number;
+    taps: number;
+    targeting_status: 'keyword' | 'negative' | 'new';
+    ttr: null | string;
+    weeks: number;
+};
+
 export type AsaNegativeKeywordDTO = {
     ad_group_id: null | string;
     ad_group_name: null | string;

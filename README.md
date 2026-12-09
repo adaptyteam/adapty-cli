@@ -933,6 +933,7 @@ adapty asa negative-keywords add --ad-group UUID --text free
 adapty asa negative-keywords add --campaign UUID [--all-ad-groups] --text free
 
 adapty asa search-terms list [--date-from ... --date-to ...] [--overlap-only]
+adapty asa search-terms low-volume --adam-id 1668337467 [--targeting-status new] [--order-by local_spend]   # the terms Apple hides in the regular report; last 28 days by default
 
 adapty asa change-history list --campaign-group UUID [--date-from ... --date-to ...] [--entity-type Campaign --event-type UPDATE]
 adapty asa change-history list --campaign-group UUID --fields                    # flat rows: field, old values, new values (page size 10)
