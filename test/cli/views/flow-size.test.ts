@@ -1,24 +1,7 @@
 import { expect } from 'chai';
 
 import { FLOW_SIZE_DOCS_URL, heavyFlowWarning } from '../../../src/cli/views/flow-size.js';
-
-import type { FlowConfigSize } from '../../../src/sdk/adapty/index.js';
-
-/** A heavy flow in 5 locales, as the Developer API measured one on production: 884 KB on Android, 369 KB with one. */
-const size = (fields: Partial<FlowConfigSize> = {}): FlowConfigSize => ({
-    brotli_bytes: 461_372,
-    embedded_image_bytes: 1_191_852,
-    gzip_bytes: 905_221,
-    heaviest_images: [{ asset_id: 'hero_image', bytes: 579_620, copies: 5 }],
-    heaviest_locales: [{ bytes: 264_842, locale: 'en' }],
-    images: { brotli_bytes: 460_176, gzip_bytes: 902_835, raw_bytes: 1_191_852 },
-    is_heavy: true,
-    locales_count: 5,
-    raw_bytes: 1_196_369,
-    single_locale: { brotli_bytes: 199_950, gzip_bytes: 377_655, is_heavy: false, locale: 'de', raw_bytes: 500_030 },
-    texts: { brotli_bytes: 0, gzip_bytes: 0, raw_bytes: 0 },
-    ...fields,
-});
+import { configSize as size } from '../../helpers/flow-size.js';
 
 describe('heavyFlowWarning', () => {
     it('names the Android download, the SDK 4.6+ download and the article', () => {
@@ -26,8 +9,13 @@ describe('heavyFlowWarning', () => {
             + `On SDK 4.6+ it loads 369 KB. Keep flows light: ${FLOW_SIZE_DOCS_URL}`);
     });
 
-    it('names what downloads', () => {
-        expect(heavyFlowWarning(size(), 'The live version')).to.match(/^The live version downloads 884 KB on Android/);
+    it('names the live version as such', () => {
+        expect(heavyFlowWarning(size(), 'live')).to.match(/^The live version downloads 884 KB on Android, so it opens late\./);
+    });
+
+    it('says an older version would open late if it were published again', () => {
+        expect(heavyFlowWarning(size(), 'previous'))
+            .to.match(/^This version downloads 884 KB on Android, so it would open late if published again\./);
     });
 
     it('says when the server finds the SDK 4.6+ download heavy too, so an SDK update is not read as the fix', () => {
@@ -38,10 +26,15 @@ describe('heavyFlowWarning', () => {
         expect(heavyFlowWarning(heavyInOne)).to.contain('On SDK 4.6+ it loads 516 KB, also heavy.');
     });
 
-    it('leaves the SDK 4.6+ download out when it is the same: one locale, or no per-locale configs', () => {
+    it('leaves the SDK 4.6+ download out for one locale: it is the same', () => {
         expect(heavyFlowWarning(size({ locales_count: 1 }))).not.to.contain('SDK 4.6');
-        expect(heavyFlowWarning(size({ single_locale: null }))).not.to.contain('SDK 4.6');
+    });
 
+    it('leaves the SDK 4.6+ download out when the version serves no per-locale configs', () => {
+        expect(heavyFlowWarning(size({ single_locale: null }))).not.to.contain('SDK 4.6');
+    });
+
+    it('leaves the SDK 4.6+ download out for an older server that does not send it', () => {
         const olderServer = size();
 
         delete olderServer.single_locale;
@@ -53,8 +46,11 @@ describe('heavyFlowWarning', () => {
             .to.match(/^The flow downloads 6.4 MB on Android, so it opens late\. Keep/);
     });
 
-    it('follows the verdict of the server, not a threshold of its own', () => {
+    it('says nothing when the server marks a large download light: no threshold of its own', () => {
         expect(heavyFlowWarning(size({ gzip_bytes: 1_200_000, is_heavy: false }))).to.equal(undefined);
+    });
+
+    it('warns when the server marks a small download heavy: no threshold of its own', () => {
         expect(heavyFlowWarning(size({ gzip_bytes: 100_000, is_heavy: true }))).to.match(/downloads 98 KB on Android/);
     });
 
