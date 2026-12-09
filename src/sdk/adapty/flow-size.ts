@@ -41,9 +41,3 @@ export type FlowSingleLocaleSize = FlowConfigPartSize & {
     /** The heaviest locale, the one the sizes are of. */
     locale: string;
 };
-
-/** Where `config_size` sits: a flow version row, a version, the config read. */
-export type WithConfigSize = {
-    /** Null until the version is published, and for a version published before sizes were measured. */
-    config_size?: FlowConfigSize | null;
-};

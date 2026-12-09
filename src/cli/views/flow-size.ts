@@ -1,6 +1,6 @@
-import { formatMediaSize } from '../../sdk/adapty/flow-media.js';
+import { formatMediaSize } from '../../sdk/adapty/index.js';
 
-import type { FlowConfigSize, FlowSingleLocaleSize } from '../../sdk/adapty/index.js';
+import type { FlowConfigSize } from '../../sdk/adapty/index.js';
 
 /** The article "Keep flows light", which the Flow size window of the flow builder links. */
 export const FLOW_SIZE_DOCS_URL = 'https://adapty.io/docs/flow-size';
@@ -9,31 +9,41 @@ export const FLOW_SIZE_DOCS_URL = 'https://adapty.io/docs/flow-size';
 const SINGLE_LOCALE_SDK = '4.6';
 
 /**
- * What SDK 4.6+ download, when it differs from older SDKs: a flow with one locale downloads the same
- * everywhere, as the flow builder shows it.
+ * Which version the warning is about: the flow as `flows config get` reads it, its live version, or an
+ * older version, which nobody downloads until it is published again.
  */
-const singleLocaleDownload = (size: FlowConfigSize): FlowSingleLocaleSize | undefined =>
-    size.locales_count > 1 ? size.single_locale ?? undefined : undefined;
+export type HeavyFlowSubject = 'flow' | 'live' | 'previous';
+
+const SENTENCE: Record<HeavyFlowSubject, (size: string) => string> = {
+    flow: size => `The flow downloads ${size} on Android, so it opens late.`,
+    live: size => `The live version downloads ${size} on Android, so it opens late.`,
+    previous: size => `This version downloads ${size} on Android, so it would open late if published again.`,
+};
 
 /**
  * The warning about a heavy version, in the words of the flow builder's Issues panel: the Android
- * download, the SDK 4.6+ download when it differs (and whether the server finds that one heavy too),
- * and the article. `subject` names what downloads ("The flow", "The live version"). Nothing for a
- * light version or one with no measured size: the server's `is_heavy` is the only verdict.
+ * download, what SDK 4.6+ download when that differs (a flow in more than one locale), with "also
+ * heavy" when the server marks that download too, and the article. Nothing for a light version or one
+ * with no measured size: the server's `is_heavy` is the only verdict.
  */
-export const heavyFlowWarning = (size: FlowConfigSize | null | undefined, subject = 'The flow'): string | undefined => {
+export const heavyFlowWarning = (
+    size: FlowConfigSize | null | undefined,
+    subject: HeavyFlowSubject = 'flow',
+): string | undefined => {
     if (size?.is_heavy !== true) {
         return undefined;
     }
 
-    const singleLocale = singleLocaleDownload(size);
+    const parts = [SENTENCE[subject](formatMediaSize(size.gzip_bytes))];
+    const singleLocale = size.locales_count > 1 ? size.single_locale : undefined;
 
-    return [
-        `${subject} downloads ${formatMediaSize(size.gzip_bytes)} on Android, so it opens late.`,
-        ...singleLocale === undefined
-            ? []
-            : [`On SDK ${SINGLE_LOCALE_SDK}+ it loads ${formatMediaSize(singleLocale.gzip_bytes)}`
-                + `${singleLocale.is_heavy ? ', also heavy' : ''}.`],
-        `Keep flows light: ${FLOW_SIZE_DOCS_URL}`,
-    ].join(' ');
+    if (singleLocale) {
+        const also = singleLocale.is_heavy ? ', also heavy' : '';
+
+        parts.push(`On SDK ${SINGLE_LOCALE_SDK}+ it loads ${formatMediaSize(singleLocale.gzip_bytes)}${also}.`);
+    }
+
+    parts.push(`Keep flows light: ${FLOW_SIZE_DOCS_URL}`);
+
+    return parts.join(' ');
 };

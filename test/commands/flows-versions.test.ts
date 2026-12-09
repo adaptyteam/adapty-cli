@@ -10,6 +10,7 @@ import * as sinon from 'sinon';
 
 import FlowsVersionsList from '../../src/cli/commands/flows/versions/list.js';
 import { exitCode } from '../../src/cli/errors.js';
+import { configSize, HEAVY_LIVE_WARNING } from '../helpers/flow-size.js';
 import { mockFetch, mockFetchSteps, requestOf, restoreFetch, TEST_APP_ID } from '../helpers/mock-fetch.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -80,23 +81,7 @@ const liveRow = row({
 
 const oldRow = row({ flow_version_id: OLD, state: 'previous', title: 'Version 1', version: 0 });
 
-/** The size the server measured at a publish: 885 KB on Android, 369 KB on SDK 4.6+ (one locale). */
-const configSize = (isHeavy: boolean) => ({
-    brotli_bytes: 461_422,
-    embedded_image_bytes: 640_000,
-    gzip_bytes: 906_368,
-    heaviest_images: [],
-    heaviest_locales: [],
-    images: null,
-    is_heavy: isHeavy,
-    locales_count: 5,
-    raw_bytes: 1_210_000,
-    single_locale: { brotli_bytes: 199_929, gzip_bytes: 377_700, is_heavy: false, locale: 'de', raw_bytes: 500_214 },
-    texts: null,
-});
-
-const HEAVY_LIVE = 'Warning: The live version downloads 885 KB on Android, so it opens late. On SDK 4.6+ it loads 369 KB. '
-    + 'Keep flows light: https://adapty.io/docs/flow-size\n';
+const light = configSize({ is_heavy: false });
 
 const page = (data: unknown[]) => ({ data, meta: { pagination: { count: data.length, page: 1, pages: 1 } } });
 
@@ -214,47 +199,45 @@ describe('flows versions', () => {
         });
 
         it('warns on stderr when the live version is heavy, after the table', async () => {
-            fetchStub = mockFetch([page([draftRow(), { ...liveRow, config_size: configSize(true) }])]);
+            fetchStub = mockFetch([page([draftRow(), { ...liveRow, config_size: configSize() }])]);
 
             const { stderr, stdout } = await runCommand(`flows versions list ${FLOW} ${APP}`);
 
             expect(stdout).to.contain('Black Friday').and.not.to.contain('Warning');
-            expect(stderr).to.equal(HEAVY_LIVE);
+            expect(stderr).to.equal(HEAVY_LIVE_WARNING);
         });
 
-        it('says nothing about a light live version, a heavy older one or a history with no size', async () => {
-            const heavyOld = { ...oldRow, config_size: configSize(true) };
+        const silent = [
+            { name: 'a light live version, with a heavy older one', rows: [draftRow(), { ...liveRow, config_size: light },
+                { ...oldRow, config_size: configSize() }] },
+            { name: 'a heavy draft that a failed publish measured', rows: [draftRow({ config_size: configSize() }), liveRow] },
+            { name: 'a live version with no measured size', rows: [draftRow(), { ...liveRow, config_size: null }] },
+            { name: 'an older server that sends no config_size', rows: [draftRow(), liveRow] },
+        ];
 
-            const cases = [
-                [draftRow(), { ...liveRow, config_size: configSize(false) }, heavyOld],
-                [draftRow(), { ...liveRow, config_size: null }],
-                [draftRow(), liveRow],
-            ];
-
-            for (const rows of cases) {
+        for (const { name, rows } of silent) {
+            it(`says nothing about ${name}`, async () => {
                 fetchStub = mockFetch([page(rows)]);
 
                 const { stderr } = await runCommand(`flows versions list ${FLOW} ${APP}`);
 
                 expect(stderr).to.equal('');
-                restoreFetch(fetchStub);
-                fetchStub = undefined;
-            }
-        });
+            });
+        }
 
         it('a flow in one locale gets no SDK 4.6+ download: it is the same', async () => {
-            const oneLocale = { ...configSize(true), locales_count: 1 };
+            const oneLocale = configSize({ locales_count: 1 });
 
             fetchStub = mockFetch([page([{ ...liveRow, config_size: oneLocale }])]);
 
             const { stderr } = await runCommand(`flows versions list ${FLOW} ${APP}`);
 
-            expect(stderr).to.equal('Warning: The live version downloads 885 KB on Android, so it opens late. '
+            expect(stderr).to.equal('Warning: The live version downloads 884 KB on Android, so it opens late. '
                 + 'Keep flows light: https://adapty.io/docs/flow-size\n');
         });
 
         it('a search that leaves the live version out has nothing to warn about', async () => {
-            fetchStub = mockFetch([page([{ ...oldRow, config_size: configSize(true) }])]);
+            fetchStub = mockFetch([page([{ ...oldRow, config_size: configSize() }])]);
 
             const { stderr } = await runCommand(`flows versions list ${FLOW} ${APP} --search "Version 1"`);
 
@@ -262,7 +245,7 @@ describe('flows versions', () => {
         });
 
         it('--json keeps config_size in the rows and prints no warning', async () => {
-            const heavyLive = { ...liveRow, config_size: configSize(true) };
+            const heavyLive = { ...liveRow, config_size: configSize() };
 
             fetchStub = mockFetch([page([heavyLive])]);
 
@@ -354,37 +337,39 @@ describe('flows versions', () => {
             expect(stdout).not.to.contain('scr_1');
         });
 
-        it('warns on stderr when the version is heavy, naming the live version as such', async () => {
-            fetchStub = mockFetch([detail({ config_size: configSize(true) })]);
+        it('warns about a heavy live version as the live version', async () => {
+            fetchStub = mockFetch([detail({ ...liveRow, config_size: configSize() })]);
 
-            const older = await runCommand(`flows versions get ${FLOW} ${OLD} ${APP}`);
-
-            expect(older.stderr).to.match(/^Warning: This version downloads 885 KB on Android, so it opens late\. /);
-            restoreFetch(fetchStub);
-            fetchStub = mockFetch([detail({ ...liveRow, config_size: configSize(true) })]);
-
-            const live = await runCommand(`flows versions get ${FLOW} ${LIVE} ${APP}`);
-
-            expect(live.stderr).to.equal(HEAVY_LIVE);
+            expect((await runCommand(`flows versions get ${FLOW} ${LIVE} ${APP}`)).stderr).to.equal(HEAVY_LIVE_WARNING);
         });
 
-        it('says nothing about a draft: it has no size until it is published', async () => {
-            fetchStub = mockFetch([detail({ ...draftRow(), config_size: null })]);
+        it('warns about a heavy older version as one that would open late if published again', async () => {
+            fetchStub = mockFetch([detail({ config_size: configSize() })]);
+
+            const { stderr } = await runCommand(`flows versions get ${FLOW} ${OLD} ${APP}`);
+
+            expect(stderr).to.match(/^Warning: This version downloads 884 KB on Android, so it would open late if published again\. /);
+        });
+
+        it('says nothing about a draft, even one a failed publish measured: nobody downloads it', async () => {
+            fetchStub = mockFetch([detail({ ...draftRow(), config_size: configSize() })]);
 
             expect((await runCommand(`flows versions get ${FLOW} ${DRAFT} ${APP}`)).stderr).to.equal('');
         });
 
-        it('says nothing about a light version, and nothing under --json', async () => {
-            fetchStub = mockFetch([detail({ config_size: configSize(false) })]);
+        it('says nothing about a light version', async () => {
+            fetchStub = mockFetch([detail({ config_size: light })]);
 
             expect((await runCommand(`flows versions get ${FLOW} ${OLD} ${APP}`)).stderr).to.equal('');
-            restoreFetch(fetchStub);
-            fetchStub = mockFetch([detail({ config_size: configSize(true) })]);
+        });
+
+        it('--json keeps config_size and prints no warning', async () => {
+            fetchStub = mockFetch([detail({ config_size: configSize() })]);
 
             const json = await runCommand(`flows versions get ${FLOW} ${OLD} ${APP} --json`);
 
             expect(json.stderr).to.equal('');
-            expect((JSON.parse(json.stdout) as { config_size: unknown }).config_size).to.deep.equal(configSize(true));
+            expect((JSON.parse(json.stdout) as { config_size: unknown }).config_size).to.deep.equal(configSize());
         });
 
         it('--output writes the version content as JSON', async () => {

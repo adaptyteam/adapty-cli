@@ -2,6 +2,7 @@ import { Flags } from '@oclif/core';
 
 import { AdaptyCommand, flowIdArg } from '../../../base/adapty/index.js';
 import { appIdFlag } from '../../../input/app.js';
+import { writeWarning } from '../../../output/warning.js';
 import { liveVersionWarning, renderVersionList } from '../../../views/flow-versions.js';
 
 import type { FlowVersionRow, Paginated } from '../../../../sdk/adapty/index.js';
@@ -32,7 +33,11 @@ export default class FlowsVersionsList extends AdaptyCommand {
         const searched = (flags.search ?? '').trim() !== '';
 
         this.render(page, value => renderVersionList(value, searched));
-        this.warnLine(liveVersionWarning(page.data));
+        const warning = this.jsonEnabled() ? undefined : liveVersionWarning(page.data);
+
+        if (warning !== undefined) {
+            writeWarning(warning);
+        }
 
         return page;
     }
