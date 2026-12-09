@@ -78,6 +78,15 @@ describe('preview', () => {
             expect(url.pathname).to.equal('/flow-preview');
         });
 
+        // Admission: external behavior. An empty ADAPTY_APP_URL acts as no value: the production dashboard, no error.
+        it('takes the production dashboard when ADAPTY_APP_URL is empty', () => {
+            process.env[APP_URL_ENV_VAR] = '';
+            const url = new URL(buildRenderUrl(target, normalizePreviewConfig(FIXTURE)));
+
+            expect(url.origin).to.equal('https://app.adapty.io');
+            expect(url.pathname).to.equal('/flow-preview');
+        });
+
         it('rejects a host it cannot parse', () => {
             process.env[APP_URL_ENV_VAR] = 'not a url';
             expect(() => buildRenderUrl(target, normalizePreviewConfig(FIXTURE))).to.throw(APP_URL_ENV_VAR);

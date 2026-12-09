@@ -1287,7 +1287,7 @@ the flags and the size ceiling.
 | `ADAPTY_ASA_API_URL` | Override Apple Search Ads base URL (default: `https://api-asa-admin.adapty.io/api/v1/cli`) |
 | `ADAPTY_MIGRATION`   | Migration id used by `adapty migrations` when `-m` is not given                          |
 | `ADAPTY_ATTRIBUTION_API_URL` | Override attribution base URL (default: `https://api-ua.adapty.io/api/v1/cli`) |
-| `ADAPTY_APP_URL`     | Override dashboard base URL (default: `https://app.adapty.io`). Used by `flows config preview` for the fixed `/flow-preview` route, and by `auth login` to keep the verification link on that host |
+| `ADAPTY_APP_URL`     | Override dashboard base URL (default: `https://app.adapty.io`). Used by `flows config preview` for the fixed `/flow-preview` route, by the Builder UI link of a refused `flows publish` or draft-flow `placements create`/`update`, and by `auth login` to keep the verification link on that host. An empty value is the default |
 
 The API URLs are independent: pointing `ADAPTY_API_URL` at a staging host leaves `adapty asa` and
 `adapty attribution` on their own defaults, and the other way round.
