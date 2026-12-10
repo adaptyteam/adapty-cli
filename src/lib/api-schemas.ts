@@ -171,24 +171,6 @@ export type FlowConfigWriteRequestDTO = {
     remote_configs: FlowRemoteConfigDTO[];
 };
 
-export type FlowConfigValidateRequestDTO = {
-    config: Record<string, unknown>;
-};
-
-export type FlowConfigIssueDTO = {
-    /** Machine code, relayed from the transformer; absent until it reports path-level diagnostics. */
-    code?: null | string;
-    message: string;
-    /** Location of the issue; absent until the transformer reports path-level diagnostics. */
-    path?: null | string;
-    severity: string;
-};
-
-export type FlowConfigValidationDTO = {
-    issues: FlowConfigIssueDTO[];
-    valid: boolean;
-};
-
 export type MediaDTO = {
     id: number;
     name: string;

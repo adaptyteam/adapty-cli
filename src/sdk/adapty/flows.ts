@@ -46,6 +46,22 @@ export type WriteFlowConfigInput = {
     remoteConfigs: FlowRemoteConfig[];
 };
 
+/** One problem or warning of a config check, as the server relays it from the transformer. */
+export type FlowConfigIssue = {
+    /** Machine code; absent until the transformer reports path-level diagnostics. */
+    code?: null | string;
+    message: string;
+    /** Location of the issue; absent until the transformer reports path-level diagnostics. */
+    path?: null | string;
+    severity: string;
+};
+
+/** The verdict of a config check: `valid` says whether the config can be published as it is. */
+export type FlowConfigValidation = {
+    issues: FlowConfigIssue[];
+    valid: boolean;
+};
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -95,6 +111,24 @@ const copyToAppAnswer = async (pending: Promise<unknown>): Promise<FlowCopyToApp
     }
 
     return answer as FlowCopyToApp;
+};
+
+/**
+ * A check answer is an object with a boolean `valid`. Any other success body (a proxy page, an object without the
+ * verdict) is `malformed_response`, never read as "not publishable": the check was not made.
+ */
+const validationAnswer = async (pending: Promise<unknown>): Promise<FlowConfigValidation> => {
+    const answer = await pending;
+
+    if (!isRecord(answer)) {
+        throw malformed(answer, 'The flow config check answer is not a JSON object.');
+    }
+
+    if (typeof answer.valid !== 'boolean') {
+        throw malformed(answer, 'The flow config check answer has no valid.');
+    }
+
+    return answer as FlowConfigValidation;
 };
 
 /**
@@ -161,7 +195,7 @@ const settleLimited = async <T, R>(
 };
 
 /**
- * The flows of an app. The read of one flow, the config read and write, the publish, the duplicate, the version
+ * The flows of an app. The read of one flow, the config read, write and check, the publish, the duplicate, the version
  * history, the metrics and the
  * screen funnel are here: the other flow operations still live in the old stack and move here when
  * the topic is ported.
@@ -187,6 +221,13 @@ export const flows = (http: Http) => ({
                 expected_updated_at: input.expectedUpdatedAt,
                 remote_configs: input.remoteConfigs,
             }, { idempotent: false })),
+
+        /**
+         * Whether the server would publish this config; nothing is saved. Like the analytics POSTs it is sent once,
+         * never retried: the check runs the transformer.
+         */
+        validate: (appId: string, flowId: string, config: Record<string, unknown>) =>
+            validationAnswer(http.post(`/apps/${appId}/flows/${flowId}/config/validate`, { config }, { idempotent: false })),
     },
 
     /**

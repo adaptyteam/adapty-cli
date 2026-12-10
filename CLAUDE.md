@@ -39,7 +39,10 @@ src/
     flows/           # list, get, create; config/ (get, update — builder config with optimistic lock;
                      # preview — local config → render URL, opens on a TTY, prints bare URL when piped;
                      # capture is the caller's job, the CLI only builds the URL;
-                     # validate — advisory publishability check, always 200, exits non-zero when invalid);
+                     # validate — advisory publishability check, nothing saved: exit 1 only when the server checked
+                     # the config and it is not publishable; exit 3, 4 or 5 when the check was not made (an answer
+                     # without a boolean `valid` is exit 4); exit 2 for bad input, before any request;
+                     # implementation in src/cli/commands/flows/config/validate.ts);
                      # media/ (upload — multipart image upload, returns CDN url to reference in a config;
                      # upload-video — mp4 or webm, returns the video and preview URLs; implementation in
                      # src/cli/commands/flows/media/upload-video.ts, rules in src/sdk/adapty/flow-media.ts);

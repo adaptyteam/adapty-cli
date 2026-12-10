@@ -137,6 +137,8 @@ export type { FlowFunnelAnswer, FlowFunnelScreen, FlowFunnelStep } from './flow-
 export type {
     Flow,
     FlowConfig,
+    FlowConfigIssue,
+    FlowConfigValidation,
     FlowCopyChecklistItem,
     FlowCopyToApp,
     FlowRemoteConfig,

@@ -108,7 +108,6 @@ const FROZEN_COMMANDS = [
     'flows/config/get.ts',
     'flows/config/preview.ts',
     'flows/config/update.ts',
-    'flows/config/validate.ts',
     'flows/create.ts',
     'flows/get.ts',
     'flows/list.ts',
