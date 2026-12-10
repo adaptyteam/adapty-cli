@@ -6,6 +6,9 @@ export type ProductStore = (typeof productStores)[number];
 export const productPeriods = ['weekly', 'monthly', 'two_months', 'trimonthly', 'semiannual', 'annual', 'lifetime'] as const;
 export type ProductPeriod = (typeof productPeriods)[number];
 
+/** The server also stores one-time periods that a create does not offer: a dashboard product can have one. */
+export type StoredProductPeriod = 'consumable' | 'nonsubscriptions' | 'uncategorised' | ProductPeriod;
+
 export type VendorProduct = {
     base_plan_id: null | string;
     id: null | string;
@@ -18,7 +21,7 @@ export type Product = {
     access_level_id: string;
     id: string;
     offers_count: number;
-    period: ProductPeriod;
+    period: StoredProductPeriod;
     price_usd: null | number;
     title: string;
     vendor_products: Record<string, VendorProduct>;

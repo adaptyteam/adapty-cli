@@ -71,12 +71,17 @@ adapty apps update APP_ID [flags]
 adapty products list --app UUID [--page N] [--page-size N]
 adapty products get --app UUID PRODUCT_ID
 adapty products create --app UUID --title ... --period monthly --access-level-id UUID [--price-usd 9.99] [store binding flags]
-adapty products update --app UUID PRODUCT_ID [--title ...] [--access-level-id UUID] [--price-usd 9.99]
+adapty products update --app UUID PRODUCT_ID [--title ...] [--access-level-id UUID] [--price-usd 9.99] [store binding flags]
 ```
 
 `products get` shows the USD price and the `store_status` of each store product. `update` reads the product and writes it
 back whole. The USD price is set once, while the product has none; a set price stays, and `--price-usd` on such a
-product exits 4 with the code `price_usd_not_applied`, after saving a title or access level given with it. To make a product in the stores,
+product exits 4 with the code `price_usd_not_applied`, after saving a title or access level given with it. The store binding
+flags of `create` also work on `update`: each adds the binding of its store or replaces the whole stored one (an Android
+product ID with no base plan ID means no base plan; a base plan ID alone goes with the stored Android product ID), and no
+flag removes a binding. A store product ID that another product of the app uses is refused (exit 4). The answer shows the
+new store IDs; `products get` can show the old ones for a few seconds. When the answer does not carry a store ID that was
+sent, `update` exits 4 with the code `store_ids_not_applied`. To make a product in the stores,
 create it without a store binding and with `--price-usd`, then run `products push`; a store binding on `create` means
 the product already exists in that store.
 

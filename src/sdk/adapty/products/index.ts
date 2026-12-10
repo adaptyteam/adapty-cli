@@ -3,7 +3,7 @@ export { validateCreateProduct } from './create.js';
 export { productPeriods, productStores } from './model.js';
 export { validatePushProduct } from './push.js';
 export { products } from './resource.js';
-export { validateUpdateProduct } from './update.js';
+export { unsavedStores, validateUpdateProduct } from './update.js';
 
 export type { CreateProductInput } from './create.js';
 export type { Product, ProductPeriod, ProductStore, VendorProduct } from './model.js';

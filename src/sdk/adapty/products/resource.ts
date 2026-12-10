@@ -2,7 +2,7 @@ import { assertValid } from '../../core/validation.js';
 
 import { toCreateRequest, validateCreateProduct } from './create.js';
 import { toPushRequest, validatePushProduct } from './push.js';
-import { toUpdateRequest, validateUpdateProduct } from './update.js';
+import { toUpdateRequest, validateStoreChange, validateUpdateProduct } from './update.js';
 
 import type { CreateProductInput } from './create.js';
 import type { Product } from './model.js';
@@ -27,11 +27,16 @@ export const products = (http: Http) => ({
         return http.post<Product>(`/apps/${appId}/products/${productId}/push/${input.store}`, toPushRequest(input));
     },
 
-    /** The server takes the whole product, so this reads the stored one and sends it back merged. */
+    /**
+     * The server takes the whole product, so this reads the stored one and sends it back merged. The store checks
+     * that need the stored binding or period run between the read and the write.
+     */
     update: async (appId: string, productId: string, input: UpdateProductInput): Promise<Product> => {
         assertValid(validateUpdateProduct(input));
 
         const stored = await http.get<Product>(`/apps/${appId}/products/${productId}`);
+
+        assertValid(validateStoreChange(stored, input));
 
         return http.put<Product>(`/apps/${appId}/products/${productId}`, toUpdateRequest(stored, input));
     },
