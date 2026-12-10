@@ -146,7 +146,8 @@ territory where the subscription has a price), or every price point from `--min-
 push rows: put them into the push file as they are and preview the push once. `--billing-plan monthly` takes the prices of
 the monthly plan with a 12-month commitment; `--file` is the request body instead of the flags, sent as given. A region
 that the push would refuse gets the push error code and no row (`no_price_point_at_or_below` when the target is below the
-lowest price point); the answer is printed whole, then a region error exits 4 with the first code.
+lowest price point, `price_range_too_wide` for a range of more than 100 price points); the answer is printed whole, then a
+region error exits 4 with the first code. A request takes at most 200 regions.
 
 `app_store.billing_plan_type` in the file picks the App Store billing plan of the offer: `monthly` is Apple's monthly plan
 with a 12-month commitment of a 1-year subscription; left out or `null` (the default) is the plan paid up front, and any

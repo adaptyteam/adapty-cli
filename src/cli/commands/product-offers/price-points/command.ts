@@ -56,7 +56,8 @@ export default class ProductOffersPricePoints extends AdaptyCommand {
         'A region the push would refuse gets the push error code and no row: invalid_region_code, duplicate_region, '
         + 'billing_plan_not_available, subscription_has_no_price_in_region, currency_mismatch, and '
         + 'no_price_point_at_or_below (the target is below the lowest price point; the region still shows the lowest one as '
-        + 'its next price). The answer is printed whole, then a region error exits 4 with the first code. The read does not '
+        + 'its next price), price_range_too_wide (the range has more than 100 price points: narrow it). A range with no price '
+        + 'point in it gives the region empty prices. A request takes at most 200 regions. The answer is printed whole, then a region error exits 4 with the first code. The read does not '
         + 'check the offer price against the subscription price for the periods the offer pays for: the push preview does. '
         + 'A read stopped by a time limit is a 424 app_store_read_error: run the same command again.',
     ].join('\n\n');
