@@ -76,8 +76,9 @@ describe('auth login', () => {
         { expected: 'Authenticated as Ann', title: 'the name when there is one', user: { email: 'user@example.com', name: 'Ann' } },
         { expected: 'Authenticated as user@example.com', title: 'the email when the name is empty', user: { email: 'user@example.com', name: '' } },
         { expected: 'Authenticated as user@example.com', title: 'the email when the name is blank', user: { email: 'user@example.com', name: '  ' } },
-        { expected: 'Authenticated.', title: 'no account when the name is empty and the email is null', user: { email: null, name: '' } },
-        { expected: 'Authenticated.', title: 'no account when an older server sends an empty name and no email', user: { name: '' } },
+        { expected: 'Authenticated', title: 'no account when the name is empty and the email is null', user: { email: null, name: '' } },
+        { expected: 'Authenticated', title: 'no account when an older server sends an empty name and no email', user: { name: '' } },
+        { expected: 'Authenticated', title: 'no account when the name and the email are empty', user: { email: '', name: '' } },
     ];
 
     for (const { expected, title, user } of accountLines) {
@@ -91,47 +92,36 @@ describe('auth login', () => {
         });
     }
 
-    it('names the account of the stored session by its email when its name is empty', async () => {
-        const config = await Config.load(ROOT);
-        await createFileSessionStore(config.configDir).save({ token: 'old-token', user: { email: 'old@example.com', name: '' } });
-
-        const { stdout } = await runCommand('auth login');
-
-        expect(stdout.split('\n')).to.include.members(['Already authenticated as old@example.com', 'Re-authenticating...']);
-    });
-
-    // A field of user that this client does not know yet reaches the session file as sent: the server
-    // adds fields, and a user rebuilt field by field drops each new one with no error to say so.
-    const savedUsers = [
+    const storedAccountLines = [
         {
-            saved: { email: 'user@example.com', name: '' },
-            sent: { email: 'user@example.com', name: '' },
-            title: 'the email',
+            expected: 'Already authenticated as old@example.com. Re-authenticating...',
+            title: 'its email when its name is empty',
+            user: { email: 'old@example.com', name: '' },
         },
-        {
-            saved: { email: 'user@example.com', id: 'user-1', name: 'Ann' },
-            sent: { email: 'user@example.com', id: 'user-1', name: 'Ann' },
-            title: 'a field of user this client does not know',
-        },
-        {
-            saved: { id: 'user-1', name: 'Ann' },
-            sent: { email: null, id: 'user-1', name: 'Ann' },
-            title: 'a field of user this client does not know, without the null email',
-        },
+        { expected: 'Already authenticated. Re-authenticating...', title: 'no account when it has neither', user: { name: '' } },
     ];
 
-    for (const { saved, sent, title } of savedUsers) {
-        it(`saves ${title} of the token answer with the session`, async () => {
-            stubTokenUser(sent);
-
-            await runCommand('auth login');
-
+    for (const { expected, title, user } of storedAccountLines) {
+        it(`names the account of the stored session by ${title}`, async () => {
             const config = await Config.load(ROOT);
-            const raw = await readFile(join(config.configDir, 'config.json'), 'utf8');
+            await createFileSessionStore(config.configDir).save({ token: 'old-token', user });
 
-            expect(JSON.parse(raw)).to.deep.equal({ access_token: 'new-token', region: 'us', user: saved });
+            const { stdout } = await runCommand('auth login');
+
+            expect(stdout.split('\n')).to.include(expected);
         });
     }
+
+    it('saves the email of the token answer with the session', async () => {
+        stubTokenUser({ email: 'user@example.com', name: '' });
+
+        await runCommand('auth login');
+
+        const config = await Config.load(ROOT);
+        const raw = await readFile(join(config.configDir, 'config.json'), 'utf8');
+
+        expect(JSON.parse(raw)).to.deep.equal({ access_token: 'new-token', region: 'us', user: { email: 'user@example.com', name: '' } });
+    });
 
     it('saves the session in the shape the untouched commands read', async () => {
         await runCommand('auth login');

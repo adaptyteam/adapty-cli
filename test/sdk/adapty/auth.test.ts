@@ -80,6 +80,26 @@ describe('adapty.auth', () => {
         expect(calls[0]?.url).to.equal(`${DEFAULT_ADAPTY_API_URL}/auth/token/`);
     });
 
+    // The server sends the email of the token owner; an older server sends none, and an account can have
+    // none. The user keeps an email only when there is one to show.
+    const issuedUsers = [
+        { expected: { email: 'user@example.com', name: '' }, sent: { email: 'user@example.com', name: '' }, title: 'the email' },
+        { expected: { name: 'Dev' }, sent: { email: null, name: 'Dev' }, title: 'no email for a null email' },
+        { expected: { name: 'Dev' }, sent: { name: 'Dev' }, title: 'no email when an older server sends none' },
+        { expected: { name: 'Dev' }, sent: { email: '', name: 'Dev' }, title: 'no email for an empty email' },
+        { expected: { name: 'Dev' }, sent: { email: '  ', name: 'Dev' }, title: 'no email for a blank email' },
+    ];
+
+    for (const { expected, sent, title } of issuedUsers) {
+        it(`reads ${title} of the issued token user`, async () => {
+            const { adapty } = setup([{ body: { ...tokenResponse, user: sent } }]);
+
+            const result = await adapty.auth.pollToken('dc_1');
+
+            expect(result.status === 'authorized' ? result.token.user : result).to.deep.equal(expected);
+        });
+    }
+
     it('turns the protocol codes into states instead of errors', async () => {
         const expected: Record<string, PollResult<never>['status']> = {
             access_denied: 'denied',

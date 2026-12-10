@@ -4,5 +4,5 @@
  */
 export { auth } from './resource.js';
 
-export type { AuthUser, IssuedToken } from './model.js';
+export type { IssuedToken } from './model.js';
 export type { AuthApi } from './resource.js';
