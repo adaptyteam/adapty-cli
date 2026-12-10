@@ -96,7 +96,8 @@ before the write. `products` does the same for its update, and `product-prices` 
 decides on the preview (`decideSave`) and saves the rows of the preview answer. `product-offers` `push.ts` is the push of
 an offer into the store, the same preview then write: the request body is the server's shape and goes out as given (every
 rule on the offer and its prices is the server's), and only the store, a part of the path, is checked here. The app,
-the product and the store come only from required flags (`product-prices set` also requires `--app` and `--product`,
+the product and the store come only from required flags. `price-points.ts` is the read of the App Store price points for the
+rows of that push: its body goes out as given too, and its rows go into the push file unchanged (`product-prices set` also requires `--app` and `--product`,
 `products push` also requires `--app` and `--store`), so no value has two sources; the command adds no text of its own
 to a failure row of the answer.
 

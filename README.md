@@ -116,6 +116,7 @@ adapty product-offers get OFFER_ID --app UUID
 adapty product-offers create --app UUID --product UUID --title "Spring" --type promotional|win_back [--ios-offer-id ID] [--android-offer-id ID]
 adapty product-offers update OFFER_ID --app UUID [--title ...] [--type ...] [--ios-offer-id ID | --clear-ios-offer-id] [--android-offer-id ID | --clear-android-offer-id]
 adapty product-offers push --app UUID --product UUID --store app_store|play_store --file offer.json [--dry-run] [--yes]
+adapty product-offers price-points --app UUID --product UUID [--relative-price 0.5] [--region DE ... [--price 4.99 | --min-price 3 --max-price 5]] [--billing-plan monthly] [--file body.json]
 ```
 
 `list` returns every offer on one page. `create` needs at least one store offer id; `win_back` is App Store only.
@@ -138,6 +139,16 @@ Google Play activate, or a create that reached its timeout), after which `offer`
 nothing, or as a 424 refusal with nothing written (a read, or a write that cannot start). In both cases run the same
 command again with the same file, the same store offer id and reference name, never new ones: it skips an equal offer,
 activates a Google Play draft and creates only what is missing.
+`price-points` reads the App Store price points of the subscription for the prices of a push and writes nothing: an App
+Store offer takes only an exact price point of each territory. For each region it gives the highest price point at or
+below a target (`--price`, or `--relative-price 0.5` for half of the current subscription price; with no `--region` every
+territory where the subscription has a price), or every price point from `--min-price` to `--max-price`. Its `rows` are
+push rows: put them into the push file as they are and preview the push once. `--billing-plan monthly` takes the prices of
+the monthly plan with a 12-month commitment; `--file` is the request body instead of the flags, sent as given. A region
+that the push would refuse gets the push error code and no row (`no_price_point_at_or_below` when the target is below the
+lowest price point, `price_range_too_wide` for a range of more than 100 price points); the answer is printed whole, then a
+region error exits 4 with the first code. A request takes at most 200 regions.
+
 `app_store.billing_plan_type` in the file picks the App Store billing plan of the offer: `monthly` is Apple's monthly plan
 with a 12-month commitment of a 1-year subscription; left out or `null` (the default) is the plan paid up front, and any
 other value is a request validation error (exit 4). Set up the monthly plan in App Store Connect first; Apple never sells

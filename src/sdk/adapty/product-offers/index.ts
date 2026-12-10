@@ -8,5 +8,6 @@ export { validateUpdateProductOffer } from './update.js';
 export type { OfferType, ProductOffer, StoreOffer } from './model.js';
 export type { CreateProductOfferInput } from './create.js';
 export type { OfferPushError, OfferPushInput, OfferPushPreview, OfferPushResult } from './push.js';
+export type { PricePointRegion, PricePointRow, PricePoints, PricePointsRequest } from './price-points.js';
 export type { ProductOffersApi } from './resource.js';
 export type { UpdateProductOfferInput } from './update.js';
