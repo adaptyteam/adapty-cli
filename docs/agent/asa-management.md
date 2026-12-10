@@ -10,12 +10,15 @@ All `list` commands paginate: `--page` (default `1`), `--page-size` (default `10
 extra: every list response carries `meta.pagination.count`, so `--page-size 1` answers
 "how many X do I have" without walking pages. The exception is `asa keyword-autopilot list`, which pages
 by `50` (max `200`); the autopilot decision feeds page with `--limit` / `--offset`, and `asa budget-autopilot fronts`
-is not paginated — see [Keyword autopilot](#keyword-autopilot) and [Budget autopilot](#budget-autopilot).
+is not paginated — see [Keyword autopilot](#keyword-autopilot) and [Budget autopilot](#budget-autopilot). `asa
+budget-advisor list` is not paginated either, and `asa budget-advisor journal` pages by `50` (max `200`) — see
+[Budget advisor](#budget-advisor).
 
 Every `list` and `get` command in this file returns metadata only, no metrics. Every number
 — spend, ROAS, or anything else — comes from `asa metrics`. The exception is the autopilot: the keyword
-autopilot `report` and `get` carry spend and funnel numbers of the enrolled keywords, and `asa budget-autopilot
-fronts` those of the managed campaigns.
+autopilot `report` and `get` carry spend and funnel numbers of the enrolled keywords, `asa budget-autopilot
+fronts` those of the managed campaigns, and the `asa budget-advisor` commands the spend, revenue and budgets behind
+their advice.
 
 ## Account and discovery
 
@@ -502,6 +505,81 @@ organization's `internal_id` from `asa orgs list`, `--adam-id` an Apple App Stor
 `spend` and `target_cpp` are as of the last weekly run, not live. The list is not paginated and is sorted by monthly
 budget, largest first.
 
+## Budget advisor
+
+The budget advisor judges the running campaigns of the company once a day (09:20 UTC) and stores its advice: raise
+the daily budget (`add`), move part of the spend of a weak campaign to a strong campaign of the same app (`move`),
+check the keywords and bids of a weak campaign that has no campaign to move money to (`check`), or wait because the
+campaign is too young to judge (`early`). Nothing changes in Apple Ads until a person applies an advice. The Adapty
+team switches it on per company: until then every command answers `404 budget_advisor_not_enabled_error`, and before
+its first daily run `summary` answers `404 budget_advisor_screen_not_found_error`. It is a separate product from the
+budget autopilot: the autopilot moves budgets by itself every week, the advisor only advises, and it does not apply
+over a campaign the autopilot manages.
+
+| Command | Flags | Notes |
+|---|---|---|
+| `asa budget-advisor summary` | none | The latest daily screen: `period` (30 full days ending yesterday, UTC), `state` (`ready`, `no_recommendations`, `not_enough_data`, `no_adapty_revenue`), `computed_at`, the `headline` (expected revenue a month as a fork `{low, mid, high}` in USD: from raises with their extra spend, from moves, and the spend of the campaigns to check), `counts` of the live recommendations by `kind` and `status`, `company.apps` with counts per app, one row per running campaign with its `zone`, and the client `targets`. Writes nothing. |
+| `asa budget-advisor list` | optional `--kind` (`add` / `move` / `check` / `early`), `--status` (`open` / `applying` / `partial`, default all three), `--confidence` (`high` / `medium` / `low`; only raises have one), all three repeatable; `--campaign-group` (organization UUID from `asa orgs list`), `--adam-id` | The live recommendations in the order of the screen (add, move, check, early). Not paginated. Each carries `recommendation_id`, `kind`, `status`, `confidence`, `currency`, `daily_budget` (the budget now), the `variants` to apply with their new budgets and expected revenue, `is_applicable` and the `card` (the campaign rows and the advice block). Closed advice is in the journal. |
+| `asa budget-advisor get <recommendation-id>` | positional recommendation UUID | One recommendation: the card with its reasons, `managed_by` (the budget autopilot, a CPP A/B test, another automation or a budget rule that also changes the budget; apply is refused while it is not empty), `last_action`, `followup_3d` and `followup_7d` (`null` until written) and, for a `check`, the keyword `rule_templates`. |
+| `asa budget-advisor apply <recommendation-id>` | positional recommendation UUID; optional one of `--variant` (`step_20` / `step_40` for a raise, `move` for a move; default the recommended one) / `--daily-budget` (your own amount, at most two decimals); optional one of `--insurance` / `--season-return` (raises only) | Writes the new daily budget to Apple Ads at once. See below. |
+| `asa budget-advisor dismiss <recommendation-id>` | positional recommendation UUID; `--reason` (`disagree` / `no_budget` / `handled_elsewhere` / `other`); optional `--comment` (up to 500 characters) | Changes no budget; the same advice is not shown again for 14 days. |
+| `asa budget-advisor journal` | optional `--date-from`, `--date-to` (UTC days, YYYY-MM-DD), `--campaign` (campaign UUID, as the one that gives or the one that receives), `--action-type` (`apply` / `dismiss` / `human_takeover` / `rules_closed`, repeatable), `--page`, `--page-size` (default `50`, max `200`), `--followups` | Applies and dismissals, newest first: who (`via`: `cli`, `dashboard` or `system`), the variant, each campaign's budget before and after with Apple's outcome, the rules an apply created, the reason and comment of a dismissal; `human_takeover` rows (a person changed the budget, the advisor rules were switched off) and `rules_closed` rows (the rules of an apply ended). `--followups` adds `followup_3d` and `followup_7d` to each raise or move row: one more read per recommendation on the page. |
+
+**Kinds and money.** A raise offers `step_20` (+20%) and `step_40` (+40%) and recommends one of them
+(`card.add[].recommended_step`); it has a `confidence`. A move cuts the campaign that gives (the donor) to 80% of its
+7-day average daily spend and gives the spend that frees to the receiver; it has one variant, `move`. A move between
+campaigns of different currencies has `is_applicable: false` with `not_applicable_reason: cross_currency`: change both
+budgets in Apple Ads. `check` and `early` are advice only (`advice_only`). Daily budgets and variants are in the
+campaign's `currency`, as strings with two decimals; the figures of the screen (`*_usd`, the forks) are USD, and
+revenue is the predicted 180-day revenue of the cohort installed in the period. Never convert between currencies.
+
+**Apply.** The command reads the recommendation first, prints the change and the request body (with `refreshed_at`,
+the version of the card it read) and asks for confirmation like every write. It sends nothing and exits 1 when the
+recommendation is closed (`applied`, `dismissed`, `expired`), advice only, cross-currency, or when `managed_by` is not
+empty. Without `--variant` and `--daily-budget` it applies the recommended variant, and a recommendation whose last
+apply is unfinished (status `partial` or `applying`) is continued at the budget of that apply. `--daily-budget` is
+the new budget of the campaign of the advice (for a move, the donor; the receiver gets the spend that frees, which the
+server works out): a raise must stay above the current budget and at most double it, a donor must stay below its
+budget and keep at least half (`422 budget_advisor_daily_budget_out_of_bounds_error`). A raise above +40% is applied
+with the warning `above_step_max`. Under `--json` the answer is `outcome` (`applied` or `partial`),
+`recommendation`, `action` (the journal row with the legs), `errors`, `warnings` and `rules`.
+
+- `partial` (HTTP 207): the donor of a move was cut and the receiver was not. The command warns; run the same command
+  again, without `--idempotency-key`, to finish the move. Nothing is reverted automatically.
+- 400: Apple refused the first write; nothing changed and the recommendation stays open.
+- 409: the recommendation changed since it was read or is being applied (read it again with `get`), its budget
+  changed in Apple Ads since the advice (the advice closes as `budget_changed`), another tool manages the budget, or
+  its last apply is unfinished at another budget (the message names it: apply that budget).
+- 422: not applicable, an own amount out of bounds, or rules that are not allowed.
+- 503 (Apple did not answer) and 504 (the apply ran out of time): a write may have landed; a later apply checks
+  Apple and finishes it.
+
+Advice lives one day: the next daily run issues it again under the same ID while it still holds, and expires it
+(`closed_reason: not_recommended`) when it does not. An advice not issued again for 48 hours cannot be applied (409).
+Apply or dismiss on the day it is listed.
+
+**Insurance and season return.** `--insurance` creates, together with the raise, a rule that runs once on day 7 and
+sets the budget back when the campaign's 7-day ROAS is below 0.6 of the average it was judged against (under a client
+CPA target: its cost per install above the target / 0.6, or no install) with at least $100 spent, and a daily ladder
+that raises the budget 20% while it spends 90% of it three days running, up to 1.4 times the budget before the apply
+(no ladder after a raise of +40% or more). `--season-return` creates a rule that sets the budget before the apply back
+on the last day of the season window; it is only for a raise made for a season. Both are refused with
+`422 budget_advisor_rules_not_allowed_error` for a move, a season return outside a season window, a company without
+a positive 7-day ROAS, an account currency without a fresh USD rate, and in a company that restricts organization
+access for any account (set them from the dashboard there). If the rules cannot be created the budget stays applied
+and the answer says why (`rules.status: failed`). A person who changes the budget afterwards takes it over: the
+advisor switches its rules off (`human_takeover` in the journal).
+
+**Follow-ups.** For raises and moves closed as applied, dismissed or expired, the advisor writes what their campaigns
+did 3 and 7 days after the anchor day (the apply day for applied advice, the issue day otherwise), about two days
+after each window ends. Per campaign: the budget before and after, and two windows: `baseline` (the 7 days before the
+anchor) and `after` (the 3 or 7 days after it), each with `spend` (campaign currency), `installs`, `paid` and
+`revenue_usd` of the installs of the window, and `capped_days` (days that spent 90% of the budget). Applied and not
+applied advice get the same follow-ups, so they can be compared. Read them with `get` or `journal --followups`.
+
+Client targets of the advisor (`cpa`, `cpp` or `roas` per campaign, app, country or company) are set from the
+dashboard; the summary lists the live ones in `targets`.
+
 ## Scope filters
 
 Filters narrow the query itself, not the printed page: an unfiltered `asa keywords list`
@@ -551,9 +629,10 @@ Every `asa` command is rate limited per company, not per token:
 | `keywords recommend` | 10/min; the background preparation it starts runs at most once per 15 min per app |
 | `change-history list` / `get` | 30/min, burst 5 per 10 s, one request in flight per company (`Retry-After: 5` on `cli_analytics_busy`), 50s server timeout (`504 cli_read_timeout`); an Apple 429 comes back as `429 cli_upstream_rate_limited` with Apple's `Retry-After`; an ad account the CLI cannot read (revoked token, org no longer linked, Apple 403/404) is `403 cli_ad_account_unreadable` |
 | autopilot reads (`keyword-autopilot list` / `get` / `decisions` / `status` / `eligibility` / `bulk-status`, `budget-autopilot status` / `fronts` / `decisions`) | 120/min, the same shared budget as the catalog reads |
+| budget advisor reads (`budget-advisor summary` / `list` / `get` / `journal`) | 120/min, the same shared budget as the catalog reads; `journal --followups` makes one more read per raise or move on the page |
 | `budget-autopilot candidates` | 6/min, one call in flight per company (`429 cli_analytics_busy` with `Retry-After: 5`), cut at 50s (`504 cli_read_timeout`); the autopilot's own 45s limit answers `503` first |
 | `keyword-autopilot report` | 6/min, one report in flight per company (`429 cli_analytics_busy` with `Retry-After: 5`), cancelled after 50s (`504 cli_read_timeout`, `Retry-After: 5`) |
-| all writes | 20/min, the ten autopilot writes (`keyword-autopilot enroll` / `bulk-enroll` / `unenroll` / `update`, `budget-autopilot enroll` / `update` / `exclude` / `include` / `set-target` / `reset-target`) included |
+| all writes | 20/min, the ten autopilot writes (`keyword-autopilot enroll` / `bulk-enroll` / `unenroll` / `update`, `budget-autopilot enroll` / `update` / `exclude` / `include` / `set-target` / `reset-target`) and the two advisor writes (`budget-advisor apply` / `dismiss`) included |
 | template conversion (`bulk-create --from-file`) | 10/min, one conversion at a time |
 | `whoami` | 60/min |
 

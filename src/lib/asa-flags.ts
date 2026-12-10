@@ -5,7 +5,19 @@ import { describeListedError } from './errors.js';
 import { isValidUuid } from './flags.js';
 
 import type { QueryParams } from './api-client.js';
-import type { AsaLocInvoiceDetails, AsaMoney, AsaMutationError } from './asa-schemas.js';
+import type {
+    AsaBudgetAdvisorActionLeg,
+    AsaBudgetAdvisorCard,
+    AsaBudgetAdvisorFollowup,
+    AsaBudgetAdvisorFollowupWindow,
+    AsaBudgetAdvisorFork,
+    AsaBudgetAdvisorManager,
+    AsaBudgetAdvisorRecommendationDTO,
+    AsaBudgetAdvisorVariant,
+    AsaLocInvoiceDetails,
+    AsaMoney,
+    AsaMutationError,
+} from './asa-schemas.js';
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const MONEY_REGEX = /^\d+(\.\d{1,6})?$/;
@@ -615,4 +627,206 @@ export function buildAsaSegmentNaming(
         ),
         title: truncate(`[ASA] ${entities.length} ${words.many}: ${names}`, ASA_TITLE_MAX),
     };
+}
+
+// ── Budget advisor ──────────────────────────────────────────────────────────
+
+export const BUDGET_ADVISOR_KINDS = ['add', 'move', 'check', 'early'];
+export const BUDGET_ADVISOR_LIVE_STATUSES = ['open', 'applying', 'partial'];
+export const BUDGET_ADVISOR_CONFIDENCES = ['high', 'medium', 'low'];
+export const BUDGET_ADVISOR_VARIANTS = ['step_20', 'step_40', 'move'];
+export const BUDGET_ADVISOR_DISMISS_REASONS = ['disagree', 'no_budget', 'handled_elsewhere', 'other'];
+export const BUDGET_ADVISOR_ACTION_TYPES = ['apply', 'dismiss', 'human_takeover', 'rules_closed'];
+
+const ADVISOR_BUDGET_REGEX = /^\d+(\.\d{1,2})?$/;
+
+/** A daily budget the advisor applies: a positive amount with at most two decimals, as the server stores it. */
+// eslint-disable-next-line @typescript-eslint/require-await -- oclif parse functions are async
+export async function parseAdvisorBudget(input: string): Promise<string> {
+    if (!ADVISOR_BUDGET_REGEX.test(input) || !/[1-9]/.test(input)) {
+        throw new Error('The daily budget must be a positive amount with at most two decimals, e.g. 120 or 120.50.');
+    }
+
+    return input;
+}
+
+/** A whole-dollar USD figure of the advisor screen. */
+export function advisorUsd(value: number | string): string {
+    return `$${Math.round(Number(value)).toLocaleString('en-US')}`;
+}
+
+/** A money fork of the advisor: the middle estimate first, then the range. */
+export function advisorFork(fork: AsaBudgetAdvisorFork): string {
+    return `${advisorUsd(fork.mid)} (${advisorUsd(fork.low)}-${advisorUsd(fork.high)})`;
+}
+
+/** The signed percent change between two budgets, e.g. "+20%". */
+export function advisorBudgetChange(before: number | string, after: number | string): string {
+    const from = Number(before);
+
+    if (!Number.isFinite(from) || from === 0) {
+        return 'n/a';
+    }
+
+    const percent = Math.round((Number(after) / from - 1) * 100);
+
+    return `${percent >= 0 ? '+' : ''}${percent}%`;
+}
+
+/** A campaign of a card by its Apple ID: "Name (Apple ID)", or the bare ID when the card does not carry it. */
+export function advisorCampaignLabel(
+    card: AsaBudgetAdvisorCard | undefined,
+    externalId: null | number | string,
+): string {
+    if (externalId === null) {
+        return 'unknown campaign';
+    }
+
+    const row = card?.campaigns.find(campaign => campaign.id === String(externalId));
+
+    return row === undefined ? `campaign ${externalId}` : `${row.name} (${externalId})`;
+}
+
+/** A campaign of an apply or a follow-up by its internal ID: named when it is the recommendation's or its receiver. */
+export function advisorLegLabel(
+    recommendation: AsaBudgetAdvisorRecommendationDTO | undefined,
+    internalId: string,
+): string {
+    if (recommendation?.campaign_internal_id === internalId) {
+        return advisorCampaignLabel(recommendation.card, recommendation.campaign_external_id);
+    }
+
+    if (recommendation?.receiver_campaign_internal_id === internalId) {
+        return advisorCampaignLabel(recommendation.card, recommendation.receiver_campaign_external_id);
+    }
+
+    return `campaign ${internalId}`;
+}
+
+/** One budget change of an apply: the campaign, its role, the budgets and how Apple took it. */
+export function describeAdvisorLeg(
+    recommendation: AsaBudgetAdvisorRecommendationDTO | undefined,
+    leg: AsaBudgetAdvisorActionLeg,
+): string {
+    const outcome = leg.outcome ?? 'pending';
+    const error = leg.error_code ? ` (${leg.error_code})` : '';
+    const label = advisorLegLabel(recommendation, leg.campaign_internal_id);
+
+    const budgets = `${leg.daily_budget_before} -> ${leg.daily_budget_after} ${leg.currency}`;
+
+    return `${label}, ${leg.role}: ${budgets}, ${outcome}${error}`;
+}
+
+// Keyed by string: a manager kind the server adds later prints as it comes
+const ADVISOR_MANAGERS: Record<string, string> = {
+    ab_test: 'a CPP A/B test',
+    automation_lock: 'another automation',
+    budget_autopilot: 'the budget autopilot',
+    rule: 'a budget rule',
+};
+
+/** What else changes the budgets of a recommendation, by name where the server gives one. */
+export function describeAdvisorManagers(managers: AsaBudgetAdvisorManager[]): string {
+    return managers
+        .map(manager => `${ADVISOR_MANAGERS[manager.kind] ?? manager.kind}${manager.name ? ` "${manager.name}"` : ''}`)
+        .join(', ');
+}
+
+/** The variant the advice recommends: the recommended step of a raise, the one variant of a move. */
+export function recommendedAdvisorVariant(
+    recommendation: AsaBudgetAdvisorRecommendationDTO,
+): AsaBudgetAdvisorVariant | undefined {
+    const step = recommendation.card.add?.[0]?.recommended_step;
+
+    if (recommendation.kind === 'add' && step !== undefined) {
+        const variant = recommendation.variants.find(item => item.variant_id === `step_${Math.round(step * 100)}`);
+
+        if (variant !== undefined) {
+            return variant;
+        }
+    }
+
+    return recommendation.variants.length === 1 ? recommendation.variants[0] : undefined;
+}
+
+/** The lines of one recommendation in a list: what it changes and what it is expected to bring. */
+export function describeAdvisorRecommendation(recommendation: AsaBudgetAdvisorRecommendationDTO): string[] {
+    const { card, currency } = recommendation;
+    const campaign = advisorCampaignLabel(card, recommendation.campaign_external_id);
+    const app = card.campaigns.find(row => row.id === String(recommendation.campaign_external_id))?.app;
+    const confidence = recommendation.confidence === null ? '' : `  confidence ${recommendation.confidence}`;
+    const lines = [`${recommendation.recommendation_id}  ${recommendation.kind}  ${recommendation.status}${confidence}`];
+    const recommended = recommendedAdvisorVariant(recommendation);
+
+    if (recommendation.kind === 'move') {
+        const receiver = advisorCampaignLabel(card, recommendation.receiver_campaign_external_id);
+        lines.push(`  From: ${campaign}: ${recommendation.daily_budget} -> ${recommended?.daily_budget ?? '?'} ${currency}`);
+        lines.push(`  To: ${receiver}: ${recommendation.receiver_daily_budget ?? '?'} -> ${recommended?.receiver_daily_budget ?? '?'} ${currency}`);
+    } else {
+        lines.push(`  Campaign: ${campaign}${app === undefined ? '' : `, app ${app}`}`);
+    }
+
+    if (recommendation.kind === 'add') {
+        lines.push(`  Daily budget: ${recommendation.daily_budget} ${currency}`);
+
+        for (const variant of recommendation.variants) {
+            const mark = variant === recommended ? ', recommended' : '';
+            const change = advisorBudgetChange(recommendation.daily_budget, variant.daily_budget);
+            lines.push(`    ${variant.variant_id}: ${variant.daily_budget} ${currency} (${change}${mark}), revenue ${advisorFork(variant.revenue_month_usd)} a month`);
+        }
+    }
+
+    if (recommendation.kind === 'move' && recommended !== undefined) {
+        lines.push(`  Revenue: ${advisorFork(recommended.revenue_month_usd)} a month`);
+    }
+
+    if (recommendation.kind === 'check') {
+        lines.push('  Advice only: check the keywords and bids of this campaign');
+    }
+
+    if (recommendation.kind === 'early') {
+        const verdict = card.early?.[0]?.verdict;
+        lines.push(`  Advice only: too early to judge${verdict === undefined ? '' : ` (verdict: ${verdict})`}`);
+    }
+
+    if (recommendation.not_applicable_reason === 'cross_currency') {
+        lines.push('  Not applicable here: the two campaigns budget in different currencies; change them in Apple Ads');
+    }
+
+    return lines;
+}
+
+function windowDays(window: AsaBudgetAdvisorFollowupWindow): number {
+    return Math.round((Date.parse(`${window.end}T00:00:00Z`) - Date.parse(`${window.start}T00:00:00Z`)) / MS_PER_DAY) + 1;
+}
+
+function describeFollowupWindow(label: string, window: AsaBudgetAdvisorFollowupWindow, currency: string): string {
+    const days = windowDays(window);
+    const perDay = (Number(window.spend) / days).toFixed(2);
+
+    return `${label} (${window.start} to ${window.end}, ${days} days): spend ${window.spend} ${currency} (${perDay} a day), `
+        + `installs ${window.installs}, paid ${window.paid}, revenue ${advisorUsd(window.revenue_usd)}, capped days ${window.capped_days}`;
+}
+
+/** A day-3 or day-7 follow-up: each campaign's week before the anchor day next to the days after it. */
+export function describeAdvisorFollowup(
+    horizon: string,
+    followup: AsaBudgetAdvisorFollowup | null | undefined,
+    card?: AsaBudgetAdvisorCard,
+): string[] {
+    if (followup === null || followup === undefined) {
+        return [`${horizon}: not written yet`];
+    }
+
+    const applied = followup.is_applied ? 'applied' : 'not applied';
+    const lines = [`${horizon} (${applied}, counted from ${followup.anchor_date}):`];
+
+    for (const leg of followup.legs) {
+        const campaign = advisorCampaignLabel(card, leg.campaign_external_id);
+        lines.push(`  ${campaign}, ${leg.role}: budget ${leg.daily_budget_before} -> ${leg.daily_budget_after} ${leg.currency}`);
+        lines.push(`    ${describeFollowupWindow('Before', leg.baseline, leg.currency)}`);
+        lines.push(`    ${describeFollowupWindow('After', leg.after, leg.currency)}`);
+    }
+
+    return lines;
 }

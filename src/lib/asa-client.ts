@@ -9,7 +9,13 @@ import { AuthRequiredError, NetworkError } from './errors.js';
 
 import type { QueryParams } from './api-client.js';
 import type { AsaSegmentEntity, AsaSegmentSelection } from './asa-flags.js';
-import type { AsaAdGroupDTO, AsaCampaignDTO, AsaCampaignGroupDTO, AsaKeywordDTO } from './asa-schemas.js';
+import type {
+    AsaAdGroupDTO,
+    AsaBudgetAdvisorRecommendationDetailDTO,
+    AsaCampaignDTO,
+    AsaCampaignGroupDTO,
+    AsaKeywordDTO,
+} from './asa-schemas.js';
 import type { PaginatedResponse } from './flags.js';
 import type { Config } from '@oclif/core';
 
@@ -176,4 +182,13 @@ export async function resolveCurrency(
     }
 
     return first.currency;
+}
+
+/** One budget advisor recommendation: its card, what else manages its budgets, its last action and follow-ups. */
+export async function fetchBudgetAdvisorRecommendation(
+    client: ApiClient,
+    recommendationId: string,
+): Promise<AsaBudgetAdvisorRecommendationDetailDTO> {
+    // The read is a POST without a body, like every advisor read of the CLI service
+    return client.post<AsaBudgetAdvisorRecommendationDetailDTO>(`/budget-advisor/recommendations/${recommendationId}`);
 }

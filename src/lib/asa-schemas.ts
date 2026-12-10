@@ -1009,3 +1009,289 @@ export type AsaBudgetAutopilotIncludedDTO = {
     campaign_id: string;
     included: true;
 };
+
+// Budget advisor (`asa budget-advisor`): the daily stored advice of the company, applied or dismissed by a person.
+// Money of the screen (forks, spend_30d_usd, *_usd) is USD; daily budgets and variants are in the campaign currency.
+
+export type AsaBudgetAdvisorKind = 'add' | 'check' | 'early' | 'move';
+export type AsaBudgetAdvisorStatus = 'applied' | 'applying' | 'dismissed' | 'expired' | 'open' | 'partial';
+export type AsaBudgetAdvisorConfidence = 'high' | 'low' | 'medium';
+export type AsaBudgetAdvisorVariantId = 'custom' | 'move' | 'step_20' | 'step_40';
+export type AsaBudgetAdvisorState = 'no_adapty_revenue' | 'no_recommendations' | 'not_enough_data' | 'ready';
+
+export type AsaBudgetAdvisorFork = { high: number; low: number; mid: number };
+
+export type AsaBudgetAdvisorHeadline = {
+    check: { campaigns: number; spend_30d_usd: number };
+    from_add: AsaBudgetAdvisorFork & { campaigns: number; extra_spend_month_usd: AsaBudgetAdvisorFork };
+    from_move: AsaBudgetAdvisorFork & { campaigns: number };
+    installs_uplift_month?: AsaBudgetAdvisorFork | null;
+    revenue_uplift_month_usd: AsaBudgetAdvisorFork;
+};
+
+export type AsaBudgetAdvisorYardstick = {
+    index: null | number;
+    metric: 'average' | 'cpa' | 'cpp' | 'roas';
+    scope: null | string;
+    source: string;
+    value: null | number;
+};
+
+export type AsaBudgetAdvisorCampaignRow = {
+    active_days: number;
+    adam_id: string;
+    app: string;
+    benchmark: 'brand' | 'nonbrand';
+    benchmark_source?: 'app' | 'company' | null;
+    bidding: string;
+    budget_use_7d: null | number;
+    capped_days_30: number;
+    capped_days_7: number;
+    countries: string[];
+    cpa_usd?: null | number;
+    cpp_usd: null | number;
+    currency: string;
+    daily_budget: number;
+    hold_reason: null | string;
+    id: string;
+    installs?: null | number;
+    name: string;
+    paid: number;
+    paid_expected: number;
+    roas_actual: null | number;
+    roas_index: null | number;
+    roas_predicted: number;
+    spend_30d_usd: number;
+    type: string;
+    yardstick?: AsaBudgetAdvisorYardstick | null;
+    zone: string;
+};
+
+export type AsaBudgetAdvisorCompanyApp = {
+    adam_id: string;
+    counts?: { add: number; check: number; early: number; move: number } | null;
+    headline?: AsaBudgetAdvisorHeadline | null;
+    name: string;
+    spend_30d_usd: number;
+};
+
+export type AsaBudgetAdvisorTarget = {
+    adam_id: null | number;
+    campaign_id: null | number;
+    country_or_region: null | string;
+    level: 'app' | 'app_country' | 'campaign' | 'company' | 'country';
+    metric: 'cpa' | 'cpp' | 'roas';
+    set_at: string;
+    set_via: string;
+    unit: 'ratio' | 'USD';
+    value: string;
+};
+
+export type AsaBudgetAdvisorSummaryDTO = {
+    benchmarks: Record<string, unknown> | null;
+    budget_history: { days: number; source: string; unavailable_campaign_groups: string[] };
+    campaigns: AsaBudgetAdvisorCampaignRow[];
+    company: { apps: AsaBudgetAdvisorCompanyApp[]; id: string; title: null | string };
+    computed_at: null | string;
+    counts: { count: number; kind: AsaBudgetAdvisorKind; status: AsaBudgetAdvisorStatus }[];
+    headline: AsaBudgetAdvisorHeadline;
+    past_raises: Record<string, unknown>;
+    period: { data_as_of: string; end: string; start: string };
+    schema: string;
+    state: AsaBudgetAdvisorState;
+    targets?: AsaBudgetAdvisorTarget[];
+};
+
+export type AsaBudgetAdvisorWeakCountry = {
+    country: string;
+    gap_usd: null | number;
+    roas_predicted: number;
+    spend_usd: number;
+};
+
+export type AsaBudgetAdvisorWhyWeak = {
+    countries: AsaBudgetAdvisorWeakCountry[];
+    countries_total: number;
+    type: string;
+};
+
+export type AsaBudgetAdvisorAddBlock = {
+    campaign_id: string;
+    confidence: AsaBudgetAdvisorConfidence;
+    early_next_step: boolean;
+    reasons: string[];
+    recommended_step: number;
+    steps: Record<string, unknown>[];
+};
+
+export type AsaBudgetAdvisorMoveBlock = {
+    campaign_id: string;
+    gap_month_usd: null | number;
+    installs_month?: AsaBudgetAdvisorFork | null;
+    lost_month_usd: number;
+    move_usd_day: number;
+    new_daily_budget: number;
+    revenue_month_usd: AsaBudgetAdvisorFork;
+    to_campaign_id: string;
+    to_new_daily_budget: number;
+    why: AsaBudgetAdvisorWhyWeak;
+};
+
+export type AsaBudgetAdvisorCheckBlock = {
+    campaign_id: string;
+    gap_month_usd: null | number;
+    suggested_daily_budget?: null | number;
+    why: AsaBudgetAdvisorWhyWeak;
+};
+
+export type AsaBudgetAdvisorEarlyBlock = {
+    campaign_id: string;
+    paid: number;
+    paid_at_benchmark: null | number;
+    paid_expected: number;
+    trials: number;
+    trials_open: number;
+    verdict: 'average' | 'strong' | 'too_little_data' | 'weak';
+};
+
+export type AsaBudgetAdvisorCard = {
+    add?: AsaBudgetAdvisorAddBlock[];
+    campaigns: AsaBudgetAdvisorCampaignRow[];
+    check?: AsaBudgetAdvisorCheckBlock[];
+    early?: AsaBudgetAdvisorEarlyBlock[];
+    move?: AsaBudgetAdvisorMoveBlock[];
+};
+
+export type AsaBudgetAdvisorVariant = {
+    daily_budget: string;
+    extra_spend_month_usd?: AsaBudgetAdvisorFork | null;
+    receiver_daily_budget?: null | string;
+    revenue_month_usd: AsaBudgetAdvisorFork;
+    variant_id: AsaBudgetAdvisorVariantId;
+};
+
+export type AsaBudgetAdvisorRecommendationDTO = {
+    adam_id: number;
+    campaign_external_id: number;
+    campaign_group_internal_id: string;
+    campaign_internal_id: string;
+    card: AsaBudgetAdvisorCard;
+    closed_reason: null | string;
+    confidence: AsaBudgetAdvisorConfidence | null;
+    currency: string;
+    daily_budget: string;
+    expires_at: null | string;
+    is_applicable: boolean;
+    kind: AsaBudgetAdvisorKind;
+    not_applicable_reason: 'advice_only' | 'cross_currency' | null;
+    receiver_campaign_external_id: null | number;
+    receiver_campaign_internal_id: null | string;
+    receiver_daily_budget: null | string;
+    recommendation_id: string;
+    refreshed_at: null | string;
+    resolved_at: null | string;
+    status: AsaBudgetAdvisorStatus;
+    variants: AsaBudgetAdvisorVariant[];
+};
+
+export type AsaBudgetAdvisorRecommendationsDTO = {
+    data: AsaBudgetAdvisorRecommendationDTO[];
+};
+
+export type AsaBudgetAdvisorActionLeg = {
+    campaign_internal_id: string;
+    currency: string;
+    daily_budget_after: string;
+    daily_budget_before: string;
+    error_code?: null | string;
+    outcome?: 'applied' | 'not_sent' | 'refused' | 'unknown' | null;
+    role: 'donor' | 'receiver';
+};
+
+export type AsaBudgetAdvisorActionRule = {
+    ends_on: string;
+    role: 'ladder' | 'revert' | 'season_return';
+    rule_id: string;
+};
+
+export type AsaBudgetAdvisorFollowupWindow = {
+    capped_days: number;
+    end: string;
+    installs: number;
+    paid: number;
+    revenue_usd: string;
+    spend: string;
+    start: string;
+};
+
+export type AsaBudgetAdvisorFollowupLeg = {
+    after: AsaBudgetAdvisorFollowupWindow;
+    baseline: AsaBudgetAdvisorFollowupWindow;
+    campaign_external_id: number;
+    campaign_internal_id: string;
+    currency: string;
+    daily_budget_after: string;
+    daily_budget_before: string;
+    role: 'donor' | 'receiver';
+};
+
+export type AsaBudgetAdvisorFollowup = {
+    anchor_date: string;
+    horizon: 'day_3' | 'day_7';
+    is_applied: boolean;
+    legs: AsaBudgetAdvisorFollowupLeg[];
+};
+
+export type AsaBudgetAdvisorActionDTO = {
+    action_id: string;
+    action_type: 'apply' | 'dismiss' | 'human_takeover' | 'rules_closed';
+    actor_account_id: null | string;
+    actor_cli_key: null | string;
+    campaign_internal_id: string;
+    comment: null | string;
+    created_at: null | string;
+    error_code: null | string;
+    finished_at: null | string;
+    has_insurance: boolean;
+    has_season_return: boolean;
+    kind: AsaBudgetAdvisorKind;
+    legs: AsaBudgetAdvisorActionLeg[];
+    reason: null | string;
+    receiver_campaign_internal_id: null | string;
+    recommendation_id: string;
+    rules: AsaBudgetAdvisorActionRule[];
+    status: 'applied' | 'applying' | 'dismissed' | 'failed' | 'partial';
+    variant: AsaBudgetAdvisorVariantId | null;
+    via: 'cli' | 'dashboard' | 'system';
+};
+
+export type AsaBudgetAdvisorManager = {
+    campaign_internal_id: string;
+    kind: 'ab_test' | 'automation_lock' | 'budget_autopilot' | 'rule';
+    name?: null | string;
+    rule_id?: null | string;
+};
+
+export type AsaBudgetAdvisorRecommendationDetailDTO = {
+    followup_3d?: AsaBudgetAdvisorFollowup | null;
+    followup_7d?: AsaBudgetAdvisorFollowup | null;
+    last_action?: AsaBudgetAdvisorActionDTO | null;
+    managed_by: AsaBudgetAdvisorManager[];
+    recommendation: AsaBudgetAdvisorRecommendationDTO;
+    rule_templates?: Record<string, unknown>[];
+};
+
+export type AsaBudgetAdvisorApplyResultDTO = {
+    action: AsaBudgetAdvisorActionDTO;
+    errors: { campaign_internal_id: string; error_code: null | string }[];
+    outcome: 'applied' | 'partial' | 'refused';
+    recommendation: AsaBudgetAdvisorRecommendationDTO;
+    rules?: { reason?: null | string; rule_ids: string[]; status: 'created' | 'failed' } | null;
+    warnings: 'above_step_max'[];
+};
+
+/** A journal row; `--followups` adds the day-3 and day-7 follow-ups of its recommendation (null until written). */
+export type AsaBudgetAdvisorJournalRowDTO = AsaBudgetAdvisorActionDTO & {
+    followup_3d?: AsaBudgetAdvisorFollowup | null;
+    followup_7d?: AsaBudgetAdvisorFollowup | null;
+};
