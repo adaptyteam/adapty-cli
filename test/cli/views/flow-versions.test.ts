@@ -82,7 +82,7 @@ describe('API error hints', () => {
         expect(hintJson('flow_config_conflict')).to.deep.equal({ hint: 'List the versions again and retry.' });
 
         expect(hintJson('flow_archived')).to.deep.equal({
-            hint: 'The flow is archived. Restore it from the archive in the dashboard first.',
+            hint: 'The flow is archived. Bring it back with `adapty flows restore` first.',
         });
 
         expect(hintJson('validation_error')).to.deep.equal({});

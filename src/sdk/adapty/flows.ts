@@ -207,6 +207,12 @@ export const flows = (http: Http) => ({
 
     get: (appId: string, flowId: string) => http.get<Flow>(`/apps/${appId}/flows/${flowId}`),
 
+    /** The flow read back, in status `archived`. */
+    archive: (appId: string, flowId: string) => http.delete<Flow>(`/apps/${appId}/flows/${flowId}`),
+
+    /** The flow read back, out of the archive; a flow that is not archived comes back as it is. */
+    restore: (appId: string, flowId: string) => http.post<Flow>(`/apps/${appId}/flows/${flowId}/restore`),
+
     /**
      * Which of these flows were never published, read in parallel, at most `FLOW_READ_LIMIT` at a time.
      * A flow that cannot be read is not known to be unpublished: it is left out, and the read failure

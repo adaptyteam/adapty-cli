@@ -1,4 +1,5 @@
 import { runCommand } from '@oclif/test';
+import { expect } from 'chai';
 
 import {
     assertFetch,
@@ -8,6 +9,7 @@ import {
     TEST_APP_ID,
     TEST_RESOURCE_ID,
 } from '../helpers/mock-fetch.js';
+import { removalFailures } from '../helpers/removal.js';
 
 import type sinon from 'sinon';
 
@@ -39,5 +41,17 @@ describe('segments', () => {
             path: `/apps/${TEST_APP_ID}/segments/${TEST_RESOURCE_ID}/`,
             stub: fetchStub,
         });
+    });
+
+    it('segments delete asks first: --yes, --json with no --yes, and "n" at a terminal', async () => {
+        process.env.ADAPTY_TOKEN = 'test-token';
+
+        expect(await removalFailures({
+            answer: { deleted: true, id: TEST_RESOURCE_ID },
+            command: ['segments', 'delete'],
+            done: `Deleted segment ${TEST_RESOURCE_ID}.`,
+            effect: 'Its filters are deleted for good.',
+            path: `/apps/${TEST_APP_ID}/segments/${TEST_RESOURCE_ID}/`,
+        })).to.deep.equal([]);
     });
 });

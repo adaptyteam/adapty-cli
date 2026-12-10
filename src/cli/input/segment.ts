@@ -1,6 +1,16 @@
-import { Flags } from '@oclif/core';
+import { Args, Flags } from '@oclif/core';
 
 import { usageError } from '../errors.js';
+
+import { uuidParser } from './uuid.js';
+
+export const segmentIdArg = {
+    segment_id: Args.string({
+        description: 'Segment ID (UUID)',
+        parse: uuidParser('Invalid segment ID format. Run `adapty segments list --app <app>` to find it.'),
+        required: true,
+    }),
+};
 
 /** One filter of a segment body, as the developer API takes it. */
 export type SegmentFilterInput = {

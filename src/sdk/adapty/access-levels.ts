@@ -1,3 +1,4 @@
+import type { Deletion } from './deletion.js';
 import type { Http } from '../core/http/index.js';
 
 export type AccessLevel = {
@@ -11,8 +12,11 @@ export type AccessLevelList = {
     items?: AccessLevel[];
 };
 
-/** Only the read `apps create` needs; the rest arrives with the access-levels commands. */
+/** The read `apps create` needs and the delete; the rest arrives with the access-levels commands. */
 export const accessLevels = (http: Http) => ({
+    /** The access level is deleted: a new one with the same SDK id brings it back. */
+    delete: (appId: string, accessLevelId: string) => http.delete<Deletion>(`/apps/${appId}/access-levels/${accessLevelId}`),
+
     list: (appId: string) => http.get<AccessLevelList>(`/apps/${appId}/access-levels`),
 });
 
