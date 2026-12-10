@@ -6,7 +6,7 @@ import { confirmFlags, confirmMutation } from '../../../lib/confirm.js';
 
 export default class AsaBudgetAutopilotResetTarget extends Command {
     static override description
-        = 'Return one app and country to the estimated target: your own target is dropped from the next weekly review';
+        = 'Drop your own target for one app and country: keyword autopilot bids return to the target each keyword was enrolled with from its next check, budgets to the estimated target from the next weekly review';
 
     static override enableJsonFlag = true;
     static override examples = [
@@ -39,7 +39,7 @@ export default class AsaBudgetAutopilotResetTarget extends Command {
             {
                 method: 'POST',
                 path: `${route}/`,
-                summary: `Return app ${flags['adam-id']} in ${flags.country} to the estimated target: your own target is dropped from the next weekly review, and budgets already changed are not reverted`,
+                summary: `Drop your own target for app ${flags['adam-id']} in ${flags.country}: keyword autopilot bids return to each keyword's enrolled target from its next check, budgets to the estimated target from the next weekly review, and budgets already changed are not reverted`,
             },
             flags.yes,
         );
@@ -51,7 +51,7 @@ export default class AsaBudgetAutopilotResetTarget extends Command {
         });
 
         noteReplay(replayed, this.log.bind(this));
-        this.log('Target reset. The estimated target applies from the next weekly review.');
+        this.log('Target reset. Keyword bids return to their enrolled targets from their next check, budgets to the estimated target from the next weekly review.');
 
         return { adam_id: flags['adam-id'], country_or_region: flags.country, reset: true };
     }

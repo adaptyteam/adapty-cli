@@ -713,7 +713,7 @@ describe('asa budget-autopilot', () => {
                 stub: fetchStub,
             });
 
-            expect(stdout).to.contain('Target set to 18.50 EUR. It applies from the next weekly review.');
+            expect(stdout).to.contain('Target set to 18.50 EUR. Keyword bids follow it from their next check, budgets from the next weekly review.');
             expect(stdout).to.contain('Target Cpp: 18.50');
         });
 
@@ -731,6 +731,7 @@ describe('asa budget-autopilot', () => {
 
             const { stderr } = await runCommand('asa budget-autopilot set-target --json --adam-id 1668337467 --country US --target-cpp 18.50 --currency EUR');
 
+            expect(unwrap(stderr)).to.contain('keyword autopilot bids of this app and country move toward it from each keyword\'s next check');
             expect(unwrap(stderr)).to.contain('from the next weekly review');
             expect(unwrap(stderr)).to.contain('18.50 EUR');
             expect(unwrap(stderr)).to.contain('--yes');
@@ -795,7 +796,7 @@ describe('asa budget-autopilot', () => {
             });
 
             expect(requestOf(fetchStub, 0).body).to.equal(undefined);
-            expect(stdout).to.contain('Target reset. The estimated target applies from the next weekly review.');
+            expect(stdout).to.contain('Target reset. Keyword bids return to their enrolled targets from their next check, budgets to the estimated target from the next weekly review.');
         });
 
         it('returns an acknowledgement for --json and notes a replayed 204', async () => {
@@ -818,6 +819,7 @@ describe('asa budget-autopilot', () => {
 
             const { stderr } = await runCommand('asa budget-autopilot reset-target --json --adam-id 1668337467 --country US');
 
+            expect(unwrap(stderr)).to.contain('keyword autopilot bids return to each keyword\'s enrolled target from its next check');
             expect(unwrap(stderr)).to.contain('from the next weekly review');
             expect(unwrap(stderr)).to.contain('--yes');
             expect(fetchStub.called).to.equal(false);

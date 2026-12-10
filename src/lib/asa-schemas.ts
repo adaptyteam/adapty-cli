@@ -665,6 +665,7 @@ export type AsaKeywordAutopilotKeywordDTO = {
     source: string;
     status: AsaKeywordAutopilotStatus;
     target_cpp: null | string;
+    target_source: 'client' | 'enrollment';
     targeting_keyword_internal_id: string;
     text: null | string;
     tier: null | string;
