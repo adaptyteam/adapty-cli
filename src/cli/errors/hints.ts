@@ -1,7 +1,7 @@
 /**
  * What the user does next after an API error that has its own code. The server text says what went
  * wrong; the hint says what to do about it, under that text and as `hint` in --json. A code that is
- * not here gets no hint.
+ * not here gets the hint of its HTTP status, if any (`statusHint`).
  */
 const HINTS: Readonly<Record<string, string>> = {
     flow_archived: 'The flow is archived. Restore it from the archive in the dashboard first.',
@@ -16,18 +16,42 @@ const HINTS: Readonly<Record<string, string>> = {
     target_app_is_source_app: 'To copy a flow inside its app, run `adapty flows duplicate FLOW_ID --app <app>` with no --to-app.',
 };
 
-const hintFor = (code: string | undefined): string | undefined => (code === undefined ? undefined : HINTS[code]);
+/** The HTTP status of a failed request, and whether the transport retried it. */
+type Failure = { retried: boolean; status: number };
 
-/** The message with the hint of its code on the next line. */
-export const withHint = (message: string, code: string | undefined): string => {
-    const hint = hintFor(code);
+/**
+ * What the user does next after the rate limit or a fault of the server: both pass, so the same command can
+ * work later. Only a request that the transport retried (a read) gets it: a write sent once gets no status
+ * hint, as its repeat can make a copy. Any other status gets no hint.
+ */
+const statusHint = (failure: Failure | undefined): string | undefined => {
+    if (failure?.retried !== true) {
+        return undefined;
+    }
+
+    if (failure.status === 429) {
+        return 'The Adapty server limits the request rate. Wait a minute, then run the command again.';
+    }
+
+    return failure.status >= 500 && failure.status <= 599
+        ? 'This is a temporary failure of the Adapty server. Try again in a few minutes.'
+        : undefined;
+};
+
+/** The hint of the server code first (it is more specific), else the hint of the HTTP status. */
+const hintFor = (code: string | undefined, failure: Failure | undefined): string | undefined =>
+    (code === undefined ? undefined : HINTS[code]) ?? statusHint(failure);
+
+/** The message with its hint on the next line. */
+export const withHint = (message: string, code: string | undefined, failure?: Failure): string => {
+    const hint = hintFor(code, failure);
 
     return hint === undefined ? message : `${message}\n${hint}`;
 };
 
 /** `{ hint }` for the --json error, or nothing. */
-export const hintJson = (code: string | undefined): { hint?: string } => {
-    const hint = hintFor(code);
+export const hintJson = (code: string | undefined, failure?: Failure): { hint?: string } => {
+    const hint = hintFor(code, failure);
 
     return hint === undefined ? {} : { hint };
 };

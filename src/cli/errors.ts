@@ -200,9 +200,9 @@ export const toCliError = (error: unknown): Error => {
             // A permission denial is an auth failure; retain the server's explanation and diagnostics.
             const exit = error.status === 403 ? exitCode.auth : exitCode.api;
 
-            return cliError(withHint(wizardErrorMessage(error.message, diagnostics), code), exit, code, {
+            return cliError(withHint(wizardErrorMessage(error.message, diagnostics), code, error), exit, code, {
                 ...diagnostics,
-                ...hintJson(code),
+                ...hintJson(code, error),
                 code: jsonCode,
                 error_code: jsonCode,
                 errors: fields,

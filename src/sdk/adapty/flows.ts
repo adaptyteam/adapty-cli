@@ -5,10 +5,12 @@ import { toFlowFunnelRequest } from './flow-funnel.js';
 import { MEDIA_HEAD_BYTES, mediaExtension, validateVideoUpload, videoMimeTypes } from './flow-media.js';
 import { flowVersions } from './flow-versions.js';
 import { timezoneHeaders, toMetricsRequest, validateMetricsInput } from './metrics.js';
+import { pageQuery } from './pagination.js';
 
 import type { FlowFunnelAnswer, FlowFunnelInput } from './flow-funnel.js';
 import type { FlowVideo, FlowVideoUpload } from './flow-media.js';
 import type { FilterValues, FlowMetricsRows, MetricsInput, MetricsTree } from './metrics.js';
+import type { PageParams, Paginated } from './pagination.js';
 import type { Http } from '../core/http/index.js';
 
 /** A flow as the developer API gives it. */
@@ -71,6 +73,24 @@ const configAnswer = async (pending: Promise<unknown>): Promise<FlowConfig> => {
     }
 
     return answer as FlowConfig;
+};
+
+/**
+ * A list answer is a page: an object with the `data` list and `meta.pagination`. Any other success body (a proxy
+ * page, a cut answer, an empty one: the transport hands back the text or nothing) is `malformed_response`.
+ */
+const pageAnswer = async (pending: Promise<unknown>): Promise<Paginated<Flow>> => {
+    const answer = await pending;
+
+    const page = isRecord(answer) && Array.isArray(answer.data)
+        && isRecord(answer.meta) && isRecord(answer.meta.pagination);
+
+    if (!page) {
+        throw malformed(answer, 'The flow list answer is not a page of flows: it was cut short or came from a proxy. '
+            + 'Nothing was read; run the command again.');
+    }
+
+    return answer as Paginated<Flow>;
 };
 
 /**
@@ -161,10 +181,9 @@ const settleLimited = async <T, R>(
 };
 
 /**
- * The flows of an app. The read of one flow, the config read and write, the publish, the duplicate, the version
- * history, the metrics and the
- * screen funnel are here: the other flow operations still live in the old stack and move here when
- * the topic is ported.
+ * The flows of an app. The list, the read of one flow, the config read and write, the publish, the duplicate,
+ * the version history, the metrics and the screen funnel are here: the other flow operations still live in the
+ * old stack and move here when the topic is ported.
  *
  * Metrics and the funnel are reads, though `get` is a POST: the body only describes the question.
  * Like the other analytics queries (`attribution report`) it is never retried: it is heavy, and a
@@ -206,6 +225,9 @@ export const flows = (http: Http) => ({
         copyToAppAnswer(http.post(`/apps/${appId}/flows/${flowId}/copy-to-app`, { target_app_id: targetAppId })),
 
     get: (appId: string, flowId: string) => http.get<Flow>(`/apps/${appId}/flows/${flowId}`),
+
+    /** One page of the flows of an app. A plain read: the transport retries a lost answer, a 429 and a 5xx. */
+    list: (appId: string, params?: PageParams) => pageAnswer(http.get(`/apps/${appId}/flows`, { query: pageQuery(params) })),
 
     /**
      * Which of these flows were never published, read in parallel, at most `FLOW_READ_LIMIT` at a time.

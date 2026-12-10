@@ -77,8 +77,11 @@ export const createHttp = (options: HttpOptions): Http => {
     const parseError = options.parseError ?? defaultErrorParser;
     const trailingSlash = options.trailingSlash ?? true;
 
-    /** Sends the request and maps a non-2xx answer to an sdk error; a 2xx body stays unread. */
-    const open = async (method: HttpMethod, path: string, req: RequestOptions): Promise<Response> => {
+    /**
+     * Sends the request and maps a non-2xx answer to an sdk error; a 2xx body stays unread. `retried`: the request
+     * goes through the retries of the transport, and its ApiError says so.
+     */
+    const open = async (method: HttpMethod, path: string, req: RequestOptions, retried: boolean): Promise<Response> => {
         const url = buildUrl(options.baseUrl, path, req.query, trailingSlash);
         const signal = combineSignals(options.signal, req.signal);
         const headers = new Headers({ accept: 'application/json', ...options.headers, ...req.headers });
@@ -126,13 +129,14 @@ export const createHttp = (options: HttpOptions): Http => {
             code: parsed.code ?? `http_${response.status}`,
             details: payload,
             message: parsed.message ?? `${method} ${path} failed with HTTP ${response.status}`,
+            retried,
             retryAfterMs: parseRetryAfter(response.headers.get('retry-after'), clock),
             status: response.status,
         });
     };
 
-    const send = async <T>(method: HttpMethod, path: string, req: RequestOptions): Promise<T> => {
-        const response = await open(method, path, req);
+    const send = async <T>(method: HttpMethod, path: string, req: RequestOptions, retried: boolean): Promise<T> => {
+        const response = await open(method, path, req, retried);
         const url = buildUrl(options.baseUrl, path, req.query, trailingSlash);
 
         return await readPayload(response, url, combineSignals(options.signal, req.signal)) as T;
@@ -150,14 +154,14 @@ export const createHttp = (options: HttpOptions): Http => {
         const idempotent = req.idempotent ?? method === 'GET';
 
         if (!idempotent) {
-            return send<T>(method, path, req);
+            return send<T>(method, path, req, false);
         }
 
-        return retried(() => send<T>(method, path, req), req);
+        return retried(() => send<T>(method, path, req, true), req);
     };
 
     const stream = async (path: string, req: StreamRequest = {}): Promise<StreamedResponse> => {
-        const response = await open('GET', path, req);
+        const response = await open('GET', path, req, false);
         const url = buildUrl(options.baseUrl, path, req.query, trailingSlash);
         const signal = combineSignals(options.signal, req.signal);
 

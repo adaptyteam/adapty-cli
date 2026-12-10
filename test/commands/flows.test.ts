@@ -11,10 +11,26 @@ import {
     assertFetch,
     EMPTY_LIST_RESPONSE,
     mockFetch,
+    mockFetchSteps,
     restoreFetch,
     TEST_APP_ID,
     TEST_RESOURCE_ID,
 } from '../helpers/mock-fetch.js';
+
+/** `flows list` stdout of the base build (the legacy command) for the page in the list tests. */
+const EXPECTED_PAGE = [
+    `ID: ${TEST_RESOURCE_ID}`,
+    'Name: Onboarding',
+    'Status: draft',
+    'Unknown Field: kept',
+    '---',
+    `ID: ${TEST_APP_ID}`,
+    'Name: Paywall',
+    'Status: published',
+    '',
+    'Page 2 of 2 (7 total)',
+    '',
+].join('\n');
 
 const FLOW_RESPONSE = { id: TEST_RESOURCE_ID, name: 'Onboarding', status: 'draft', updated_at: '2026-08-12T10:30:00Z' };
 
@@ -38,6 +54,71 @@ describe('flows', () => {
         fetchStub = mockFetch([EMPTY_LIST_RESPONSE]);
         await runCommand(`flows list --app ${TEST_APP_ID}`);
         assertFetch({ callIndex: 0, method: 'GET', path: `/apps/${TEST_APP_ID}/flows/`, stub: fetchStub });
+    });
+
+    // Admission: external behavior. `flows list` moved to the sdk stack: the request, the page and
+    // the --json answer stay as published; input is checked before the token; auth failures exit 3.
+    describe('list', () => {
+        const PAGE = {
+            data: [
+                { id: TEST_RESOURCE_ID, name: 'Onboarding', status: 'draft', unknown_field: 'kept' },
+                { id: TEST_APP_ID, name: 'Paywall', status: 'published' },
+            ],
+            meta: { pagination: { count: 7, page: 2, pages: 2 } },
+        };
+
+        it('--page 2 --page-size 5 asks for that page', async () => {
+            process.env.ADAPTY_TOKEN = 'test-token';
+            fetchStub = mockFetch([EMPTY_LIST_RESPONSE]);
+            await runCommand(`flows list --app ${TEST_APP_ID} --page 2 --page-size 5`);
+
+            assertFetch({
+                callIndex: 0,
+                method: 'GET',
+                path: `/apps/${TEST_APP_ID}/flows/`,
+                query: { 'page[number]': '2', 'page[size]': '5' },
+                stub: fetchStub,
+            });
+        });
+
+        it('prints each flow as a block and the page footer, as the published command did', async () => {
+            process.env.ADAPTY_TOKEN = 'test-token';
+            fetchStub = mockFetch([PAGE]);
+
+            const { stdout } = await runCommand(`flows list --app ${TEST_APP_ID}`);
+
+            expect(stdout).to.equal(EXPECTED_PAGE);
+        });
+
+        it('--json prints the server answer, a field the sdk does not name included', async () => {
+            process.env.ADAPTY_TOKEN = 'test-token';
+            fetchStub = mockFetch([PAGE]);
+
+            const { stdout } = await runCommand(`flows list --app ${TEST_APP_ID} --json`);
+
+            expect(JSON.parse(stdout)).to.deep.equal(PAGE);
+        });
+
+        const FAILURES: { app: string; calls: number; exit: number; name: string; token: boolean }[] = [
+            { app: 'not-a-uuid', calls: 0, exit: exitCode.usage, name: 'a bad --app with no token: a usage error and no request', token: false },
+            { app: TEST_APP_ID, calls: 0, exit: exitCode.auth, name: 'no token: an auth error and no request', token: false },
+            { app: TEST_APP_ID, calls: 1, exit: exitCode.auth, name: 'a 401: an auth error', token: true },
+        ];
+
+        for (const c of FAILURES) {
+            it(c.name, async () => {
+                if (c.token) {
+                    process.env.ADAPTY_TOKEN = 'test-token';
+                }
+
+                fetchStub = mockFetchSteps([{ body: { detail: 'Invalid token.' }, status: 401 }]);
+
+                const { error } = await runCommand(`flows list --app ${c.app}`);
+
+                expect(error?.oclif?.exit).to.equal(c.exit);
+                expect(fetchStub.callCount).to.equal(c.calls);
+            });
+        }
     });
 
     it('get calls GET /apps/{app}/flows/{id}', async () => {

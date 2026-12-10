@@ -42,6 +42,8 @@ export class ApiError extends SdkError {
     readonly kind = 'api';
     readonly code: string | undefined;
     readonly details: unknown;
+    /** The transport sent the request with its retries (an idempotent request), so a later repeat is safe. */
+    readonly retried: boolean;
     readonly retryAfterMs: number | undefined;
     readonly status: number;
 
@@ -49,6 +51,7 @@ export class ApiError extends SdkError {
         code?: string | undefined;
         details?: unknown;
         message: string;
+        retried?: boolean | undefined;
         retryAfterMs?: number | undefined;
         status: number;
     }) {
@@ -56,6 +59,7 @@ export class ApiError extends SdkError {
         this.status = init.status;
         this.code = init.code;
         this.details = init.details;
+        this.retried = init.retried ?? false;
         this.retryAfterMs = init.retryAfterMs;
     }
 }

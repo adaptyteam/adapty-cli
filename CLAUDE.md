@@ -36,7 +36,7 @@ src/
                      # metrics/ (list, get, values, total — the dashboard A/B results; implementation in src/cli/commands/ab-tests/metrics)
     placements/      # list (--type), get, create, update (audiences[] or deprecated --paywall-id);
                      # metrics/ (list, get, values — flow and paywall placements, --type; implementation in src/cli/commands/placements/metrics)
-    flows/           # list, get, create; config/ (get, update — builder config with optimistic lock;
+    flows/           # list (implementation in src/cli/commands/flows/list.ts), get, create; config/ (get, update — builder config with optimistic lock;
                      # preview — local config → render URL, opens on a TTY, prints bare URL when piped;
                      # capture is the caller's job, the CLI only builds the URL;
                      # validate — advisory publishability check, always 200, exits non-zero when invalid);
