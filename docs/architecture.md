@@ -129,7 +129,7 @@ first answer. No write is retried. The ledger lists page by cursor
 `flows`, `paywalls` and `placements` hold only `metrics` (`list`, `get` and `values`) for now (`flows` also holds `funnel`, below),
 and the writes that take an object away: `flows.archive` and `restore`, `paywalls.archive` and `restore`, and
 `placements.delete`. `flows.archive` and the two restores answer with the object read back. `paywalls.archive`,
-`placements.delete`, `products.delete`, `segments.delete` (the only operation of `segments.ts`) and
+`placements.delete`, `products.delete`, `segments.delete` (`segments.ts` also holds `segments.list`, whose items carry `used_in`) and
 `accessLevels.delete` answer `{ id, deleted: true }` (`Deletion` in `deletion.ts`). The other operations of these entities still live in the old stack
 and move into the resource when their topic is ported. What the three
 share sits beside them, like `pagination.ts`: `metrics.ts` has the input shape, the request body (only the keys the
@@ -412,7 +412,7 @@ use. Global flags belong to the base command; shared subsets stay composable obj
 The pre-sdk stack (`src/lib` + the commands written against it) is still there and still serves
 most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `attribution`, `auth`, `fallbacks`, `feedback`, `flows duplicate`, `flows funnel`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
 `paywalls metrics`, `placements metrics`, `product-groups`, `product-offers`, `product-prices`, `products create|get|update|push`, `refund-saver`,
-`skills`, `virtual-currencies`, and the archive, restore and delete commands: `flows archive|restore`,
+`segments list`, `skills`, `virtual-currencies`, and the archive, restore and delete commands: `flows archive|restore`,
 `paywalls archive|restore`, `placements delete`, `products delete`, `segments delete` and `access-levels delete`.
 
 oclif discovers commands only under `src/commands`, so a migrated command keeps a one-line file

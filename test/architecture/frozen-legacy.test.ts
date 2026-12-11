@@ -126,7 +126,6 @@ const FROZEN_COMMANDS = [
     'products/list.ts',
     'segments/create.ts',
     'segments/get.ts',
-    'segments/list.ts',
     'segments/update.ts',
 ];
 

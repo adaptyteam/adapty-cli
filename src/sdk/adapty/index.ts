@@ -272,7 +272,7 @@ export type {
 } from './refund-saver/index.js';
 export type { PageParams, Paginated, Pagination } from './pagination.js';
 export type { PlacementsApi } from './placements.js';
-export type { SegmentsApi } from './segments.js';
+export type { SegmentsApi, SegmentSummary, SegmentUsedIn } from './segments.js';
 export type {
     Adjustment,
     AdjustmentInput,

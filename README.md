@@ -324,12 +324,18 @@ Terms in the output:
 ### Segments
 
 ```sh
-adapty segments list --app UUID [--page N] [--page-size N]
+adapty segments list --app UUID [--page N] [--page-size N]      # with where each segment is used
 adapty segments get --app UUID SEGMENT_ID                      # with filters, profile_count, refresh_in_progress
 adapty segments create --app UUID --title "US installs" --filter ip_country:IN:US --filter install_date:>=:2026-01-01
 adapty segments update --app UUID SEGMENT_ID --title "..." --filter campaign:IN:2144520245
 adapty segments delete --app UUID SEGMENT_ID [--yes]
 ```
+
+`segments list` prints, for each segment, a line such as `Used in: 2 placements, 1 A/B test` (`Used in: -` when
+nothing uses it); `--json` has the same counts as `used_in: {"placements", "ab_tests"}`. The counts are the placements
+and the A/B tests that are not deleted or archived, of every A/B test type, with an audience of the segment; a
+crossplacement A/B test counts once, and retention audiences are not counted. A segment with a non-zero count cannot
+be deleted, so check them before a `segments update` or a `segments delete`.
 
 `segments delete` deletes the segment and its audiences, and its filters for good: there is no restore. The server
 refuses a segment that a placement, an A/B test or a retention audience uses, each with its own error code.

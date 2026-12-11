@@ -68,7 +68,8 @@ src/
     fallbacks/       # get. Implementation in src/cli/commands/fallbacks
     refund-saver/    # get, on, off, update, readiness, requests, metrics, profile (get, update).
                      # Implementation in src/cli/commands/refund-saver
-    segments/        # list, get, create, update; delete (asks first; implementation in src/cli/commands/segments)
+    segments/        # list (with used_in: placements and A/B tests that use each segment), get, create, update;
+                     # delete (asks first); list and delete are in src/cli/commands/segments
     hypotheses/      # list, get, summary, by-ab-test, create (from a JSON file, always the batch route, client-minted
                      # hypothesis_id), accept, link, resolve, reresolve, unaccept, dismiss, restore, unlink — the backlog
                      # of changes per placement; implementation in src/cli/commands/hypotheses
