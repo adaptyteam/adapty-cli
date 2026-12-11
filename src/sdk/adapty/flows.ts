@@ -8,6 +8,7 @@ import { timezoneHeaders, toMetricsRequest, validateMetricsInput } from './metri
 
 import type { FlowFunnelAnswer, FlowFunnelInput } from './flow-funnel.js';
 import type { FlowVideo, FlowVideoUpload } from './flow-media.js';
+import type { FlowConfigSize } from './flow-size.js';
 import type { FilterValues, FlowMetricsRows, MetricsInput, MetricsTree } from './metrics.js';
 import type { Http } from '../core/http/index.js';
 
@@ -29,6 +30,12 @@ export type FlowRemoteConfig = {
 /** The builder config of a flow, with the remote configs that are written together with it. */
 export type FlowConfig = {
     config: Record<string, unknown>;
+    /**
+     * The download of the version read, measured at its publish: null for a draft, for a version published
+     * before sizes were measured, and absent from an older server. After an edit the version read is the new
+     * draft, so the live version's size is on its row in the version history.
+     */
+    config_size?: FlowConfigSize | null;
     publication_error?: null | string;
     publication_status?: string;
     remote_configs: FlowRemoteConfig[];

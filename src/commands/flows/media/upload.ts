@@ -5,6 +5,7 @@ import { Args, Command } from '@oclif/core';
 
 import { CliError, exitCode } from '../../../cli/errors.js';
 import { appIdFlag } from '../../../cli/input/app.js';
+import { writeWarning } from '../../../cli/output/warning.js';
 import { createAuthenticatedClient } from '../../../lib/client-from-config.js';
 import { printResponse } from '../../../lib/output.js';
 import { formatMediaSize, imageMimeType, validateImageUpload } from '../../../sdk/adapty/flow-media.js';
@@ -64,11 +65,10 @@ export default class FlowsMediaUpload extends Command {
             this.log(`Size: ${formatMediaSize(result.size)}`);
         }
 
-        // One line per warning, written directly: this.warn() wraps at the terminal width and adds a
-        // margin. Under --json the warnings stay in the returned body and nothing more is printed.
+        // One line per warning. Under --json the warnings stay in the returned body and nothing more is printed.
         if (!this.jsonEnabled()) {
             for (const warning of result.warnings ?? []) {
-                process.stderr.write(`Warning: ${warning.title}. ${warning.message}\n`);
+                writeWarning(`${warning.title}. ${warning.message}`);
             }
         }
 

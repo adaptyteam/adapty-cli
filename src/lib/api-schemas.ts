@@ -5,6 +5,8 @@
 //   curl -H 'Referer: /api/v1/developer/' http://localhost:8000/api/v1/swagger/schema/
 // and update the affected definitions here.
 
+import type { FlowConfigSize } from '../sdk/adapty/index.js';
+
 export type ProductPeriod
     = | 'annual'
         | 'consumable'
@@ -145,6 +147,8 @@ export type FlowRemoteConfigDTO = {
 
 export type FlowConfigDTO = {
     config: Record<string, unknown>;
+    /** The download of the version read, measured at its publish (`FlowConfig.config_size` of the sdk). */
+    config_size?: FlowConfigSize | null;
     /** Human message for a failed publication (raw passthrough from the flow version). */
     publication_error?: null | string;
 

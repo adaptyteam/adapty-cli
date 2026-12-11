@@ -348,6 +348,17 @@ adapty flows duplicate FLOW_UUID --app SOURCE_APP_UUID --to-app TARGET_APP_UUID 
   after the first publish." with the draft under it; `--json` gives the rows as they are.
 - **View.** `get` changes nothing. `--json` and `--output` have the whole version: the configs, every layout, the
   remote configs, the paywalls and `preview_url`.
+- **Size.** A published version has `config_size`: its download, measured at the publish (`gzip_bytes` on Android,
+  `brotli_bytes` on iOS, `single_locale` for what SDK 4.6+ download); null before that. **For what users download,
+  read the `live` row of `flows versions list`:** `flows config get` reads the current version, which is the live one
+  only until the next edit; after it, the current version is the new draft, with no size. When the server marks a
+  version `is_heavy` (an Android download above 500 KB), `list` (for the live version), `get` (for a live or an older
+  version, never a draft) and `flows config get` (while the flow is `published`) print one line on stderr after the
+  answer, for example
+  `Warning: The live version downloads 884 KB on Android, so it opens late. On SDK 4.6+ it loads 369 KB. Keep flows light: https://adapty.io/docs/flow-size`.
+  The exit code stays 0; `--json` has `config_size` and prints no warning, so read `config_size.is_heavy` yourself and
+  tell the user. The publish is asynchronous, so the size of a new version is known once `flows get` reads
+  `published`.
 - **Restore.** It never publishes: the publish stays the user's decision. With no draft it makes a new draft and asks
   nothing. With a draft it replaces the draft (the same id and name, the content of the version), so it asks first,
   naming the draft, its last change and its editor. Ask the user before you pass `--yes`, and offer `flows duplicate`

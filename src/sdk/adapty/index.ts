@@ -70,7 +70,8 @@ export { appStorePreferences, customPreferences, playStorePreferences, refundSto
 export { developerErrorParser } from './errors.js';
 export { sentiments } from './feedback/index.js';
 export { validateMetricsInput } from './metrics.js';
-export { findDraft, hasPublishedHistory, versionDate, versionPublication } from './flow-versions.js';
+export { findDraft, findLive, hasPublishedHistory, versionDate, versionPublication } from './flow-versions.js';
+export { formatMediaSize } from './flow-media.js';
 export { isMissingFlowConfig, isNeverPublished, requireWritableConfig } from './flows.js';
 export { fontReferences, isFontReferenceIssue, refreshFlowFonts } from './flow-fonts.js';
 export {
@@ -168,6 +169,7 @@ export type {
     UploadChoice,
     UploadDecision,
 } from './fonts/index.js';
+export type { FlowConfigPartSize, FlowConfigSize, FlowSingleLocaleSize } from './flow-size.js';
 export type {
     FlowVersionDetail,
     FlowVersionPreview,

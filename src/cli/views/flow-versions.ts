@@ -1,5 +1,6 @@
-import { hasPublishedHistory, versionDate, versionPublication } from '../../sdk/adapty/index.js';
+import { findLive, hasPublishedHistory, versionDate, versionPublication } from '../../sdk/adapty/index.js';
 
+import { heavyFlowWarning } from './flow-size.js';
 import { renderRecord } from './record.js';
 
 import type { Flow, FlowCopyToApp, FlowVersionDetail, FlowVersionRow, Paginated } from '../../sdk/adapty/index.js';
@@ -68,6 +69,22 @@ export const renderVersion = (version: FlowVersionDetail, written = false): stri
         }),
         ...(written ? [] : ['', 'The content of the version: --json prints it, --output <file> writes it.']),
     ].join('\n');
+};
+
+/**
+ * The heavy-flow warning of a history: about the live version only, the one users download. An older
+ * version reaches nobody, and a draft is downloaded by nobody even when a failed publish measured it.
+ */
+export const liveVersionWarning = (rows: readonly FlowVersionRow[]): string | undefined =>
+    heavyFlowWarning(findLive(rows)?.config_size, 'live');
+
+/** The heavy-flow warning of one version: the live one, or an older one before a restore; never a draft. */
+export const versionWarning = (version: FlowVersionRow): string | undefined => {
+    if (version.state === 'draft') {
+        return undefined;
+    }
+
+    return heavyFlowWarning(version.config_size, version.state);
 };
 
 /** `2026-11-09 10:15 UTC`: a content time in milliseconds, as a person reads it. */
