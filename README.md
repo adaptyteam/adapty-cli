@@ -805,10 +805,20 @@ adapty virtual-currencies profiles transactions create --app UUID (--profile UUI
                                                        [--idempotency-key UUID] [--yes]
 ```
 
-`--file` is a JSON array of full mapping items: `{product_id, product_type: "one-time", credit_per_purchase}` or
-`{product_id, product_type: "subscription", credit_per_cycle, expiring, credit_on_trial_start}`; a file that is not a
-list with at least one object exits 2 with nothing sent. `mappings upsert` never removes a mapping that the file does
-not name; `mappings delete` removes one, and the purchases of that product then give no coins and leave no ledger record.
+`--file` is a JSON array of full mapping items: `{product_id, product_type, rules}`, where each rule is
+`{trigger, amount, expires}` with the trigger `purchase` (one-time), `purchase_or_renewal` or `free_period_start`
+(subscription), or `{trigger: "schedule", credit_schedule: {interval, amount, expires}, stopped}` (subscription:
+`amount` coins every `day`, `week` or `month` of the paid time); `expires` is optional (none: never) and is
+`{type: "date", value}`, `{type: "duration", value}` (ISO 8601, for example `P12M`), `{type: "intervals", value}` or
+`{type: "period_end"}`, and the server checks which type each trigger takes. The old fields
+`{product_id, product_type: "one-time", credit_per_purchase}` and
+`{product_id, product_type: "subscription", credit_per_cycle, expiring, credit_on_trial_start}` are still accepted;
+on a read they are null when the rules cannot be said in them, and a write of them to such a mapping fails with 409
+`mapping_rules_not_expressible` (exit 4) and changes nothing. A file that is not a list with at least one object exits 2
+with nothing sent. `mappings upsert` never removes a mapping that the file does not name; `mappings delete` removes one,
+and the purchases of that product then give no coins and leave no ledger record. `get` prints one sentence for each
+rule (`Scheduled credit: 20 coins every week`), and the transaction lists print the type of each row, with the slot of
+a `scheduled_credit`.
 
 `create`, `mappings upsert` and `mappings delete` ask: in a terminal `Apply? [y/N]` after the change (a currency cannot be
 deleted and its code cannot change; each product as new or old → new), with `--json`, a pipe or no terminal exit 6. The
