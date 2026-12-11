@@ -23,6 +23,13 @@ const oneTime = (productId: string, credit: number) =>
 const subscription = (productId: string, trial: null | number) =>
     ({ credit_on_trial_start: trial, credit_per_cycle: 20, expiring: false, product_id: productId, product_type: 'subscription' });
 
+/** A subscription item in the rule shape: "20 coins every week", with no old field. */
+const weeklyRules = (productId: string) => ({
+    product_id: productId,
+    product_type: 'subscription',
+    rules: [{ credit_schedule: { amount: 20, interval: 'week' }, trigger: 'schedule' }],
+});
+
 /** The read of the currency: `updated_at` 7, description "old", P1 = 30, P2 = 10 and the subscription P3. */
 const currency = (overrides: Record<string, unknown> = {}) => ({
     code: 'gems',
@@ -39,6 +46,10 @@ const currency = (overrides: Record<string, unknown> = {}) => ({
 const READ: Answer = { body: currency() };
 const UPSERTED: Answer = { body: { ...currency(), changes: { created: [], unchanged: [], updated: [P1] } } };
 const WRITTEN: Answer = { body: currency({ updated_at: 8 }) };
+
+/** A refusal of the server in the form of the Developer API: the code and its text. */
+const refusal = (status: number, code: string, detail: string): Answer =>
+    ({ body: { errors: [{ code, detail, status }] }, status });
 
 const conflict: Answer = {
     body: { error_code: 'virtual_currency_conflict', errors: { non_field_errors: ['The currency changed.'] }, status_code: 409 },
@@ -203,6 +214,7 @@ describe('virtual-currencies writes', () => {
     describe('the mapping file of an upsert', () => {
         const rows: { content: unknown; id: string; sent: boolean }[] = [
             { content: [oneTime(P1, 50)], id: 'a valid one-time item: sent as given', sent: true },
+            { content: [weeklyRules(P3)], id: 'an item with rules: sent as given', sent: true },
             { content: 'not json', id: 'not JSON: exit 2, no request', sent: false },
             { content: [], id: 'an empty list: exit 2, no request', sent: false },
         ];
@@ -252,6 +264,14 @@ describe('virtual-currencies writes', () => {
                 args: async () => ['mappings', 'upsert', CURRENCY, '--file', await mappingFile([subscription(P3, 5)])],
                 id: 'upsert of the subscription P3 with only the trial credit changed',
                 texts: [`${P3}: 20 coins for each period, credit_on_trial_start none → 5`],
+            },
+            {
+                args: async () => ['mappings', 'upsert', CURRENCY, '--file', await mappingFile([weeklyRules(P3), weeklyRules(P4)])],
+                id: 'upsert with rules: the stored P3 as rule sentences → its new rule, and a new P4',
+                texts: [
+                    `${P3}: 20 coins at each payment → Scheduled credit: 20 coins every week`,
+                    `${P4}: new, Scheduled credit: 20 coins every week`,
+                ],
             },
             {
                 args: async () => ['mappings', 'upsert', CURRENCY, '--file', await mappingFile([oneTime(P1.toUpperCase(), 50)])],
@@ -327,6 +347,24 @@ describe('virtual-currencies writes', () => {
                 exit: exitCode.api,
                 id: 'a stale token: exit 4 and the read to make',
                 text: `Read it again with \`adapty virtual-currencies get ${CURRENCY} --app ${APP}\``,
+            },
+            {
+                answers: [refusal(409, 'mapping_rules_not_expressible', 'The mapping has rules that the old fields cannot express.')],
+                args: async () => ['mappings', 'upsert', CURRENCY, '--yes', '--expected-updated-at', '7', '--file',
+                    await mappingFile([subscription(P3, null)])],
+                exit: exitCode.api,
+                id: 'an old-field write over rules: exit 4, the server text and the write with rules to make',
+                text: 'The mapping has rules that the old fields cannot express.\nThe mapping has grant rules that the old '
+                    + `fields cannot hold, and nothing was written. Read its rules with \`adapty virtual-currencies get ${CURRENCY} `
+                    + `--app ${APP} --json\`, then write the item with \`rules\` in place of the old fields.`,
+            },
+            {
+                answers: [refusal(400, 'invalid_value', 'The interval month is longer than the billing period week of the product.')],
+                args: async () => ['mappings', 'upsert', CURRENCY, '--yes', '--expected-updated-at', '7', '--file',
+                    await mappingFile([{ ...weeklyRules(P3), rules: [{ credit_schedule: { amount: 20, interval: 'month' }, trigger: 'schedule' }] }])],
+                exit: exitCode.api,
+                id: 'a monthly rule on a weekly product: exit 4 and the refusal of the server',
+                text: 'The interval month is longer than the billing period week of the product.',
             },
             {
                 answers: [READ, 'network'],

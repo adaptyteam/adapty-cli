@@ -4,29 +4,52 @@ import { CliError, toCliError } from '../errors.js';
 import { withUnknownResult } from './unknown-result.js';
 
 /**
- * The failures of a currency write that need a next step: a 409 (the currency changed after its read) and a lost
- * answer (the result is unknown). No write is repeated by the CLI, so a repeat by the caller can meet the result
- * of the first write: a 409, a 404 or the 400 of a used code. The next step is a read, in both cases.
+ * The failures of a currency write that need a next step: a 409 (the currency changed after its read, or an old-field
+ * write over rules that the old fields cannot hold) and a lost answer (the result is unknown). No write is repeated by
+ * the CLI, so a repeat by the caller can meet the result of the first write: a 409, a 404 or the 400 of a used code.
+ * The next step is a read, in both cases.
  */
 const CONFLICT = 'virtual_currency_conflict';
 
 /** The next step after a 409 of a write that asks and takes a token: show the change again, then the new token. */
 const ASK_AGAIN = 'show the user what changed and ask again; then write with the new updated_at';
 
+/**
+ * The 409 of a write of the old fields (`credit_per_purchase`, `credit_per_cycle`, `expiring`,
+ * `credit_on_trial_start`) to a mapping that holds a rule they cannot hold: the server keeps the rules as they are.
+ */
+const NOT_EXPRESSIBLE = 'mapping_rules_not_expressible';
+
+const hintOf = (code: string | undefined, read: string, again: string): string | undefined => {
+    switch (code ?? '') {
+        case CONFLICT: {
+            return `The currency changed after it was read, and nothing was written. Read it again with \`${read}\`, `
+                + `${again}. After a network error or a 5xx, the change can be your own first write: a repeat can give `
+                + '409, 404 or the 400 of a used code although the first write passed.';
+        }
+
+        case NOT_EXPRESSIBLE: {
+            return 'The mapping has grant rules that the old fields cannot hold, and nothing was written. Read its rules '
+                + `with \`${read} --json\`, then write the item with \`rules\` in place of the old fields.`;
+        }
+
+        default: {
+            return undefined;
+        }
+    }
+};
+
 const withConflictHint = (error: unknown, read: string, again: string): unknown => {
-    if (!isSdkError(error) || error.kind !== 'api' || error.code !== CONFLICT) {
+    if (!isSdkError(error) || error.kind !== 'api') {
         return error;
     }
 
+    const hint = hintOf(error.code, read, again);
     const mapped = toCliError(error);
 
-    if (!(mapped instanceof CliError)) {
+    if (hint === undefined || !(mapped instanceof CliError)) {
         return error;
     }
-
-    const hint = `The currency changed after it was read, and nothing was written. Read it again with \`${read}\`, `
-        + `${again}. After a network error or a 5xx, the change can be your own first write: a repeat can give 409, `
-        + '404 or the 400 of a used code although the first write passed.';
 
     const message = `${mapped.message}\n${hint}`;
 
