@@ -7,7 +7,7 @@ import type { AsaBudgetAutopilotStatusDTO } from '../../../lib/asa-schemas.js';
 
 export default class AsaBudgetAutopilotStatus extends Command {
     static override description
-        = 'Show the budget autopilot state of the company: the mode of each app, last run, managed campaigns, open decisions and spend guard alerts';
+        = 'Show the budget autopilot state of the company: the effective mode of each app, last run, managed campaigns, open decisions and spend guard alerts';
 
     static override enableJsonFlag = true;
     static override examples = ['<%= config.bin %> asa budget-autopilot status'];

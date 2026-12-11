@@ -1169,13 +1169,14 @@ keyword ramps and is tested; a `working` or `provisional` keyword may be bid abo
 computed cap and has no effect with `--cap`. The mode is set per app: `keyword-autopilot status` lists each app with its mode in `apps`, and `update --mode` switches one app (`--adam-id`) or every app (`--all-apps`); a new app starts in dry run, where a pause is only logged and the keyword stays under review. `enroll` takes one keyword per call; `unenroll` leaves the bid and the Apple status as they are, and enrolling again starts the test over.
 The decision feeds take a date or a datetime for `--date-from` / `--date-to` (default the last 7 days). Feeds are newest first and the
 default end is "now" at every call, so page with a fixed `--date-to` and `--offset` (the "More decisions follow" hint
-prints the `--date-to` to reuse). The report covers at most 60 days and is refused, not trimmed, above 500 keywords or
+prints the `--date-to` to reuse). The report covers at most 60 days and is refused, not trimmed, above the company keyword limit (50000 by default) or
 50000 journal entries.
 
 The budget autopilot runs in `dry_run` (the dashboard's Preview: it plans and writes nothing to Apple Ads) or `live`
 (it changes campaign daily budgets and can pause campaigns). The mode is set per app: `status` lists each app with its
-mode in `apps`, a new app starts in dry run, and `update --mode` switches one app (`--adam-id`) or every app
-(`--all-apps`); `--mode` without either exits 2. `--enable` and `--disable` turn the whole autopilot on or off and keep
+mode in `apps` (while the autopilot is off or Live is closed every app reads `dry_run`), a new app starts in dry run, and
+`update --mode` switches one app (`--adam-id`) or every app (`--all-apps`); budget moves only between campaigns of apps in
+the same mode, and the campaigns of a Live app are locked; `--mode` without either exits 2. `--enable` and `--disable` turn the whole autopilot on or off and keep
 the mode of each app. `update` stops with an error (exit 1) and sends nothing when the company is not connected
 (`enroll` connects it, always in dry run) or when it would switch to Live while Live is not available, and says so
 (exit 0) without sending when `--mode live` names apps that are already Live; before Live it lists the campaigns that go

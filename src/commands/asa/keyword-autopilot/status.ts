@@ -7,7 +7,7 @@ import type { AsaKeywordAutopilotSettingsDTO } from '../../../lib/asa-schemas.js
 
 export default class AsaKeywordAutopilotStatus extends Command {
     static override description
-        = 'Show whether the keyword autopilot is on and the mode of each app (dry_run writes nothing to Apple Ads, live changes bids and can pause keywords)';
+        = 'Show whether the keyword autopilot is on and the effective mode of each app (dry_run writes nothing to Apple Ads, live changes bids and can pause keywords)';
 
     static override enableJsonFlag = true;
     static override examples = ['<%= config.bin %> asa keyword-autopilot status'];
