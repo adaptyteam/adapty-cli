@@ -218,7 +218,7 @@ const noProducts = {
 // The adapters under src/cli/base stand side by side the same way: what they share — the token and
 // the session file — lives in cli/base itself. An adapter does import its own product's sdk, so its
 // fence names every product but its own. A new adapter is one more name in this list.
-const cliProducts = ['adapty', 'attribution'];
+const cliProducts = ['adapty', 'asa', 'attribution'];
 
 /** @param {string} product */
 const noOtherAdapter = product => ({

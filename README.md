@@ -1184,6 +1184,27 @@ live and asks. `exclude` keeps a
 campaign out of the autopilot; `include` lifts the exclusion, and the next weekly run decides whether the campaign is
 managed again.
 
+The budget advisor gives daily advice on campaign budgets: raise one (`add`), move spend from a weak campaign to a
+strong one of the same app (`move`), check the keywords and bids of a weak one (`check`), or wait (`early`). It changes
+nothing until you apply an advice:
+
+```sh
+adapty asa budget-advisor summary
+adapty asa budget-advisor list [--kind add --kind move] [--confidence high] [--adam-id 123456] [--campaign-group UUID]
+adapty asa budget-advisor get RECOMMENDATION_UUID
+adapty asa budget-advisor apply RECOMMENDATION_UUID [--variant step_40 | --daily-budget 135.50] [--insurance | --season-return]
+adapty asa budget-advisor dismiss RECOMMENDATION_UUID --reason no_budget [--comment "Not this month"] [--abandon ACTION_UUID]
+adapty asa budget-advisor journal [--date-from 2026-12-01] [--action-type apply] [--followups]
+```
+
+`apply` reads the recommendation, shows the budgets it will write and asks first; by default it applies the
+recommended variant. To confirm without the prompt, run the command the preview prints: `--yes` with `--refreshed-at`
+(the version of the recommendation), the amount, and `--resume` when it finishes an unfinished apply. When the advice
+was issued again since, or an apply was left unfinished since, the command sends nothing. A dismissal of a half-done
+move ends its unfinished apply for good, so its confirmation names that apply (`--abandon`). `--insurance` adds the advisor rules to a raise (a revert on day 7 when the campaign pays back
+poorly, and a ladder while it keeps hitting the budget). A dismissed advice is not shown again for 14 days. `get` and
+`journal --followups` show what the campaigns did 3 and 7 days after an apply or a dismissal.
+
 
 Metrics take an entity level, a period and an optional metric selection. Rows come back one per entity,
 aggregated and sorted server-side, so a top-N or a breakdown is a single call — use `--order-by` with a small

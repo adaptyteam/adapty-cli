@@ -12,3 +12,11 @@ export const isUuid = (value: string): boolean => value.length === 36 && UUID_PA
 export const uuidParser = (hint: string) => (input: string): Promise<string> => (isUuid(input)
     ? Promise.resolve(input)
     : Promise.reject(usageError(hint)));
+
+/**
+ * The same check, then one spelling: lower case. The path and body of a write are part of its idempotency record, so
+ * a repeat must send the ids as the first call did, whoever typed them; a server id then equals the typed one.
+ */
+export const canonicalUuidParser = (hint: string) => async (input: string): Promise<string> => (
+    await uuidParser(hint)(input)
+).toLowerCase();
