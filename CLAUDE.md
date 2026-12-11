@@ -88,7 +88,10 @@ src/
                      # Implementation in src/cli/commands/virtual-currencies, rules in src/sdk/adapty/virtual-currencies
     asa/             # Apple Search Ads: whoami, connect, orgs, apps, campaigns, ad-groups, keywords (incl. recommend, duplicates),
                      # negative-keywords, search-terms, ads, product-pages, creatives, automations, metrics,
-                     # competitors, change-history, keyword-autopilot, budget-autopilot
+                     # competitors, change-history, keyword-autopilot, budget-autopilot;
+                     # budget-advisor/ (summary, list, get, apply, dismiss, journal) is on the new stack: AsaCommand in
+                     # src/cli/base/asa, implementation in src/cli/commands/asa/budget-advisor, rules in src/sdk/asa;
+                     # apply and dismiss confirm with --yes only together with --refreshed-at (the card's version)
   lib/
     api-client.ts    # HTTP client (fetch-based, bearer auth)
     config.ts        # ~/.config/adapty/config.json read/write
@@ -117,6 +120,7 @@ src/
   sdk/               # the API: core/ (transport, errors, session, clock, dates) + adapty/ (resources, rules;
                      # analytics/: catalog, values and the six analytics operations of an app)
                      # + attribution/ (Attribution analytics: catalog, report, values)
+                     # + asa/ (Apple Search Ads service: the budget advisor; the rest of asa is still legacy)
   cli/               # the oclif adapter: base commands, session, exit codes, flags, views
 ```
 
@@ -188,8 +192,9 @@ The following client factories and output helpers belong to the frozen legacy st
 - `createAuthenticatedClient(config)` — factory for token-aware ApiClient
 - `createAsaClient(config)` — same, against the ASA service; asa writes print the request body and ask for
   confirmation before sending (`asa-confirm.ts`)
-- All asa POST/PUT go through `asaWrite()` (`asa-client.ts`): auto `Idempotency-Key` (pin with
-  `--idempotency-key`), one retry on NetworkError with the same key, replayed responses get a printed note
+- All legacy asa POST/PUT go through `asaWrite()` (`asa-client.ts`): auto `Idempotency-Key` (pin with
+  `--idempotency-key`), one retry on NetworkError with the same key, replayed responses get a printed note.
+  On the new stack (`asa budget-advisor`) the same contract is `idempotentPost` in `src/sdk/asa/writes.ts`
 - `PaginatedResponse<T>` — standard list response wrapper
 - Human output via `printResponse()`/`printList()` (auto-formats snake_case → labels); JSON output via oclif flag
 - All entities use `title` field (not `name`) in API requests and responses

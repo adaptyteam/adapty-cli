@@ -526,9 +526,9 @@ over a campaign the autopilot manages.
 |---|---|---|
 | `asa budget-advisor summary` | none | The latest daily screen: `period` (30 full days ending yesterday, UTC), `state` (`ready`, `no_recommendations`, `not_enough_data`, `no_adapty_revenue`), `computed_at`, the `headline` (expected revenue a month as a fork `{low, mid, high}` in USD: from raises with their extra spend, from moves, and the spend of the campaigns to check), `counts` of the live recommendations by `kind` and `status`, `company.apps` with counts per app, one row per running campaign with its `zone`, and the client `targets`. Writes nothing. |
 | `asa budget-advisor list` | optional `--kind` (`add` / `move` / `check` / `early`), `--status` (`open` / `applying` / `partial`, default all three), `--confidence` (`high` / `medium` / `low`; only raises have one), all three repeatable; `--campaign-group` (organization UUID from `asa orgs list`), `--adam-id` | The live recommendations in the order of the screen (add, move, check, early). Not paginated. Each carries `recommendation_id`, `kind`, `status`, `confidence`, `currency`, `daily_budget` (the budget now), the `variants` to apply with their new budgets and expected revenue, `is_applicable` and the `card` (the campaign rows and the advice block). Closed advice is in the journal. |
-| `asa budget-advisor get <recommendation-id>` | positional recommendation UUID | One recommendation: the card with its reasons, `managed_by` (the budget autopilot, a CPP A/B test, another automation or a budget rule that also changes the budget; apply is refused while it is not empty), `last_action`, `followup_3d` and `followup_7d` (`null` until written) and, for a `check`, the keyword `rule_templates`. |
-| `asa budget-advisor apply <recommendation-id>` | positional recommendation UUID; optional one of `--variant` (`step_20` / `step_40` for a raise, `move` for a move; default the recommended one) / `--daily-budget` (your own amount, at most two decimals); optional one of `--insurance` / `--season-return` (raises only) | Writes the new daily budget to Apple Ads at once. See below. |
-| `asa budget-advisor dismiss <recommendation-id>` | positional recommendation UUID; `--reason` (`disagree` / `no_budget` / `handled_elsewhere` / `other`); optional `--comment` (up to 500 characters) | Changes no budget; the same advice is not shown again for 14 days. |
+| `asa budget-advisor get <recommendation-id>` | positional recommendation UUID | One recommendation: the card with its reasons, `managed_by` (the budget autopilot, a CPP A/B test, another automation or a budget rule that also changes the budget; apply is refused while it is not empty), `last_action`, `followup_3d` and `followup_7d` (`null` until written) and, for a `check`, the keyword `rule_templates`. For live advice the human view ends with the `apply` and `dismiss` commands, each with `--refreshed-at` (the version of the card shown); `dismiss` only while it can be dismissed. |
+| `asa budget-advisor apply <recommendation-id>` | positional recommendation UUID; optional one of `--variant` (`step_20` / `step_40` for a raise, `move` for a move; default the recommended one) / `--daily-budget` (your own amount, at most two decimals); optional one of `--insurance` / `--season-return` (raises only); `--refreshed-at` (required with `--yes`), `--yes`, `--idempotency-key` | Writes the new daily budget to Apple Ads at once. See below. |
+| `asa budget-advisor dismiss <recommendation-id>` | positional recommendation UUID; `--reason` (`disagree` / `no_budget` / `handled_elsewhere` / `other`); optional `--comment` (up to 500 characters, counted as characters: an emoji is one); `--refreshed-at` (required with `--yes`), `--yes`, `--idempotency-key` | Changes no budget; the same advice is not shown again for 14 days. Only `open` advice and a half-done move (`partial`) can be dismissed: while an apply is in flight (`applying`) it exits 4 and sends nothing. |
 | `asa budget-advisor journal` | optional `--date-from`, `--date-to` (UTC days, YYYY-MM-DD), `--campaign` (campaign UUID, as the one that gives or the one that receives), `--action-type` (`apply` / `dismiss` / `human_takeover` / `rules_closed`, repeatable), `--page`, `--page-size` (default `50`, max `200`), `--followups` | Applies and dismissals, newest first: who (`via`: `cli`, `dashboard` or `system`), the variant, each campaign's budget before and after with Apple's outcome, the rules an apply created, the reason and comment of a dismissal; `human_takeover` rows (a person changed the budget, the advisor rules were switched off) and `rules_closed` rows (the rules of an apply ended). `--followups` adds `followup_3d` and `followup_7d` to each raise or move row: one more read per recommendation on the page. |
 
 **Kinds and money.** A raise offers `step_20` (+20%) and `step_40` (+40%) and recommends one of them
@@ -539,20 +539,47 @@ budgets in Apple Ads. `check` and `early` are advice only (`advice_only`). Daily
 campaign's `currency`, as strings with two decimals; the figures of the screen (`*_usd`, the forks) are USD, and
 revenue is the predicted 180-day revenue of the cohort installed in the period. Never convert between currencies.
 
-**Apply.** The command reads the recommendation first, prints the change and the request body (with `refreshed_at`,
-the version of the card it read) and asks for confirmation like every write. It sends nothing and exits 1 when the
-recommendation is closed (`applied`, `dismissed`, `expired`), advice only, cross-currency, or when `managed_by` is not
-empty. Without `--variant` and `--daily-budget` it applies the recommended variant, and a recommendation whose last
-apply is unfinished (status `partial` or `applying`) is continued at the budget of that apply. `--daily-budget` is
-the new budget of the campaign of the advice (for a move, the donor; the receiver gets the spend that frees, which the
-server works out): a raise must stay above the current budget and at most double it, a donor must stay below its
-budget and keep at least half (`422 budget_advisor_daily_budget_out_of_bounds_error`). A raise above +40% is applied
-with the warning `above_step_max`. Under `--json` the answer is `outcome` (`applied` or `partial`),
-`recommendation`, `action` (the journal row with the legs), `errors`, `warnings` and `rules`.
+**Apply.** The command reads the recommendation first, then prints the change and the request body and asks
+`Apply? [y/N]`. The body carries `refreshed_at`, the version of the card the change was worked out from; the server
+refuses a body whose version is not the card's (409), so nothing is applied that the person did not see.
 
-- `partial` (HTTP 207): the donor of a move was cut and the receiver was not. The command warns; run the same command
-  again, without `--idempotency-key`, to finish the move. Nothing is reverted automatically.
-- 400: Apple refused the first write; nothing changed and the recommendation stays open.
+- `--yes` confirms only together with `--refreshed-at <version>` (`none` for a card without one). Without it, and
+  under `--json` or in a pipe without `--yes`, the command prints the preview to stderr and exits 2
+  (`confirm_required`); the message ends with the exact command that confirms this change, amount and version
+  included. An agent shows the preview to the user and runs that command after the user agrees; it never builds the
+  command itself from a later read.
+- When the advice was issued again since that version, the command sends nothing and exits 4
+  (`budget_advisor_recommendation_not_open_error`, the new version in `error.data.refreshed_at` under `--json`); the
+  message says what an apply of the card as it is now would do, with the command for it. Show it to the user again.
+- It also sends nothing, with exit 4 and the code the server would answer, when the recommendation is closed
+  (`applied`, `dismissed`, `expired`: `budget_advisor_recommendation_not_open_error`), advice only or cross-currency
+  (`budget_advisor_not_applicable_error`), managed by something else (`budget_advisor_campaign_managed_error`), for a
+  variant the advice does not offer (`budget_advisor_not_applicable_error`), or for rule flags on a move
+  (`budget_advisor_rules_not_allowed_error`). When the advice names no single variant and none is given, it exits 2.
+- Without `--variant` and `--daily-budget` it applies the recommended variant. `--daily-budget` is the new budget of
+  the campaign of the advice (for a move, the donor; the receiver gets the spend that frees, which the server works
+  out): a raise must stay above the current budget and at most double it, a donor must stay below its budget and keep
+  at least half (`422 budget_advisor_daily_budget_out_of_bounds_error`). A raise above +40% is applied with the
+  warning `above_step_max`.
+- **Unfinished apply.** When the last apply is unfinished (status `partial` or `applying`), the next apply finishes
+  it at that apply's budget and with the rules that apply asked for, if any: the server keeps them whatever the new
+  body says. The preview says so. Another amount, `--insurance` or `--season-return` is refused before anything is
+  sent (exit 4, `budget_advisor_apply_unfinished_error`), with the command that finishes it.
+- Before the request the command prints to stderr the idempotency key it sends and the command that repeats this very
+  request (`--idempotency-key <key> --yes`). After a lost answer (exit 5) run that command within ten minutes: the
+  server answers it from the first call ("Already applied earlier — showing the stored result.") and writes nothing
+  again; with `--idempotency-key` the command leaves the state checks above to the server, so a repeat is sent even
+  when the card reads `applied` by then.
+
+Under `--json` the answer is `outcome` (`applied` or `partial`), `recommendation`, `action` (the journal row with the
+legs, each with its `outcome`), `errors`, `warnings` and `rules`.
+
+- `partial` (HTTP 207): the donor of a move has its new budget and the receiver does not, for one of two reasons the
+  command tells apart. The receiver leg `refused` (with Apple's `error_code`): its budget is unchanged. The receiver
+  leg `unknown` (`write_unknown`): Apple's answer was lost and its budget may have changed. Either way run apply
+  again with a new key (leave out `--idempotency-key`): the server reads the receiver's budget at Apple and finishes
+  or records the move. Nothing is reverted automatically.
+- 400: Apple refused the first write: "Refused: ... Nothing was changed and the recommendation stays open." (exit 4).
 - 409: the recommendation changed since it was read or is being applied (read it again with `get`), its budget
   changed in Apple Ads since the advice (the advice closes as `budget_changed`), another tool manages the budget, or
   its last apply is unfinished at another budget (the message names it: apply that budget).
@@ -560,21 +587,35 @@ with the warning `above_step_max`. Under `--json` the answer is `outcome` (`appl
 - 503 (Apple did not answer) and 504 (the apply ran out of time): a write may have landed; a later apply checks
   Apple and finishes it.
 
+Every refusal of the service exits 4 with its `error_code`; no token or no access exits 3, a lost answer exits 5.
+
 Advice lives one day: the next daily run issues it again under the same ID while it still holds, and expires it
 (`closed_reason: not_recommended`) when it does not. An advice not issued again for 48 hours cannot be applied (409).
 Apply or dismiss on the day it is listed.
 
-**Insurance and season return.** `--insurance` creates, together with the raise, a rule that runs once on day 7 and
-sets the budget back when the campaign's 7-day ROAS is below 0.6 of the average it was judged against (under a client
-CPA target: its cost per install above the target / 0.6, or no install) with at least $100 spent, and a daily ladder
-that raises the budget 20% while it spends 90% of it three days running, up to 1.4 times the budget before the apply
-(no ladder after a raise of +40% or more). `--season-return` creates a rule that sets the budget before the apply back
-on the last day of the season window; it is only for a raise made for a season. Both are refused with
-`422 budget_advisor_rules_not_allowed_error` for a move, a season return outside a season window, a company without
-a positive 7-day ROAS, an account currency without a fresh USD rate, and in a company that restricts organization
-access for any account (set them from the dashboard there). If the rules cannot be created the budget stays applied
-and the answer says why (`rules.status: failed`). A person who changes the budget afterwards takes it over: the
-advisor switches its rules off (`human_takeover` in the journal).
+**Insurance and season return.** Each goes only with a raise (`add`), never with a move, and one apply takes at
+most one of them. In a company that restricts organization access for any account the CLI cannot set either (set
+them from the dashboard there). Each has its own conditions; a refusal is `422 budget_advisor_rules_not_allowed_error`.
+
+- `--insurance` creates, together with the raise, a rule that runs once on day 7 and sets the budget back when the
+  campaign's 7-day ROAS is below 0.6 of the average it was judged against (under a client CPA target: its cost per
+  install above the target / 0.6, or no install) with at least $100 spent, and a daily ladder that raises the budget
+  20% while it spends 90% of it three days running, up to 1.4 times the budget before the apply (no ladder after a
+  raise of +40% or more). It needs a positive 7-day ROAS of the company, unless a client CPA target covers the
+  campaign; a campaign whose account currency is not USD needs a fresh USD rate.
+- `--season-return` creates a rule that sets the budget before the apply back on the last day of the season window.
+  It needs advice issued inside a season window, and that window must not be over.
+
+If the rules cannot be created the budget stays applied and the answer says why (`rules.status: failed`). A person who
+changes the budget afterwards takes it over: the advisor switches its rules off (`human_takeover` in the journal).
+
+**Campaigns judged by a cost-per-install target.** Under a client `cpa` target (the campaign row's
+`yardstick.metric` is `cpa`) the advisor counts installs where it counts paying users elsewhere: an `early` block's
+`paid`, `paid_expected` and `paid_at_benchmark` are installs, and a campaign is early with fewer than 10 installs or
+less than $100 spent. The `gap_month_usd` of a `move` or `check` is the spend above what its installs are worth at the
+target (spend minus installs times the target), not a payback shortfall; `why.countries` is empty; a `move` adds
+`installs_month` (the receiver's extra installs less the donor's) and a `check` adds `suggested_daily_budget` (80% of
+the 7-day average daily spend, campaign currency). `get` words its reasons accordingly.
 
 **Follow-ups.** For raises and moves closed as applied, dismissed or expired, the advisor writes what their campaigns
 did 3 and 7 days after the anchor day (the apply day for applied advice, the issue day otherwise), about two days

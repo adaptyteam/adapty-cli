@@ -48,8 +48,8 @@ const ROW = {
     zone: 'add',
 };
 
-const DONOR_ROW = { ...ROW, id: '222', name: 'Weak DE', zone: 'move' };
-const RECEIVER_ROW = { ...ROW, id: '333', name: 'Strong DE', zone: 'add' };
+const DONOR_ROW = { ...ROW, currency: 'EUR', daily_budget: 80, id: '222', name: 'Weak DE', zone: 'move' };
+const RECEIVER_ROW = { ...ROW, currency: 'EUR', id: '333', name: 'Strong DE', zone: 'add' };
 
 const ADD = {
     adam_id: 1668337467,
@@ -262,6 +262,21 @@ const SUMMARY = {
     }],
 };
 
+/** A raise issued again since REFRESHED_AT: the new card recommends step_40. */
+const REISSUED_AT = '2026-12-10T09:30:00.123456Z';
+
+const ADD_REISSUED = {
+    ...ADD,
+    card: { ...ADD.card, add: [{ ...ADD.card.add[0], recommended_step: 0.4 }] },
+    refreshed_at: REISSUED_AT,
+};
+
+/** Under a client CPA target the advisor counts installs where it counts paying users elsewhere. */
+const CPA_YARDSTICK = { index: 0.62, metric: 'cpa', scope: 'app', source: 'target', value: 2.5 };
+const CPA_ROW = { ...ROW, cpa_usd: 4.03, installs: 31, spend_30d_usd: 125, yardstick: CPA_YARDSTICK, zone: 'early' };
+
+const PIN = `--refreshed-at ${REFRESHED_AT}`;
+
 const JOURNAL_PAGE = (data: unknown[]) => ({ data, meta: { pagination: { count: data.length, page: 1, pages: 1 } } });
 
 const unwrap = (stderr: string) => stderr.replaceAll(/\s*[›»]\s*/g, ' ').replaceAll(/\s+/g, ' ');
@@ -271,6 +286,15 @@ const sentBody = (stub: sinon.SinonStub, callIndex: number): Record<string, unkn
 
 const pathsOf = (stub: sinon.SinonStub): string[] =>
     stub.getCalls().map((_, i) => requestOf(stub, i).url.replace(ASA_API_BASE, ''));
+
+const keyOf = (stub: sinon.SinonStub, callIndex: number): null | string => requestOf(stub, callIndex).headers.get('idempotency-key');
+
+const APPLY_PATH = `/budget-advisor/recommendations/${REC_ID}/apply/`;
+const DISMISS_PATH = `/budget-advisor/recommendations/${REC_ID}/dismiss/`;
+const READ_PATH = `/budget-advisor/recommendations/${REC_ID}/`;
+
+const wrote = (stub: sinon.SinonStub): boolean =>
+    pathsOf(stub).some(path => path === APPLY_PATH || path === DISMISS_PATH);
 
 describe('asa budget-advisor', () => {
     let fetchStub: sinon.SinonStub;
@@ -324,7 +348,7 @@ describe('asa budget-advisor', () => {
             expect(unwrap(stderr)).to.contain(`Apple did not give the budget history of 1 campaign group (${GROUP_UUID})`);
         });
 
-        it('prints the refusal when the advisor is off for the company', async () => {
+        it('prints the refusal when the advisor is off for the company, as an API error', async () => {
             fetchStub = mockFetchFailure(
                 { errors: [{ error_code: 'budget_advisor_not_enabled_error', message: 'Budget advisor is not enabled for this company' }] },
                 { status: 404 },
@@ -333,6 +357,21 @@ describe('asa budget-advisor', () => {
             const { error } = await runCommand('asa budget-advisor summary');
 
             expect(error?.message).to.contain('Budget advisor is not enabled for this company');
+            expect(error?.oclif?.exit).to.equal(4);
+        });
+
+        it('refuses the EU region before any request', async () => {
+            fetchStub = mockFetch([SUMMARY]);
+            process.env.ADAPTY_REGION = 'eu';
+
+            try {
+                const { error } = await runCommand('asa budget-advisor summary');
+
+                expect(error?.oclif?.exit).to.equal(2);
+                expect(fetchStub.called).to.equal(false);
+            } finally {
+                delete process.env.ADAPTY_REGION;
+            }
         });
     });
 
@@ -366,6 +405,23 @@ describe('asa budget-advisor', () => {
             expect(stdout).to.contain('From: Weak DE (222): 80.00 -> 64.00 EUR');
             expect(stdout).to.contain('To: Strong DE (333): 100.00 -> 120.00 EUR');
             expect(stdout).to.contain('Shown: 2.');
+        });
+
+        it('shows the receiver of a move in its own currency, not the donor\'s', async () => {
+            const crossCurrency = {
+                ...MOVE,
+                card: { ...MOVE.card, campaigns: [DONOR_ROW, { ...RECEIVER_ROW, currency: 'USD' }] },
+                is_applicable: false,
+                not_applicable_reason: 'cross_currency',
+            };
+
+            fetchStub = mockFetch([{ data: [crossCurrency] }]);
+
+            const { stdout } = await runCommand('asa budget-advisor list');
+
+            expect(stdout).to.contain('From: Weak DE (222): 80.00 -> 64.00 EUR');
+            expect(stdout).to.contain('To: Strong DE (333): 100.00 -> 120.00 USD');
+            expect(stdout).to.contain('the two campaigns budget in different currencies (EUR and USD)');
         });
 
         it('sends an empty body without filters, says when nothing is live, and keeps --json unchanged', async () => {
@@ -410,12 +466,12 @@ describe('asa budget-advisor', () => {
     });
 
     describe('get', () => {
-        it('reads one recommendation and prints its reasons, facts, managers, last action and follow-ups', async () => {
+        it('reads one recommendation and prints its reasons, facts, managers, last action, follow-ups and pinned commands', async () => {
             fetchStub = mockFetch([detail(ADD, { followup_3d: FOLLOWUP_3D, last_action: ACTION })]);
 
             const { stdout } = await runCommand(`asa budget-advisor get ${REC_ID}`);
 
-            assertFetch({ base: ASA_API_BASE, callIndex: 0, method: 'POST', path: `/budget-advisor/recommendations/${REC_ID}/`, stub: fetchStub });
+            assertFetch({ base: ASA_API_BASE, callIndex: 0, method: 'POST', path: READ_PATH, stub: fetchStub });
             expect(stdout).to.contain('Why:');
             expect(stdout).to.contain('- ROAS 1.31x your non-brand average');
             expect(stdout).to.contain('Generic US (123456789), Fitness Pro, Generic, zone add: $3,000 spent in 30 days, ROAS 1.42 predicted (index 1.31)');
@@ -426,7 +482,8 @@ describe('asa budget-advisor', () => {
             expect(stdout).to.contain('Before (2026-11-24 to 2026-11-30, 7 days): spend 700.00 USD (100.00 a day), installs 50, paid 4, revenue $210, capped days 2');
             expect(stdout).to.contain('After (2026-12-02 to 2026-12-04, 3 days): spend 330.00 USD (110.00 a day)');
             expect(stdout).to.contain('Day 7: not written yet');
-            expect(stdout).to.contain(`Apply: adapty asa budget-advisor apply ${REC_ID}`);
+            expect(stdout).to.contain(`Apply: adapty asa budget-advisor apply ${REC_ID} --variant step_20 ${PIN}`);
+            expect(stdout).to.contain(`Dismiss: adapty asa budget-advisor dismiss ${REC_ID} --reason <reason> ${PIN}`);
         });
 
         it('explains a move and a check, names the managers, and keeps --json unchanged', async () => {
@@ -443,12 +500,82 @@ describe('asa budget-advisor', () => {
 
             expect(move.stdout).to.contain('$20 a day goes to Strong DE (333), the donor loses $60 of revenue a month; $900 a month below the average');
             expect(move.stdout).to.contain('- DE: $900 spent, ROAS 0.31, $300 below the average');
-            expect(check.stdout).to.contain('no campaign of the app to move its money to, $450 a month below the average');
+            expect(check.stdout).to.contain('no campaign of the app to move its money to; $450 a month below the average');
             expect(check.stdout).to.contain('Managed by: a budget rule "Night cut"');
             expect(check.stdout).to.contain('Keyword rule templates: 1');
             expect(check.stdout).to.not.contain('Apply:');
             expect(check.stdout).to.not.contain('Day 3');
             expect(JSON.parse(json.stdout)).to.deep.equal(checkDetail);
+        });
+
+        it('explains campaigns judged by a cost-per-install target in installs and spend above the target', async () => {
+            const early = {
+                ...ADD,
+                card: {
+                    add: [],
+                    campaigns: [CPA_ROW],
+                    check: [],
+                    early: [{
+                        campaign_id: '123456789',
+                        paid: 6,
+                        paid_at_benchmark: 12.4,
+                        paid_expected: 9.1,
+                        trials: 0,
+                        trials_open: 0,
+                        verdict: 'too_little_data',
+                    }],
+                    move: [],
+                },
+                confidence: null,
+                is_applicable: false,
+                kind: 'early',
+                not_applicable_reason: 'advice_only',
+                variants: [],
+            };
+
+            const move = {
+                ...MOVE,
+                card: {
+                    ...MOVE.card,
+                    campaigns: [{ ...DONOR_ROW, yardstick: CPA_YARDSTICK }, RECEIVER_ROW],
+                    move: [{ ...MOVE.card.move[0], installs_month: { high: 40, low: 10, mid: 25 }, why: { countries: [], countries_total: 0, type: 'Generic' } }],
+                },
+            };
+
+            const check = {
+                ...CHECK,
+                card: {
+                    ...CHECK.card,
+                    campaigns: [{ ...ROW, yardstick: CPA_YARDSTICK }],
+                    check: [{ campaign_id: '123456789', gap_month_usd: 450, suggested_daily_budget: 64.5, why: { countries: [], countries_total: 0, type: 'Generic' } }],
+                },
+            };
+
+            fetchStub = mockFetch([detail(early), detail(move), detail(check)]);
+
+            const earlyView = await runCommand(`asa budget-advisor get ${REC_ID}`);
+            const moveView = await runCommand(`asa budget-advisor get ${REC_ID}`);
+            const checkView = await runCommand(`asa budget-advisor get ${REC_ID}`);
+
+            expect(earlyView.stdout).to.contain('Why: judged by a cost-per-install target, too early: fewer than 10 installs; installs 6 '
+                + '(expected 9.10, at the average 12.40); verdict too_little_data');
+
+            expect(earlyView.stdout).to.not.contain('paying users');
+            expect(earlyView.stdout).to.contain('installs 31, cost per install $4.03 (index 0.62 against the target)');
+            expect(moveView.stdout).to.contain('it spent $900 a month more than its installs are worth at the target cost per install');
+            expect(moveView.stdout).to.not.contain('below the average');
+            expect(moveView.stdout).to.contain('Installs a month: 25 (10-40) more');
+            expect(checkView.stdout).to.contain('it spent $450 a month more than its installs are worth at the target cost per install');
+            expect(checkView.stdout).to.contain('Suggested daily budget: 64.5 USD');
+        });
+
+        it('offers no dismissal while an apply is in flight', async () => {
+            fetchStub = mockFetch([detail({ ...ADD, status: 'applying' }, { last_action: { ...ACTION, status: 'applying' } })]);
+
+            const { stdout } = await runCommand(`asa budget-advisor get ${REC_ID}`);
+
+            expect(stdout).to.contain('Apply:');
+            expect(stdout).to.not.contain('Dismiss:');
         });
 
         it('refuses a bad ID before the network', async () => {
@@ -462,39 +589,67 @@ describe('asa budget-advisor', () => {
     });
 
     describe('apply', () => {
-        it('reads the recommendation, then applies the recommended variant with its refreshed_at and the key', async () => {
+        it('applies the recommended variant with the confirmed version and a key it announces first', async () => {
             fetchStub = mockFetch([detail(ADD), APPLIED]);
 
-            const { stdout } = await runCommand(`asa budget-advisor apply ${REC_ID} --yes --idempotency-key k-1`);
+            const { stderr, stdout } = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
 
-            expect(pathsOf(fetchStub)).to.deep.equal([
-                `/budget-advisor/recommendations/${REC_ID}/`,
-                `/budget-advisor/recommendations/${REC_ID}/apply/`,
-            ]);
-
-            assertFetch({
-                base: ASA_API_BASE,
-                callIndex: 1,
-                headers: { 'Idempotency-Key': 'k-1' },
-                method: 'POST',
-                path: `/budget-advisor/recommendations/${REC_ID}/apply/`,
-                stub: fetchStub,
-            });
-
+            expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, APPLY_PATH]);
             expect(sentBody(fetchStub, 1)).to.deep.equal({ refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
+
+            const key = keyOf(fetchStub, 1);
+
+            expect(key).to.match(/^[\da-f-]{36}$/);
+            expect(stderr).to.contain(`Sending with the idempotency key ${key}. If the answer is lost, repeat within ten minutes:`);
+            expect(stderr).to.contain(`adapty asa budget-advisor apply ${REC_ID} --variant step_20 ${PIN} --idempotency-key ${key} --yes`);
             expect(stdout).to.contain('Applied in Apple Ads.');
             expect(stdout).to.contain('Generic US (123456789), receiver: 100.00 -> 120.00 USD, applied');
             expect(stdout).to.contain(`Results on day 3 and day 7: adapty asa budget-advisor get ${REC_ID}`);
         });
 
+        it('refuses --yes without the confirmed version, with the preview and the command that confirms it', async () => {
+            fetchStub = mockFetch([detail(ADD)]);
+
+            const { error, stderr } = await runCommand(`asa budget-advisor apply ${REC_ID} --yes`);
+
+            expect(error?.oclif?.exit).to.equal(2);
+            expect(error?.message).to.contain(`adapty asa budget-advisor apply ${REC_ID} --variant step_20 ${PIN} --yes`);
+            expect(unwrap(stderr)).to.contain('Generic US (123456789) daily budget 100.00 -> 120.00 USD (+20%)');
+            expect(unwrap(stderr)).to.contain(`"refreshed_at": "${REFRESHED_AT}"`);
+            expect(wrote(fetchStub)).to.equal(false);
+        });
+
+        it('sends nothing when the advice was issued again since the confirmed version, and says what it would do now', async () => {
+            fetchStub = mockFetch([detail(ADD_REISSUED)]);
+
+            const { error } = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
+
+            expect(error?.oclif?.exit).to.equal(4);
+            expect(unwrap(error?.message ?? '')).to.contain(`issued again since the version you confirmed (${REFRESHED_AT}); it is now ${REISSUED_AT}`);
+            expect(unwrap(error?.message ?? '')).to.contain('daily budget 100.00 -> 140.00 USD (+40%)');
+            expect(error?.message).to.contain(`adapty asa budget-advisor apply ${REC_ID} --variant step_40 --refreshed-at ${REISSUED_AT}`);
+            expect(wrote(fetchStub)).to.equal(false);
+        });
+
+        it('carries the server code and the new version under --json when the version changed', async () => {
+            fetchStub = mockFetch([detail(ADD_REISSUED)]);
+
+            const { stdout } = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes --json`);
+            const answer = JSON.parse(stdout) as { error: { code: string; data: unknown } };
+
+            expect(answer.error.code).to.equal('budget_advisor_recommendation_not_open_error');
+            expect(answer.error.data).to.deep.equal({ refreshed_at: REISSUED_AT });
+        });
+
         it('sends an own budget or another variant, and the rules asked for', async () => {
             fetchStub = mockFetch([detail(ADD), APPLIED, detail(ADD), APPLIED]);
 
-            await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget 135.50 --insurance --yes`);
-            await runCommand(`asa budget-advisor apply ${REC_ID} --variant step_40 --season-return --yes`);
+            await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget 135.50 --insurance ${PIN} --yes`);
+            await runCommand(`asa budget-advisor apply ${REC_ID} --variant step_40 --season-return ${PIN} --yes --idempotency-key k-1`);
 
             expect(sentBody(fetchStub, 1)).to.deep.equal({ daily_budget: '135.50', insurance: true, refreshed_at: REFRESHED_AT });
             expect(sentBody(fetchStub, 3)).to.deep.equal({ refreshed_at: REFRESHED_AT, season_return: true, variant_id: 'step_40' });
+            expect(keyOf(fetchStub, 3)).to.equal('k-1');
         });
 
         it('prints the rules it created and the warning above +40%', async () => {
@@ -505,77 +660,117 @@ describe('asa budget-advisor', () => {
                 warnings: ['above_step_max'],
             }]);
 
-            const { stderr, stdout } = await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget 160 --insurance --yes`);
+            const { stderr, stdout } = await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget 160 --insurance ${PIN} --yes`);
 
             expect(stdout).to.contain('Rules created: revert until 2026-12-08');
             expect(unwrap(stderr)).to.contain('The raise is above +40%');
         });
 
-        it('applies a move with its one variant and shows both campaigns in the preview', async () => {
-            fetchStub = mockFetch([detail(MOVE)]);
+        it('previews a move with both campaigns, each in its own currency', async () => {
+            const crossDetail = detail({ ...MOVE, card: { ...MOVE.card, campaigns: [DONOR_ROW, { ...RECEIVER_ROW, currency: 'USD' }] } });
 
-            const { stderr } = await runCommand(`asa budget-advisor apply ${REC_ID} --json`);
+            fetchStub = mockFetch([detail(MOVE), crossDetail]);
+
+            const { stderr, stdout } = await runCommand(`asa budget-advisor apply ${REC_ID} --json`);
+            const cross = await runCommand(`asa budget-advisor apply ${REC_ID} --json`);
+            const { error } = JSON.parse(stdout) as { error: { code: string; message: string } };
 
             expect(unwrap(stderr)).to.contain('Weak DE (222) 80.00 -> 64.00 EUR, then Strong DE (333) 100.00 EUR -> 120.00 EUR');
             expect(unwrap(stderr)).to.contain('"variant_id": "move"');
-            expect(unwrap(stderr)).to.contain('--yes');
-            expect(fetchStub.callCount).to.equal(1);
+            expect(error.code).to.equal('confirm_required');
+            expect(error.message).to.contain(`adapty asa budget-advisor apply ${REC_ID} --variant move ${PIN} --yes`);
+            expect(unwrap(cross.stderr)).to.contain('then Strong DE (333) 100.00 USD -> 120.00 USD');
+            expect(wrote(fetchStub)).to.equal(false);
         });
 
-        it('warns on a half-done move (207) and returns the answer for --json', async () => {
-            const partial = {
+        it('tells a receiver Apple refused from one whose answer was lost on a half-done move (207)', async () => {
+            const partial = (outcome: string, errorCode: string) => ({
                 ...APPLIED,
                 action: {
                     ...ACTION,
                     kind: 'move',
                     legs: [
                         { ...ACTION.legs[0], currency: 'EUR', daily_budget_after: '64.00', daily_budget_before: '80.00', role: 'donor' },
-                        { ...ACTION.legs[0], campaign_internal_id: RECEIVER_UUID, currency: 'EUR', error_code: 'write_unknown', outcome: 'unknown' },
+                        { ...ACTION.legs[0], campaign_internal_id: RECEIVER_UUID, currency: 'EUR', error_code: errorCode, outcome },
                     ],
                     status: 'partial',
                 },
-                errors: [{ campaign_internal_id: RECEIVER_UUID, error_code: 'write_unknown' }],
+                errors: [{ campaign_internal_id: RECEIVER_UUID, error_code: errorCode }],
                 outcome: 'partial',
                 recommendation: { ...MOVE, status: 'partial' },
-            };
-
-            const run = [{ body: detail(MOVE) }, { body: partial, status: 207 }];
-            fetchStub = mockFetchSteps([...run, ...run]);
-
-            const human = await runCommand(`asa budget-advisor apply ${REC_ID} --yes`);
-            const json = await runCommand(`asa budget-advisor apply ${REC_ID} --yes --json`);
-
-            expect(human.error).to.equal(undefined);
-            expect(human.stdout).to.contain('Weak DE (222), donor: 80.00 -> 64.00 EUR, applied');
-            expect(human.stdout).to.contain('Strong DE (333), receiver: 100.00 -> 120.00 EUR, unknown (write_unknown)');
-            expect(unwrap(human.stderr)).to.contain('Half done');
-            expect(unwrap(human.stderr)).to.contain('Run the same command again');
-            expect(JSON.parse(json.stdout)).to.deep.equal(partial);
-        });
-
-        it('finishes an unfinished apply at its own budget', async () => {
-            const unfinished = detail({ ...ADD, status: 'partial' }, {
-                last_action: { ...ACTION, status: 'partial', variant: 'custom' },
             });
 
-            fetchStub = mockFetch([unfinished, APPLIED, detail({ ...ADD, status: 'applying' }, { last_action: { ...ACTION, variant: 'step_40' } }), APPLIED]);
+            const unknown = partial('unknown', 'write_unknown');
+            const refused = partial('refused', 'INVALID_BUDGET');
 
-            const custom = await runCommand(`asa budget-advisor apply ${REC_ID} --yes`);
-            await runCommand(`asa budget-advisor apply ${REC_ID} --yes`);
+            fetchStub = mockFetchSteps([
+                { body: detail(MOVE) },
+                { body: unknown, status: 207 },
+                { body: detail(MOVE) },
+                { body: refused, status: 207 },
+                { body: detail(MOVE) },
+                { body: unknown, status: 207 },
+            ]);
 
-            expect(custom.stdout).to.contain('The last apply of this recommendation is unfinished');
-            expect(sentBody(fetchStub, 1)).to.deep.equal({ daily_budget: '120.00', refreshed_at: REFRESHED_AT });
-            expect(sentBody(fetchStub, 3)).to.deep.equal({ refreshed_at: REFRESHED_AT, variant_id: 'step_40' });
+            const lost = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
+            const apple = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
+            const json = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes --json`);
+
+            expect(lost.error).to.equal(undefined);
+            expect(lost.stdout).to.contain('Weak DE (222), donor: 80.00 -> 64.00 EUR, applied');
+            expect(lost.stdout).to.contain('Strong DE (333), receiver: 100.00 -> 120.00 EUR, unknown');
+            expect(unwrap(lost.stderr)).to.contain('Half done, or done');
+            expect(unwrap(lost.stderr)).to.contain('its budget may have changed');
+            expect(unwrap(lost.stderr)).to.not.contain('unchanged');
+
+            expect(apple.stdout).to.contain('Strong DE (333), receiver: 100.00 -> 120.00 EUR, refused by Apple (INVALID_BUDGET)');
+            expect(unwrap(apple.stderr)).to.contain('Apple refused the one that receives (INVALID_BUDGET), so its budget is unchanged');
+            expect(unwrap(apple.stderr)).to.contain('leave out --idempotency-key');
+
+            expect(JSON.parse(json.stdout)).to.deep.equal(unknown);
+        });
+
+        it('finishes an unfinished apply at its own budget, and says the server keeps that apply\'s rules', async () => {
+            const unfinished = detail({ ...ADD, status: 'partial' }, {
+                last_action: { ...ACTION, has_insurance: false, status: 'partial', variant: 'custom' },
+            });
+
+            fetchStub = mockFetch([unfinished, unfinished, APPLIED]);
+
+            const preview = await runCommand(`asa budget-advisor apply ${REC_ID}`);
+            await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
+
+            expect(unwrap(preview.error?.message ?? '')).to.contain('Finish the unfinished apply of 2026-12-01T10:00:00Z (status partial)');
+            expect(unwrap(preview.error?.message ?? '')).to.contain('with the rules that apply asked for, if any');
+            expect(preview.error?.message).to.contain(`--daily-budget 120.00 ${PIN} --yes`);
+            expect(sentBody(fetchStub, 2)).to.deep.equal({ daily_budget: '120.00', refreshed_at: REFRESHED_AT });
+        });
+
+        it('refuses other rules or another budget for an unfinished apply before anything is sent', async () => {
+            const unfinished = detail({ ...ADD, status: 'applying' }, { last_action: { ...ACTION, status: 'applying', variant: 'step_40' } });
+
+            fetchStub = mockFetch([unfinished]);
+
+            const rules = await runCommand(`asa budget-advisor apply ${REC_ID} --insurance ${PIN} --yes`);
+            const other = await runCommand(`asa budget-advisor apply ${REC_ID} --variant step_20 ${PIN} --yes`);
+
+            expect(rules.error?.oclif?.exit).to.equal(4);
+            expect(unwrap(rules.error?.message ?? '')).to.contain('--insurance or --season-return cannot change them');
+            expect(rules.error?.message).to.contain(`apply ${REC_ID} --variant step_40 ${PIN}`);
+            expect(other.error?.oclif?.exit).to.equal(4);
+            expect(unwrap(other.error?.message ?? '')).to.contain('it is finished only at that budget');
+            expect(wrote(fetchStub)).to.equal(false);
         });
 
         it('says Apple refused and that nothing changed on a 400', async () => {
             fetchStub = mockFetchSteps([
                 { body: detail(ADD) },
-                { body: { ...APPLIED, errors: [{ campaign_internal_id: CAMPAIGN_UUID, error_code: 'INVALID_DAILY_BUDGET' }], outcome: 'refused' }, status: 400 },
+                { body: { errors: [{ apple_error_code: 'INVALID_DAILY_BUDGET', campaign_internal_id: CAMPAIGN_UUID }] }, status: 400 },
             ]);
 
-            const { error } = await runCommand(`asa budget-advisor apply ${REC_ID} --yes`);
+            const { error } = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
 
+            expect(error?.oclif?.exit).to.equal(4);
             expect(error?.message).to.contain('Refused: INVALID_DAILY_BUDGET. Nothing was changed and the recommendation stays open.');
         });
 
@@ -588,52 +783,82 @@ describe('asa budget-advisor', () => {
                 },
             ]);
 
-            const { error } = await runCommand(`asa budget-advisor apply ${REC_ID} --yes`);
+            const { error } = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
 
             expect(error?.message).to.contain('The recommendation is not open');
+            expect(error?.oclif?.exit).to.equal(4);
         });
 
         it('notes a replay and does not claim a fresh apply', async () => {
             fetchStub = mockFetchSteps([{ body: detail(ADD) }, { body: APPLIED, headers: { 'Idempotency-Replayed': 'true' } }]);
 
-            const { stdout } = await runCommand(`asa budget-advisor apply ${REC_ID} --yes`);
+            const { stdout } = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
 
-            expect(stdout).to.contain('Already applied earlier');
+            expect(stdout).to.contain('Already applied earlier — showing the stored result.');
             expect(stdout).to.not.contain('Applied in Apple Ads.');
         });
 
-        it('sends no apply for advice only, closed advice, managed budgets or a variant not offered', async () => {
+        it('sends a repeat under the same key even when the advice is applied by now, for the server to replay', async () => {
+            const applied = detail({ ...ADD, resolved_at: '2026-12-01T10:00:03Z', status: 'applied' }, { last_action: ACTION });
+
+            fetchStub = mockFetchSteps([{ body: applied }, { body: APPLIED, headers: { 'Idempotency-Replayed': 'true' } }]);
+
+            const { error, stdout } = await runCommand(`asa budget-advisor apply ${REC_ID} --variant step_20 ${PIN} --idempotency-key k-1 --yes`);
+
+            expect(error).to.equal(undefined);
+            expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, APPLY_PATH]);
+            expect(keyOf(fetchStub, 1)).to.equal('k-1');
+            expect(sentBody(fetchStub, 1)).to.deep.equal({ refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
+            expect(stdout).to.contain('Already applied earlier — showing the stored result.');
+        });
+
+        it('sends no apply for advice only, closed advice, managed budgets, a variant not offered or rules on a move', async () => {
             fetchStub = mockFetch([
                 detail(CHECK),
                 detail({ ...ADD, closed_reason: 'ttl', status: 'expired' }),
                 detail(ADD, { managed_by: [{ campaign_internal_id: CAMPAIGN_UUID, kind: 'budget_autopilot' }] }),
                 detail(MOVE),
                 detail(MOVE),
+                detail({ ...MOVE, is_applicable: false, not_applicable_reason: 'cross_currency' }),
             ]);
 
-            const check = await runCommand(`asa budget-advisor apply ${REC_ID} --yes`);
-            const closed = await runCommand(`asa budget-advisor apply ${REC_ID} --yes`);
-            const managed = await runCommand(`asa budget-advisor apply ${REC_ID} --yes`);
-            const variant = await runCommand(`asa budget-advisor apply ${REC_ID} --variant step_20 --yes`);
-            const insurance = await runCommand(`asa budget-advisor apply ${REC_ID} --insurance --yes`);
+            const check = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
+            const closed = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
+            const managed = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
+            const variant = await runCommand(`asa budget-advisor apply ${REC_ID} --variant step_20 ${PIN} --yes`);
+            const insurance = await runCommand(`asa budget-advisor apply ${REC_ID} --insurance ${PIN} --yes`);
+            const cross = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes --json`);
 
             expect(check.error?.message).to.contain('a check recommendation is advice only');
-            expect(check.error?.oclif?.exit).to.equal(1);
+            expect(check.error?.oclif?.exit).to.equal(4);
             expect(closed.error?.message).to.contain('The recommendation is expired (ttl)');
+            expect(closed.error?.oclif?.exit).to.equal(4);
             expect(managed.error?.message).to.contain('also managed by the budget autopilot');
             expect(variant.error?.message).to.contain('does not offer step_20; it offers move');
-            expect(variant.error?.oclif?.exit).to.equal(2);
             expect(insurance.error?.message).to.contain('go only with a raise');
-            expect(fetchStub.getCalls().every((_, i) => !requestOf(fetchStub, i).url.endsWith('/apply/'))).to.equal(true);
+            expect((JSON.parse(cross.stdout) as { error: { code: string } }).error.code).to.equal('budget_advisor_not_applicable_error');
+            expect(wrote(fetchStub)).to.equal(false);
+        });
+
+        it('asks for a variant when the advice names none', async () => {
+            const noStep = { ...ADD, card: { ...ADD.card, add: [] } };
+
+            fetchStub = mockFetch([detail(noStep)]);
+
+            const { error } = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
+
+            expect(error?.oclif?.exit).to.equal(2);
+            expect(error?.message).to.contain('Pass --variant (step_20, step_40) or --daily-budget');
         });
 
         it('refuses bad input before the network', async () => {
             fetchStub = mockFetch([detail(ADD)]);
 
             for (const amount of ['10.555', '0', '-5', '1e3']) {
-                const { error } = await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget ${amount} --yes`);
+                const { error } = await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget=${amount} --yes`);
 
                 expect(error?.message, amount).to.contain('at most two decimals');
+                expect(error?.oclif?.exit, amount).to.equal(2);
             }
 
             for (const command of [
@@ -641,6 +866,7 @@ describe('asa budget-advisor', () => {
                 `asa budget-advisor apply ${REC_ID} --daily-budget 120 --variant step_20 --yes`,
                 `asa budget-advisor apply ${REC_ID} --insurance --season-return --yes`,
                 `asa budget-advisor apply ${REC_ID} --variant custom --yes`,
+                `asa budget-advisor apply ${REC_ID} --refreshed-at yesterday --yes`,
             ]) {
                 const { error } = await runCommand(command);
 
@@ -652,50 +878,81 @@ describe('asa budget-advisor', () => {
     });
 
     describe('dismiss', () => {
-        it('reads the recommendation and posts the reason, the comment and refreshed_at with the key', async () => {
+        it('reads the recommendation and posts the reason, the comment and the confirmed version with the key', async () => {
             fetchStub = mockFetch([detail(ADD), { ...ADD, status: 'dismissed' }]);
 
-            const { stdout } = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason no_budget --comment "Not this month" --yes --idempotency-key k-2`);
+            const { stdout } = await runCommand(
+                `asa budget-advisor dismiss ${REC_ID} --reason no_budget --comment "Not this month" ${PIN} --yes --idempotency-key k-2`,
+            );
 
-            assertFetch({
-                base: ASA_API_BASE,
-                callIndex: 1,
-                headers: { 'Idempotency-Key': 'k-2' },
-                method: 'POST',
-                path: `/budget-advisor/recommendations/${REC_ID}/dismiss/`,
-                stub: fetchStub,
-            });
-
+            expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, DISMISS_PATH]);
+            expect(keyOf(fetchStub, 1)).to.equal('k-2');
             expect(sentBody(fetchStub, 1)).to.deep.equal({ comment: 'Not this month', reason: 'no_budget', refreshed_at: REFRESHED_AT });
             expect(stdout).to.contain('Dismissed (no_budget). The same advice is not shown again for 14 days.');
             expect(stdout).to.contain(`on day 3 and day 7: adapty asa budget-advisor get ${REC_ID}`);
         });
 
-        it('asks first under --json, and says the cut of a half-done move stays', async () => {
+        it('asks first under --json, says the cut of a half-done move stays, and gives the command that confirms it', async () => {
             fetchStub = mockFetch([detail({ ...MOVE, status: 'partial' })]);
 
-            const { stderr } = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason disagree --json`);
+            const { stderr, stdout } = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason disagree --comment "It's seasonal" --json`);
+            const { error } = JSON.parse(stdout) as { error: { message: string } };
 
             expect(unwrap(stderr)).to.contain('the cut already made stays');
-            expect(unwrap(stderr)).to.contain('--yes');
+            expect(error.message).to.contain(`adapty asa budget-advisor dismiss ${REC_ID} --reason disagree ${PIN} --comment 'It'\\''s seasonal' --yes`);
             expect(fetchStub.callCount).to.equal(1);
         });
 
-        it('sends nothing for closed advice and refuses bad input before the network', async () => {
-            fetchStub = mockFetch([detail({ ...ADD, status: 'applied' })]);
+        it('sends nothing while an apply is in flight, for closed advice, or for a version issued again since', async () => {
+            fetchStub = mockFetch([detail({ ...ADD, status: 'applying' }), detail({ ...ADD, status: 'applied' }), detail(ADD_REISSUED)]);
 
-            const closed = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other --yes`);
+            const applying = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other ${PIN} --yes`);
+            const closed = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other ${PIN} --yes`);
+            const changed = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other ${PIN} --yes`);
 
+            expect(applying.error?.oclif?.exit).to.equal(4);
+            expect(applying.error?.message).to.contain('An apply of this recommendation is in flight (status applying)');
             expect(closed.error?.message).to.contain('already applied');
-            expect(fetchStub.callCount).to.equal(1);
+            expect(changed.error?.oclif?.exit).to.equal(4);
+            expect(changed.error?.message).to.contain(`dismiss ${REC_ID} --reason other --refreshed-at ${REISSUED_AT}`);
+            expect(wrote(fetchStub)).to.equal(false);
+        });
 
-            restoreFetch(fetchStub);
+        it('sends a repeat under the same key even when the advice is dismissed by now', async () => {
+            fetchStub = mockFetchSteps([
+                { body: detail({ ...ADD, status: 'dismissed' }) },
+                { body: { ...ADD, status: 'dismissed' }, headers: { 'Idempotency-Replayed': 'true' } },
+            ]);
+
+            const { error, stdout } = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other ${PIN} --idempotency-key k-2 --yes`);
+
+            expect(error).to.equal(undefined);
+            expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, DISMISS_PATH]);
+            expect(stdout).to.contain('Already applied earlier — showing the stored result.');
+        });
+
+        it('counts the comment in characters, as the server does', async () => {
+            fetchStub = mockFetch([detail(ADD), { ...ADD, status: 'dismissed' }]);
+
+            const fits = await runCommand(['asa', 'budget-advisor', 'dismiss', REC_ID, '--reason', 'other', '--comment', '😀'.repeat(500), '--refreshed-at', REFRESHED_AT, '--yes']);
+
+            expect(fits.error).to.equal(undefined);
+            expect(sentBody(fetchStub, 1).comment).to.equal('😀'.repeat(500));
+
+            const long = await runCommand(['asa', 'budget-advisor', 'dismiss', REC_ID, '--reason', 'other', '--comment', '😀'.repeat(501), '--yes']);
+
+            expect(long.error?.oclif?.exit).to.equal(2);
+            expect(long.error?.message).to.contain('is 501 characters long');
+            expect(fetchStub.callCount).to.equal(2);
+        });
+
+        it('refuses bad input before the network', async () => {
             fetchStub = mockFetch([detail(ADD)]);
 
             for (const command of [
                 `asa budget-advisor dismiss ${REC_ID} --yes`,
                 `asa budget-advisor dismiss ${REC_ID} --reason bored --yes`,
-                `asa budget-advisor dismiss nope --reason other --yes`,
+                'asa budget-advisor dismiss nope --reason other --yes',
                 `asa budget-advisor dismiss ${REC_ID} --reason other --comment ${'x'.repeat(501)} --yes`,
             ]) {
                 const { error } = await runCommand(command);

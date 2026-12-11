@@ -1198,7 +1198,9 @@ adapty asa budget-advisor journal [--date-from 2026-12-01] [--action-type apply]
 ```
 
 `apply` reads the recommendation, shows the budgets it will write and asks first; by default it applies the
-recommended variant. `--insurance` adds the advisor rules to a raise (a revert on day 7 when the campaign pays back
+recommended variant. To confirm without the prompt, pass `--yes` with `--refreshed-at` (the version of the
+recommendation that `get` and the preview print, with the whole command): when the advice was issued again since, the
+command sends nothing. `--insurance` adds the advisor rules to a raise (a revert on day 7 when the campaign pays back
 poorly, and a ladder while it keeps hitting the budget). A dismissed advice is not shown again for 14 days. `get` and
 `journal --followups` show what the campaigns did 3 and 7 days after an apply or a dismissal.
 

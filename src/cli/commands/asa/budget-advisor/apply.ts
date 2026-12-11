@@ -1,0 +1,158 @@
+import { randomUUID } from 'node:crypto';
+
+import { Flags } from '@oclif/core';
+
+import { advisorVariants, planApply, validateApplyInput } from '../../../../sdk/asa/index.js';
+import { ApiError } from '../../../../sdk/core/errors.js';
+import { assertValid } from '../../../../sdk/core/validation.js';
+import {
+    AsaCommand,
+    cardVersion,
+    confirmAsaWrite,
+    idempotencyKeyFlag,
+    recommendationIdArg,
+    refreshedAtFlag,
+} from '../../../base/asa/index.js';
+import { CliError, exitCode } from '../../../errors.js';
+import { yesFlag } from '../../../input/confirm.js';
+import { applyCommand } from '../../../views/asa/budget-advisor/commands.js';
+import { applyReport, applySummary, applyWarnings, describeApplyRefusal } from '../../../views/asa/budget-advisor/writes.js';
+
+import type { AdvisorApplyResult, AdvisorDetail, ApplyInput, ApplyRefusal } from '../../../../sdk/asa/index.js';
+
+/**
+ * A refusal found on the card: the server's code and exit 4, as if the server had answered it. A missing variant is
+ * input, exit 2.
+ */
+const refusalError = (detail: AdvisorDetail, refusal: ApplyRefusal, input: ApplyInput): CliError => {
+    const message = describeApplyRefusal(detail, refusal, input);
+
+    if (refusal.code === 'variant_required') {
+        return new CliError(message, exitCode.usage);
+    }
+
+    const changed = 'current' in refusal ? { data: { refreshed_at: refusal.current } } : undefined;
+
+    return new CliError(message, exitCode.api, refusal.code, { json: changed });
+};
+
+export default class AsaBudgetAdvisorApply extends AsaCommand {
+    static override args = { ...recommendationIdArg };
+
+    static override description = [
+        'Apply a budget advisor recommendation (add or move): the new daily budget is written to Apple Ads at once. By '
+        + 'default the recommended variant; --variant picks another offered one, --daily-budget sets your own amount (for '
+        + 'a move, the new budget of the campaign that gives); --insurance or --season-return also creates the advisor '
+        + 'rules for a raise.',
+        'The command reads the recommendation, prints the change and the request body, and asks. --yes confirms only with '
+        + '--refreshed-at, the version of the card the person saw (get and the preview print the whole command): a '
+        + 'recommendation issued again since stops the command before anything is sent and shows what it would do now. '
+        + 'Closed, advice-only, cross-currency and managed recommendations stop it too (exit 4, the server\'s code).',
+        'Each apply is sent with an idempotency key, printed to stderr with the command that repeats it. After a lost '
+        + 'answer (exit 5) repeat that command within ten minutes: the server answers it from the first call. A half-done '
+        + 'move (207) is finished by a new apply, without --idempotency-key.',
+    ].join('\n\n');
+
+    static override examples = [
+        '<%= config.bin %> asa budget-advisor apply UUID',
+        '<%= config.bin %> asa budget-advisor apply UUID --variant step_40 --insurance',
+        '<%= config.bin %> asa budget-advisor apply UUID --variant step_20 --refreshed-at 2026-12-09T09:31:12.345678Z --yes',
+        '<%= config.bin %> asa budget-advisor apply UUID --daily-budget 135.50',
+    ];
+
+    static override flags = {
+        ...yesFlag,
+        ...idempotencyKeyFlag,
+        ...refreshedAtFlag,
+        'daily-budget': Flags.string({
+            description: 'Your own new daily budget in the campaign currency, at most two decimals (for a move, the new '
+                + 'budget of the campaign that gives): a raise stays above the current budget and at most doubles it; a '
+                + 'campaign that gives keeps at least half',
+            exclusive: ['variant'],
+        }),
+        'insurance': Flags.boolean({
+            description: 'With a raise only: also create the insurance rules: on day 7 the budget goes back when the '
+                + 'campaign pays back poorly, and a ladder raises it while it keeps hitting the budget (none after a raise '
+                + 'of +40% or more)',
+            exclusive: ['season-return'],
+        }),
+        'season-return': Flags.boolean({
+            description: 'With a raise issued in a season window only: also create a rule that sets the budget back on '
+                + 'the last day of that window',
+            exclusive: ['insurance'],
+        }),
+        'variant': Flags.option({
+            description: 'An offered variant: step_20 or step_40 for a raise, move for a move; default the recommended one',
+            exclusive: ['daily-budget'],
+            options: advisorVariants,
+        })(),
+    };
+
+    async run(): Promise<AdvisorApplyResult> {
+        const { args, flags } = await this.parse(AsaBudgetAdvisorApply);
+        const id = args.recommendation_id;
+        const rules = { insurance: flags.insurance, seasonReturn: flags['season-return'] };
+
+        const input: ApplyInput = {
+            ...rules,
+            dailyBudget: flags['daily-budget'],
+            refreshedAt: cardVersion(flags['refreshed-at']),
+            repeat: flags['idempotency-key'] !== undefined,
+            variant: flags.variant,
+        };
+
+        assertValid(validateApplyInput(input));
+
+        const detail = await this.asa.budgetAdvisor.get(id);
+        const decision = planApply(detail, input);
+
+        if ('refusal' in decision) {
+            throw refusalError(detail, decision.refusal, input);
+        }
+
+        const { plan } = decision;
+        const version = plan.body.refreshed_at;
+        const key = flags['idempotency-key'] ?? randomUUID();
+
+        await confirmAsaWrite({
+            interactive: this.interactive,
+            preview: {
+                body: plan.body,
+                confirmCommand: applyCommand(id, plan.amount, version, { ...rules, yes: true }),
+                method: 'POST',
+                path: `/budget-advisor/recommendations/${id}/apply/`,
+                summary: applySummary(detail.recommendation, plan, rules),
+            },
+            signal: this.signal,
+            versionNamed: input.refreshedAt !== undefined,
+            yes: flags.yes,
+        });
+
+        // Not logToStderr, which oclif silences under --json: a caller that loses the answer needs this command
+        process.stderr.write(`Sending with the idempotency key ${key}. If the answer is lost, repeat within ten minutes:\n  `
+            + `${applyCommand(id, plan.amount, version, { ...rules, key, yes: true })}\n`);
+
+        const { answer, replayed } = await this.asa.budgetAdvisor.apply(id, plan.body, key).catch((error: unknown) => {
+            // 400 is Apple's refusal of the first write (or a campaign without a budget yet): nothing was changed
+            if (error instanceof ApiError && error.status === 400) {
+                throw new ApiError({
+                    code: error.code,
+                    details: error.details,
+                    message: `Refused: ${error.message}. Nothing was changed and the recommendation stays open.`,
+                    retryAfterMs: error.retryAfterMs,
+                    status: error.status,
+                });
+            }
+
+            throw error;
+        });
+
+        this.render(answer, result => applyReport(result, replayed));
+
+        for (const warning of applyWarnings(answer)) {
+            this.warn(warning);
+        }
+
+        return answer;
+    }
+}

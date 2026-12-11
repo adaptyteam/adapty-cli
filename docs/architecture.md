@@ -9,7 +9,8 @@ src/
 ├── sdk/
 │   ├── core/         # transport and primitives, no Adapty knowledge
 │   ├── adapty/       # the Developer API: paths, shapes, rules
-│   └── attribution/  # the Attribution backend: catalog, report, values
+│   ├── attribution/  # the Attribution backend: catalog, report, values
+│   └── asa/          # the Apple Search Ads service: the budget advisor
 └── cli/              # oclif adapter: flags, views, exit codes, env
 ```
 
@@ -20,6 +21,7 @@ src/
 | `sdk/core` | itself |
 | `sdk/adapty` | `sdk/core` |
 | `sdk/attribution` | `sdk/core` |
+| `sdk/asa` | `sdk/core` |
 | `src/cli` | all of them |
 
 Products stand side by side on core and never import each other: attribution shares the bearer
@@ -181,6 +183,23 @@ exactly when grouping by date); which names exist is the backend's knowledge. A 
 service's `{ success, data }` envelope becomes an `ApiError` coded `malformed_response`, so a proxy
 page never passes for an answer.
 
+## sdk/asa
+
+The Apple Search Ads service (`https://api-asa-admin.adapty.io/api/v1/cli`), the third product on the same core.
+Its other commands are still on the legacy stack (`lib/asa-client.ts`); the budget advisor is the first part moved.
+`createAsa(options)` builds one transport — trailing slash, the service's error shapes (`errors[]` with `error_code`
+or Apple's `apple_error_code`, FastAPI's `detail`) as the error parser, one more attempt after a network failure or a
+429/503 that names a wait of at most a minute, never a `cli_cooldown_active` — and hangs `budgetAdvisor` off it.
+
+Every write of the service is a POST with an `Idempotency-Key` (`writes.ts`, `idempotentPost`): sent as idempotent,
+so the transport repeats it with the same key, and answered with `{ answer, replayed }` from the
+`Idempotency-Replayed` header. The key is the adapter's: it announces it before the send.
+
+The advisor rules live next to the operations (`budget-advisor/apply.ts`, `dismiss.ts`): `planApply` and
+`planDismiss` take the card as read and the input, and return the body to send or the refusal the server would give,
+under the server's own codes. A write names the version of the card it was worked out from (`refreshed_at`,
+`version.ts`); a version that is no longer the card's is refused first, with what the write would do now.
+
 ## src/cli
 
 The adapter. It resolves the environment, builds the sdk, turns flags into inputs and results into
@@ -234,6 +253,11 @@ text or JSON.
   mirrors `AdaptyCommand`. `flags.ts` holds the flags only attribution commands take: `periodFlags`
   for an inclusive `--date-from`/`--date-to` day range, `revenueBasisFlag`, and `periodParams`. The
   `--filter` parser of `report` (values trimmed, an empty one dropped) stays in that command.
+- `base/asa/` — the same four files for the Apple Search Ads service, plus its flags and `confirm.ts`.
+  `openSession.ts` adds `ADAPTY_ASA_API_URL` (or the default) and refuses the region `eu` like attribution.
+  `AsaCommand` mirrors `AttributionCommand`. `confirm.ts` is the confirmation of an asa write: the change in words, the
+  request and its body; with nobody to answer, or `--yes` without the version of the card it confirms, exit 2
+  `confirm_required` with the command that confirms this change.
 - `base/adapty/flags.ts` — the flags the analytics commands share (`periodFlags`, `compareFlags`,
   `filterFlags` with `--filter` values exactly as written, `groupByFlag`, `granularityFlag`,
   `revenueBasisFlag`, `renewalPeriodFlags`, `csvFlag`) and `queryParams`.
@@ -316,10 +340,17 @@ base/
 │   ├── build.ts
 │   ├── flags.ts
 │   └── openSession.ts
-└── attribution/
+├── attribution/
+│   ├── index.ts
+│   ├── attribution-command.ts
+│   ├── build.ts
+│   ├── flags.ts
+│   └── openSession.ts
+└── asa/
     ├── index.ts
-    ├── attribution-command.ts
+    ├── asa-command.ts
     ├── build.ts
+    ├── confirm.ts
     ├── flags.ts
     └── openSession.ts
 ```
@@ -336,8 +367,8 @@ a token, as required by login.
 Commands that require Adapty authorization extend `AdaptyCommand`. It resolves the session during
 `init()`, then checks the token when `this.session` or `this.adapty` is accessed. Parse and validate
 input before that access so input errors take precedence over a missing token. Commands of the
-attribution backend extend `AttributionCommand` (`this.attribution`) under the same rule. A future
-ASA adapter can live in `base/asa/` and extend the same `BaseCommand`.
+attribution backend extend `AttributionCommand` (`this.attribution`) under the same rule, and those of the Apple
+Search Ads service moved so far (`asa budget-advisor`) extend `AsaCommand` (`this.asa`).
 
 Commands that work on the saved migration extend `MigrationCommand`, a file in the same adapter that
 adds one lazy getter, `this.currentMigration`, over `AdaptyCommand`. Selection is one topic out of
@@ -391,7 +422,7 @@ object to stderr. Both halves, the streaming and the error, are plain functions 
 
 | Change | Place |
 | --- | --- |
-| New endpoint | a resource module in `sdk/adapty`, or in the product it belongs to (`sdk/attribution`) |
+| New endpoint | a resource module in `sdk/adapty`, or in the product it belongs to (`sdk/attribution`, `sdk/asa`) |
 | New rule ("X is required when Y") | next to the operation it constrains, in `sdk/adapty` |
 | New command | `cli/commands/...` + a re-export in `src/commands/...` |
 | New flag or argument | the command (or its `lib/flags.ts` for complex parsing); `cli/base/<product>/flags.ts` if shared within a product; `cli/input/<concern>.ts` if shared across products |
@@ -400,6 +431,7 @@ object to stderr. Both halves, the streaming and the error, are plain functions 
 | Adapty base URL environment variable, region hosts | `cli/base/adapty/openSession.ts` |
 | Region values (`ADAPTY_REGION`, `auth login --region`) | `cli/input/region.ts` |
 | Attribution base URL environment variable | `cli/base/attribution/openSession.ts` |
+| Apple Search Ads base URL environment variable (new stack) | `cli/base/asa/openSession.ts`, and its legacy copy in `lib/asa-client.ts` |
 | `ADAPTY_MIGRATION`, or anything about the saved selection | `cli/context/migration/current.ts` |
 
 Shared input modules group declarations, private parsers and SDK parameter mapping by concern
@@ -410,7 +442,7 @@ use. Global flags belong to the base command; shared subsets stay composable obj
 ## Migration state
 
 The pre-sdk stack (`src/lib` + the commands written against it) is still there and still serves
-most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `attribution`, `auth`, `fallbacks`, `feedback`, `flows duplicate`, `flows funnel`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
+most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `asa budget-advisor`, `attribution`, `auth`, `fallbacks`, `feedback`, `flows duplicate`, `flows funnel`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
 `paywalls metrics`, `placements metrics`, `product-groups`, `product-offers`, `product-prices`, `products create|get|update|push`, `refund-saver`,
 `skills`, `virtual-currencies`, and the archive, restore and delete commands: `flows archive|restore`,
 `paywalls archive|restore`, `placements delete`, `products delete`, `segments delete` and `access-levels delete`.
