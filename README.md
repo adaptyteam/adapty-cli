@@ -72,13 +72,20 @@ adapty products list --app UUID [--page N] [--page-size N]
 adapty products get --app UUID PRODUCT_ID
 adapty products create --app UUID --title ... --period monthly --access-level-id UUID [--price-usd 9.99] [store binding flags]
 adapty products update --app UUID PRODUCT_ID [--title ...] [--access-level-id UUID] [--price-usd 9.99]
+adapty products delete --app UUID PRODUCT_ID [--yes]
 ```
+
+`products delete` deletes the product in Adapty only: the product in App Store or Google Play stays, remove it in the
+store. The server refuses a product that a paywall, a flow (archived flows too) or a virtual currency uses, and names
+them; there is no restore. In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given.
 
 `products get` shows the USD price and the `store_status` of each store product. `update` reads the product and writes it
 back whole. The USD price is set once, while the product has none; a set price stays, and `--price-usd` on such a
 product exits 4 with the code `price_usd_not_applied`, after saving a title or access level given with it. To make a product in the stores,
 create it without a store binding and with `--price-usd`, then run `products push`; a store binding on `create` means
-the product already exists in that store.
+the product already exists in that store. `store_status` `action_required` is the user's step in the store console: in App
+Store Connect, for example, submit the first subscription with an app version or set the app Privacy Policy URL; in Play Console,
+activate the base plan.
 
 ### Push to the stores, groups and prices
 
@@ -95,6 +102,9 @@ adapty product-prices set --app UUID --product UUID --country DE --app-store-pri
 `products push` creates the product in the real store account, needs the USD price of the product (`--price-usd` of
 `products create` or `products update`) and the store credentials of the app, and asks first (`--yes`; exit 6 without a terminal). App Store errors
 after Apple has created the product are not reported by the push: read `products get` and look at `store_status`.
+The store product ID must be new to the app in this store (on Google Play: with this base plan). The push is sent
+once: after a network error or a 5xx, read `products get`; the store product ID in `vendor_products.<store>` means the
+push went through.
 `--screenshot` is a PNG or JPEG file and is required for the App Store push. Family Sharing of an App Store product
 stays off unless `--family-sharable` is given; Apple does not let you turn it off later, and consumables do not have it
 (400 `family_sharing_not_available`). `product-groups create` is for the App Store; Google Play subscriptions are made
@@ -162,6 +172,8 @@ adapty paywalls list --app UUID [--kind custom|legacy_builder] [--page N] [--pag
 adapty paywalls get --app UUID PAYWALL_ID
 adapty paywalls create --app UUID --title "Name" --products JSON [--remote-configs JSON] [--use-paywall-builder-v4] [--screenshot-id ID|null] [--builder-screenshot-id ID|null] [--web-purchase-url URL|null]
 adapty paywalls update --app UUID PAYWALL_ID (--file PATH|- | --title "Name" --products JSON --remote-configs JSON (--use-paywall-builder-v4 | --no-use-paywall-builder-v4) --screenshot-id ID|null --builder-screenshot-id ID|null --web-purchase-url URL|null)
+adapty paywalls archive --app UUID PAYWALL_ID [--yes]
+adapty paywalls restore --app UUID PAYWALL_ID
 ```
 
 `paywalls get` and `paywalls list` print the products with their offers and billing plans, and `get` prints the remote
@@ -181,6 +193,11 @@ with the valid ones. `update` ignores `kind` in `--file`, and it sets the older 
 paywall with only the older builder flag shows `kind: custom` after an update. `paywalls placements` gives the
 placements that use a paywall now, and `paywalls metrics get` its traffic in a period.
 
+`paywalls archive` moves a paywall to the archive. The server refuses a paywall that a live placement, a live, draft
+or completed A/B test or an active flow uses. The CLI shows the server message; `--json` gives the A/B tests and
+placements that use the paywall in `error.data` (`ab_tests`, `placements`), as the server sends them. In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given. `paywalls restore` brings
+it back from the archive and does not ask: it makes nothing unavailable. `archive` prints the paywall id, `restore` the paywall.
+
 ### Placements
 
 ```sh
@@ -188,7 +205,13 @@ adapty placements list --app UUID [--type paywall|flow|onboarding] [--page N] [-
 adapty placements get --app UUID PLACEMENT_ID
 adapty placements create --app UUID [flags]
 adapty placements update --app UUID PLACEMENT_ID [flags]
+adapty placements delete --app UUID PLACEMENT_ID [--yes]
 ```
+
+`placements delete` deletes a placement for good, as the dashboard does. The SDK stops returning it: an app version
+that requests it by its developer ID gets an error or its fallback, and SDK answers can stay in caches for up to 20 minutes.
+Delete a placement only when no released app version requests it. The server refuses a placement with a
+cross-placement A/B test. In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given.
 
 ### A/B tests
 
@@ -305,7 +328,12 @@ adapty segments list --app UUID [--page N] [--page-size N]
 adapty segments get --app UUID SEGMENT_ID                      # with filters, profile_count, refresh_in_progress
 adapty segments create --app UUID --title "US installs" --filter ip_country:IN:US --filter install_date:>=:2026-01-01
 adapty segments update --app UUID SEGMENT_ID --title "..." --filter campaign:IN:2144520245
+adapty segments delete --app UUID SEGMENT_ID [--yes]
 ```
+
+`segments delete` deletes the segment and its audiences, and its filters for good: there is no restore. The server
+refuses a segment that a placement, an A/B test or a retention audience uses, each with its own error code.
+In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given.
 
 A filter is `field:OPERATOR:value[,value...]`, or `field:IS NULL` / `field:IS NOT NULL` with no value. Operators:
 `IN`, `NOT IN`, `IS NULL`, `IS NOT NULL`, `>`, `>=`, `<`, `<=`, `BETWEEN`. Numeric fields (`age`,
@@ -325,7 +353,14 @@ adapty flows create --app UUID --name "Name"
 adapty flows config get --app UUID FLOW_ID
 adapty flows config update --app UUID FLOW_ID (--file PATH|- | (--config JSON | --config-file PATH|-) --remote-configs JSON) [--expected-updated-at MS]
 adapty flows publish --app UUID FLOW_ID [--yes]
+adapty flows archive --app UUID FLOW_ID [--yes]
+adapty flows restore --app UUID FLOW_ID
 ```
+
+`flows archive` moves a flow to the archive. The server refuses a flow that a live, draft or completed A/B test uses.
+The CLI shows the server message; `--json` gives those tests in `error.data.ab_tests`, as the server sends them. In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given. `flows restore` brings
+it back from the archive and does not ask: it makes nothing unavailable. A flow that was published before keeps its
+published version. Both print the flow with its `status`.
 
 `flows publish` starts the publish and returns `publishing`; poll `flows get` for `published` or
 `publication_failed`. When the config names a custom font family, it first reads the app fonts and, if the copy of
@@ -383,8 +418,8 @@ who made it; `--yes` answers yes and then needs `--expected-updated-at` (the `up
 terminal and no `--yes` it exits 6 and prints the `--yes --expected-updated-at` to re-run with. To keep the draft,
 duplicate it to a new flow first. `duplicate` makes a new flow "<name>_copy" with one unpublished draft: the
 content of `--version`, else of the current version. In the dashboard, "Duplicate as draft" is `restore` and
-"Duplicate as new flow" or "Duplicate flow" is `duplicate`. An archived flow can be listed and viewed only; restore
-it from the archive in the dashboard first.
+"Duplicate as new flow" or "Duplicate flow" is `duplicate`. An archived flow can be listed and viewed only; bring it
+back with `flows restore` first.
 
 `duplicate --to-app` makes a new flow with the source name in another app of the same company ("Duplicate to another app"
 in the dashboard): one unpublished draft with the content of the current version (the draft, else the live one); the
@@ -501,7 +536,12 @@ adapty access-levels list --app UUID [--page N] [--page-size N]
 adapty access-levels get --app UUID ACCESS_LEVEL_ID
 adapty access-levels create --app UUID [flags]
 adapty access-levels update --app UUID ACCESS_LEVEL_ID [flags]
+adapty access-levels delete --app UUID ACCESS_LEVEL_ID [--yes]
 ```
+
+`access-levels delete` deletes the access level. The server refuses the default level, the level with SDK ID
+`premium` and a level that a product uses, and its message says which.
+To bring a deleted level back, create an access level with the same SDK ID. In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given.
 
 ### Fallbacks
 

@@ -1,4 +1,5 @@
 import { runCommand } from '@oclif/test';
+import { expect } from 'chai';
 
 import {
     assertFetch,
@@ -8,6 +9,7 @@ import {
     TEST_APP_ID,
     TEST_RESOURCE_ID,
 } from '../helpers/mock-fetch.js';
+import { removalFailures } from '../helpers/removal.js';
 
 import type sinon from 'sinon';
 
@@ -61,5 +63,17 @@ describe('access-levels', () => {
             path: `/apps/${TEST_APP_ID}/access-levels/${TEST_RESOURCE_ID}/`,
             stub: fetchStub,
         });
+    });
+
+    it('access-levels delete asks first: --yes, --json with no --yes, and "n" at a terminal', async () => {
+        process.env.ADAPTY_TOKEN = 'test-token';
+
+        expect(await removalFailures({
+            answer: { deleted: true, id: TEST_RESOURCE_ID },
+            command: ['access-levels', 'delete'],
+            done: `Deleted access level ${TEST_RESOURCE_ID}.`,
+            effect: 'To bring it back, create an access level with the same SDK ID.',
+            path: `/apps/${TEST_APP_ID}/access-levels/${TEST_RESOURCE_ID}/`,
+        })).to.deep.equal([]);
     });
 });

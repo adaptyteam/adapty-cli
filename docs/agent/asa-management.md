@@ -260,7 +260,7 @@ state, enroll one keyword, connect a whole ad group or campaign in one backgroun
 
 | Command | Flags | Notes |
 |---|---|---|
-| `asa keyword-autopilot list` | optional `--status` (repeatable), `--paused-code` (repeatable), `--enabled` / `--no-enabled`, `--page` (default `1`), `--page-size` (default `50`, max `200`) | Enrolled keywords, most recently updated first, with `status`, `tier`, `paused_code`, the Apple bid as last synced and the last decision. Each row's `internal_id` is the **autopilot keyword id** the other commands take. `--enabled` keeps the keywords the autopilot manages, `--no-enabled` the ones it does not manage: unenrolled, awaiting activation, or paused by you in Apple Ads; omit both for all. |
+| `asa keyword-autopilot list` | optional `--status` (repeatable), `--paused-code` (repeatable), `--enabled` / `--no-enabled`, `--page` (default `1`), `--page-size` (default `50`, max `200`) | Enrolled keywords, most recently updated first, with `status`, `tier`, `paused_code`, the Apple bid as last synced and the last decision. `target_cpp` and `cap` are the ones in effect at the last check; `final_target_cpp` is the target the keyword moves toward, by at most 15% per check, and `target_source` says where it comes from: `client` (the client's own target for the app and country) or `enrollment` (the target the keyword was enrolled with). Each row's `internal_id` is the **autopilot keyword id** the other commands take. `--enabled` keeps the keywords the autopilot manages, `--no-enabled` the ones it does not manage: unenrolled, awaiting activation, or paused by you in Apple Ads; omit both for all. |
 | `asa keyword-autopilot get <keyword-id>` | positional autopilot keyword id | One keyword's card: enrollment, current epoch (the span since the last bid change, with its spend and funnel counts) and its recent decisions. |
 | `asa keyword-autopilot enroll` | `--targeting-keyword`, `--target-cpp`; optional `--cap`, `--country`, `--aggressiveness` | Enrolls one Apple Ads keyword. `--targeting-keyword` is the **targeting keyword id** (`internal_id`) from `asa keywords list`, not an autopilot keyword id. |
 | `asa keyword-autopilot eligibility` | `--targeting-keyword` (repeatable, 1 to 200); optional `--target-cpp`, `--country`, both applied to every keyword | Checks which keywords can be enrolled. Reads only and enrolls nothing, so there is no confirmation prompt. One line per keyword: `eligible`, or `not eligible` with a `reason`, and `default_cap` when it is returned. |
@@ -394,9 +394,9 @@ with `--date-from` / `--date-to`.
 
 **Report.** `--date-from` / `--date-to` are inclusive UTC dates, default the 7 days ending today; the window is at most
 60 days (longer, `--date-from` after `--date-to`, or a date that is not a real calendar date, exits 2 before the network). The server refuses rather than trims a
-report for a company with more keywords under the autopilot than the company limit (10000 by default) or more than 50000 journal entries in the window,
+report for a company with more keywords under the autopilot than the company limit (50000 by default) or more than 50000 journal entries in the window,
 hidden ones included (422). Narrowing the window helps only for the journal-entries limit: the keyword limit counts
-the keywords connected now, and the window does not change it. The 50000-entry limit does not grow with the company limit: at 10000 keywords it covers about 1 day, so for a company near the limit ask for the period in one-day parts. The daily rows end at the last complete day, never today.
+the keywords connected now, and the window does not change it. The 50000-entry limit does not grow with the company limit: at 10000 keywords it covers about 1 day, so a company with many more keywords is refused even for one day; ask for the period in one-day parts. The daily rows end at the last complete day, never today.
 
 ## Budget autopilot
 
@@ -414,8 +414,8 @@ switch it.
 | `asa budget-autopilot decisions` | optional `--date-from`, `--date-to`, `--campaign`, `--campaign-group`, `--adam-id`, `--severity`, `--decision-kind`, `--execution-status` (the last three repeatable), `--limit` (default `20`, max `200`), `--offset` (max `10000`) | Budget transfers, skips and spend guard pauses, newest first, for a time window. |
 | `asa budget-autopilot exclude <campaign-id>` | positional campaign UUID (`internal_id` from `asa campaigns list`) | Stops the autopilot managing that campaign. |
 | `asa budget-autopilot include <campaign-id>` | positional campaign UUID | Lifts the exclusion. |
-| `asa budget-autopilot set-target` | `--adam-id`, `--country`, `--target-cpp`, `--currency` | Sets the client's own target for one app and country, in the currency of the Apple Ads account. It applies from the next weekly review. |
-| `asa budget-autopilot reset-target` | `--adam-id`, `--country` | Returns the app and country to the estimated target, from the next weekly review. |
+| `asa budget-autopilot set-target` | `--adam-id`, `--country`, `--target-cpp`, `--currency` | Sets the client's own target for one app and country, in the currency of the Apple Ads account. Keyword autopilot bids move toward it from each keyword's next check, budgets from the next weekly review. |
+| `asa budget-autopilot reset-target` | `--adam-id`, `--country` | Drops the client's own target: keyword autopilot bids go back to each keyword's enrolled target from its next check, budgets to the estimated target from the next weekly review. |
 
 **Not connected.** A company that is not connected to the budget autopilot gets `enrolled: false` from `status` (and
 the line "The company is not connected to the budget autopilot."), with `enabled: false`, `mode: dry_run` and
@@ -438,7 +438,7 @@ next to it, and let the user confirm or change it. Never convert amounts between
 `set-target` writes the client's own target for one app and country; the amount is in the account currency and the
 currency is sent with it: pass `--currency` as `candidates` shows it on the row; the backend refuses any other
 currency. `reset-target` returns the app and country to the estimated target. Both ask for confirmation
-like every write, and both apply from the next weekly review. Setting or resetting a target changes no budget by
+like every write. Keyword autopilot bids take the change from each keyword's next check, moving their target in effect by at most 15% per check (a reset sends them back to the target each keyword was enrolled with); budgets take it from the next weekly review. Setting or resetting a target changes no budget by
 itself, and a target that moves by 15 % or more from the stored one makes the campaigns of that app and country skip
 one review before the new target counts. A company that is not connected is refused with a 404
 (`budget_autopilot_not_enrolled_error`): run `asa budget-autopilot enroll` first.

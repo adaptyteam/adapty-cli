@@ -30,7 +30,9 @@ export const paywallFieldFlags = {
     }),
     'products': Flags.string({
         description: 'JSON array of the products: [{product_id, offer_id, fallback_offer_id, billing_plan_id, flow_product_id}]. '
-            + 'Send the list that `get` printed.',
+            + 'Send the list that `get` printed. billing_plan_id is App Store only: null is upfront, monthly is the '
+            + 'monthly plan of a 1-year subscription. offer_id is an offer of the product on that plan; fallback_offer_id '
+            + 'is its upfront offer for a monthly row. flow_product_id is a flow screen slot; null on a plain paywall.',
     }),
     'remote-configs': Flags.string({
         description: 'JSON array of remote config entries: [{locale, data}]. `data` is a JSON string. A write replaces the whole list; [] deletes all.',

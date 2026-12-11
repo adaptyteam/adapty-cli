@@ -1,8 +1,9 @@
 import { ApiError } from '../../core/errors.js';
+import { sessionUser } from '../../core/session.js';
 
 import { CLIENT_ID } from './model.js';
 
-import type { AuthUser, IssuedToken } from './model.js';
+import type { IssuedToken } from './model.js';
 import type { PollResult } from '../../core/auth/device-flow.js';
 import type { Http } from '../../core/http/index.js';
 
@@ -10,7 +11,8 @@ type TokenSuccessResponse = {
     access_token: string;
     expires_in: number;
     token_type: string;
-    user: AuthUser;
+    /** `email` is null for an account with no email, and absent from an older server. */
+    user: { email?: null | string; name: string };
 };
 
 type TokenResponse = TokenSuccessResponse | { error: string };
@@ -63,7 +65,7 @@ export const pollToken = async (http: Http, deviceCode: string): Promise<PollRes
             token: {
                 accessToken: response.access_token,
                 expiresInSec: response.expires_in,
-                user: response.user,
+                user: sessionUser(response.user.name, response.user.email),
             },
         };
     } catch (error) {

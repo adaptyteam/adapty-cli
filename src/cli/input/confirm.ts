@@ -6,7 +6,10 @@ import { ask } from './prompt.js';
 
 import type { PromptStreams } from './prompt.js';
 
-/** Spread into a command that does something that cannot be undone: `static flags = { ...yesFlag }`. */
+/**
+ * Spread into a command that does something that cannot be undone or takes an object away:
+ * `static flags = { ...yesFlag }`.
+ */
 export const yesFlag = {
     yes: Flags.boolean({
         char: 'y',
@@ -43,7 +46,8 @@ export const canAsk = ({ interactive, streams }: Pick<ConfirmOptions, 'interacti
     interactive && isTerminal(streams?.input ?? process.stdin);
 
 /**
- * The one confirmation of an action that cannot be undone. Returns when the action may go on and
+ * The one confirmation of an action that cannot be undone or takes an object away (an archive that a restore
+ * undoes too). Returns when the action may go on and
  * throws when it may not, so a command writes one line before its request:
  *
  *   --yes                          goes on

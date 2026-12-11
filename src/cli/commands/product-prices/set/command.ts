@@ -66,7 +66,8 @@ export default class ProductPricesSet extends AdaptyCommand {
             + 'saves nothing and exits 4, one with no difference saves nothing and exits 0. It asks before the save. '
             + 'The store task runs about a minute after the save, so a --wait budget shorter than that cannot see the sync; '
             + '`product-prices list` shows it later. Exit 4 after "Saved" means the store sync failed or could not be confirmed, '
-            + 'not the save; any failure after the save says `saved: true` under --json.';
+            + 'not the save; any failure after the save says `saved: true` under --json. A network error on the preview '
+            + 'saves nothing; preview one store at a time to find the slow one.';
 
     static override examples = [
         '<%= config.bin %> product-prices set --app 550e8400-... --product 660e8400-... --country DE --app-store-price 9.99 --dry-run',

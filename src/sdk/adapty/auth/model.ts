@@ -3,14 +3,12 @@
  * gives itself. An input shape belongs to its operation, not here.
  */
 
-export type AuthUser = {
-    name: string;
-};
+import type { SessionUser } from '../../core/session.js';
 
 export type IssuedToken = {
     accessToken: string;
     expiresInSec: number;
-    user: AuthUser;
+    user: SessionUser;
 };
 
 /** The device flow identifies the client rather than authenticating it: there is no secret. */

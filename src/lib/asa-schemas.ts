@@ -654,6 +654,7 @@ export type AsaKeywordAutopilotKeywordDTO = {
     disabled_reason: null | string;
     enabled: boolean;
     enrolled_at: string;
+    final_target_cpp: null | string;
     internal_id: string;
     last_daily_at: null | string;
     last_decision: AsaKeywordAutopilotDecisionDTO | null;
@@ -665,6 +666,7 @@ export type AsaKeywordAutopilotKeywordDTO = {
     source: string;
     status: AsaKeywordAutopilotStatus;
     target_cpp: null | string;
+    target_source: 'client' | 'enrollment';
     targeting_keyword_internal_id: string;
     text: null | string;
     tier: null | string;

@@ -30,7 +30,10 @@ export default class ProductsPush extends AdaptyCommand {
             + 'account. The product needs a USD price (`--price-usd` of `products create` or `products update`) and the store credentials of the '
             + 'app. The push is synchronous. App Store errors after Apple has created the product are not reported: '
             + 'read `products get` and look at store_status. On the App Store, Family Sharing stays off unless '
-            + '`--family-sharable` is given; Apple does not let you turn it off later. It asks first.';
+            + '`--family-sharable` is given; Apple does not let you turn it off later. It asks first. '
+            + 'The store product ID must be new to the app in this store (on Google Play: with this base plan). '
+            + 'The push is sent once. After a network error or a 5xx, read `products get`: the store product ID in '
+            + 'vendor_products.<store> means the push went through; push again only when it is missing.';
 
     static override examples = [
         '<%= config.bin %> products push 660e8400-... --app 550e8400-... --store app_store --store-product-id premium_monthly --group-id 1234 --screenshot review.png',
