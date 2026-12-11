@@ -92,11 +92,19 @@ describe('createFileSessionStore', () => {
         expect(await store.load()).to.equal(undefined);
     });
 
-    it('keeps the email of a user saved back when the server still sent one', async () => {
-        await writeFile(store.path, JSON.stringify({ access_token: 'tok', user: { email: 'a@b.c', name: 'Dev' } }), { mode: 0o600 });
+    // The same rule as the login that writes the file: an email only when there is one to show
+    const storedUsers = [
+        { expected: { email: 'a@b.c', name: 'Dev' }, stored: { email: 'a@b.c', name: 'Dev' }, title: 'keeps the email of a user' },
+        { expected: { name: 'Dev' }, stored: { email: '', name: 'Dev' }, title: 'reads an empty email of a user as no email' },
+    ];
 
-        expect(await store.load()).to.deep.equal({ token: 'tok', user: { email: 'a@b.c', name: 'Dev' } });
-    });
+    for (const { expected, stored, title } of storedUsers) {
+        it(title, async () => {
+            await writeFile(store.path, JSON.stringify({ access_token: 'tok', user: stored }), { mode: 0o600 });
+
+            expect(await store.load()).to.deep.equal({ token: 'tok', user: expected });
+        });
+    }
 
     it('drops a user that is not fully there, keeping the token', async () => {
         await writeFile(store.path, JSON.stringify({ access_token: 'tok', user: { email: 'a@b.c' } }), { mode: 0o600 });

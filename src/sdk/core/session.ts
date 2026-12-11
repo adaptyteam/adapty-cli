@@ -8,6 +8,13 @@ export type SessionUser = {
     name: string;
 };
 
+/**
+ * The one rule for the email of a user, on write and on read: kept only when it is a non-empty
+ * string; null, absent or blank means the user has no email.
+ */
+export const sessionUser = (name: string, email: unknown): SessionUser =>
+    (typeof email === 'string' && email.trim() !== '' ? { email, name } : { name });
+
 export type Session = {
     /**
      * The adapter's name for where the account lives. The sdk keeps it as written and checks
@@ -43,8 +50,8 @@ export type StoredRecord = {
 /**
  * The file and field names the published CLI already writes. A rename would log every existing
  * user out, so the on-disk contract stays `{ "access_token", "user": { "email", "name" }, "region" }`,
- * where only a file written before the server stopped sending the email still has one, and only a
- * file written by a login that knows regions has `region`. An older reader ignores the field.
+ * where `email` is there only when the server sent one, and only a file written by a login that
+ * knows regions has `region`. An older reader ignores the field.
  */
 const FILE_NAME = 'config.json';
 
@@ -150,7 +157,7 @@ const toUser = (value: unknown): SessionUser | undefined => {
         return undefined;
     }
 
-    return typeof record.email === 'string' ? { email: record.email, name: record.name } : { name: record.name };
+    return sessionUser(record.name, record.email);
 };
 
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>

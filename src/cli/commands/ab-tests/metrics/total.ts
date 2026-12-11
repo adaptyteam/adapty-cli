@@ -8,7 +8,8 @@ import type { AbTestMetricsTotal } from '../../../../sdk/adapty/index.js';
 export default class AbTestsMetricsTotal extends AdaptyCommand {
     static override args = { ...abTestIdArg };
     static override description = 'Show the numbers of each arm of an A/B test over its whole life: weight, revenue, P2BB, the range, '
-        + 'and the p-value of a flow test. Read the leader here before a stop, never in a period of `get`. '
+        + 'and the p-value of a flow test. Read the leader here before a stop, never in a period of `get`. Before the first '
+        + 'views, metrics is []. '
         + `${metricsNumbersHelp.notComputed}${metricsNumbersHelp.range}${metricsNumbersHelp.pValue}`;
 
     static override examples = [

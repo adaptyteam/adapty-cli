@@ -15,6 +15,7 @@ import {
 import type * as sinon from 'sinon';
 
 const STATUS = {
+    apps: [{ adam_id: 42, mode: 'dry_run', updated_at: null, updated_by: null }],
     dry_run: true,
     effective_enabled: true,
     enabled: true,
@@ -27,6 +28,7 @@ const STATUS = {
 };
 
 const FRONT = {
+    adam_id: 42,
     campaign_id: TEST_RESOURCE_ID,
     campaign_name: 'Brand US',
     country_or_region: 'US',
@@ -134,6 +136,7 @@ describe('asa budget-autopilot', () => {
             assertFetch({ base: ASA_API_BASE, callIndex: 0, method: 'GET', path: '/budget-autopilot/status/', stub: fetchStub });
             expect(human.stdout).to.contain('Mode: dry_run');
             expect(human.stdout).to.contain('Planned: 1');
+            expect(human.stdout).to.contain('Adam ID: 42');
             expect(human.stdout).to.not.contain('not connected');
 
             const json = await runCommand('asa budget-autopilot status --json');
@@ -151,75 +154,81 @@ describe('asa budget-autopilot', () => {
     });
 
     describe('update', () => {
-        it('goes live from an enabled dry run: status, fronts, then a PUT with both fields', async () => {
-            fetchStub = mockFetch([STATUS, { items: [FRONT, { ...FRONT, campaign_name: 'Out', excluded: { reason: 'manual' } }] }, STATUS]);
+        it('--mode live --adam-id: status, fronts of that app only, then the PUT of that app with dry_run only', async () => {
+            const other = { ...FRONT, adam_id: 7, campaign_name: 'Other app' };
+            const excluded = { ...FRONT, campaign_name: 'Out', excluded: { reason: 'manual' } };
 
-            const { stderr, stdout } = await runCommand('asa budget-autopilot update --mode live --yes --idempotency-key k-1');
+            fetchStub = mockFetch([STATUS, { items: [FRONT, other, excluded] }, STATUS]);
+
+            const { stderr, stdout } = await runCommand('asa budget-autopilot update --mode live --adam-id 42 --yes --idempotency-key k-1');
 
             expect(methodsOf(fetchStub)).to.deep.equal(['GET', 'GET', 'PUT']);
             assertFetch({ base: ASA_API_BASE, callIndex: 1, method: 'GET', path: '/budget-autopilot/fronts/', stub: fetchStub });
 
             assertFetch({
                 base: ASA_API_BASE,
-                body: { dry_run: false, enabled: true },
+                body: { dry_run: false },
                 callIndex: 2,
                 headers: { 'Idempotency-Key': 'k-1' },
                 method: 'PUT',
-                path: '/budget-autopilot/settings/',
+                path: '/budget-autopilot/apps/42/settings/',
                 stub: fetchStub,
             });
 
-            expect(sentBody(fetchStub, 2)).to.deep.equal({ dry_run: false, enabled: true });
             expect(stderr).to.contain('Brand US, US, 3000.00 USD a month');
+            expect(stderr).to.not.contain('Other app');
             expect(stderr).to.not.contain('Out,');
             expect(stderr).to.contain('never changes bids');
             expect(stdout).to.contain('Budget autopilot updated.');
         });
 
-        it('--enable on a stopped company with a stored live mode goes live: fronts read, preview, PUT', async () => {
-            fetchStub = mockFetch([{ ...STATUS, dry_run: false, enabled: false }, { items: [FRONT] }, STATUS]);
+        it('--enable on a stopped company with an app in Live previews the managed campaigns and keeps app modes', async () => {
+            const stopped = { ...STATUS, dry_run: false, enabled: false };
+
+            fetchStub = mockFetch([stopped, { items: [FRONT] }, STATUS]);
 
             const { stderr } = await runCommand('asa budget-autopilot update --enable --yes');
 
             expect(methodsOf(fetchStub)).to.deep.equal(['GET', 'GET', 'PUT']);
-            expect(sentBody(fetchStub, 2)).to.deep.equal({ dry_run: false, enabled: true });
+            assertFetch({ base: ASA_API_BASE, body: { dry_run: false, enabled: true }, callIndex: 2, method: 'PUT', path: '/budget-autopilot/settings/', stub: fetchStub });
+            expect(stderr).to.contain('Campaigns that go live if their app is in Live:');
             expect(stderr).to.contain('Brand US, US, 3000.00 USD a month');
         });
 
-        it('--mode dry_run from Live reads no fronts and sends the PUT', async () => {
-            fetchStub = mockFetch([{ ...STATUS, dry_run: false, mode: 'live' }, STATUS]);
+        it('--mode dry_run --all-apps from Live reads no fronts and sends the PUT of all apps', async () => {
+            fetchStub = mockFetch([{ ...STATUS, apps: [{ ...STATUS.apps[0], mode: 'live' }], dry_run: false, mode: 'live' }, STATUS]);
 
-            await runCommand('asa budget-autopilot update --mode dry_run --yes');
+            await runCommand('asa budget-autopilot update --mode dry_run --all-apps --yes');
 
             expect(methodsOf(fetchStub)).to.deep.equal(['GET', 'PUT']);
-            expect(sentBody(fetchStub, 1)).to.deep.equal({ dry_run: true, enabled: true });
+            assertFetch({ base: ASA_API_BASE, body: { dry_run: true }, callIndex: 1, method: 'PUT', path: '/budget-autopilot/apps/settings/', stub: fetchStub });
         });
 
-        it('--mode live when already Live changes nothing', async () => {
-            fetchStub = mockFetch([{ ...STATUS, dry_run: false, mode: 'live' }]);
+        it('--mode live --adam-id when that app is already Live changes nothing', async () => {
+            fetchStub = mockFetch([{ ...STATUS, apps: [{ ...STATUS.apps[0], mode: 'live' }], dry_run: false, mode: 'live' }]);
 
-            const { stdout } = await runCommand('asa budget-autopilot update --mode live --yes');
+            const { stdout } = await runCommand('asa budget-autopilot update --mode live --adam-id 42 --yes');
 
             expect(stdout).to.contain('Nothing to change');
             expect(methodsOf(fetchStub)).to.deep.equal(['GET']);
         });
 
-        it('--mode live on a stopped company only stores the mode: no fronts, no live check, own summary', async () => {
-            const off = { ...STATUS, enabled: false, live_available: false };
+        it('--mode live on a stopped company reads no fronts and says it takes effect once on', async () => {
+            const off = { ...STATUS, enabled: false };
 
             fetchStub = mockFetch([off, STATUS]);
 
-            await runCommand('asa budget-autopilot update --mode live --yes');
+            await runCommand('asa budget-autopilot update --mode live --adam-id 42 --yes');
 
             expect(methodsOf(fetchStub)).to.deep.equal(['GET', 'PUT']);
-            expect(sentBody(fetchStub, 1)).to.deep.equal({ dry_run: false, enabled: false });
+            expect(sentBody(fetchStub, 1)).to.deep.equal({ dry_run: false });
 
             restoreFetch(fetchStub);
             fetchStub = mockFetch([off]);
 
-            const { stderr } = await runCommand('asa budget-autopilot update --mode live --json');
+            const { stderr } = await runCommand('asa budget-autopilot update --mode live --adam-id 42 --json');
 
-            expect(stderr).to.contain('Set the stored mode to live: the budget autopilot stays off and writes nothing to Apple Ads');
+            expect(stderr).to.contain('once the budget autopilot is turned on');
             expect(methodsOf(fetchStub)).to.deep.equal(['GET']);
         });
 
@@ -236,17 +245,18 @@ describe('asa budget-autopilot', () => {
 
             fetchStub = mockFetch([STATUS, { items }, STATUS]);
 
-            const { stderr } = await runCommand('asa budget-autopilot update --mode live --yes');
+            const { stderr } = await runCommand('asa budget-autopilot update --mode live --all-apps --yes');
 
             expect(stderr).to.contain('C19, US');
             expect(stderr).to.not.contain('C20, US');
             expect(stderr).to.contain('and 3 more');
+            assertFetch({ base: ASA_API_BASE, body: { dry_run: false }, callIndex: 2, method: 'PUT', path: '/budget-autopilot/apps/settings/', stub: fetchStub });
         });
 
         it('tells when no campaign is managed yet', async () => {
             fetchStub = mockFetch([STATUS, { items: [] }, STATUS]);
 
-            const { stderr } = await runCommand('asa budget-autopilot update --mode live --yes');
+            const { stderr } = await runCommand('asa budget-autopilot update --mode live --all-apps --yes');
 
             expect(stderr).to.contain('No campaigns are managed yet');
         });
@@ -271,19 +281,18 @@ describe('asa budget-autopilot', () => {
             expect(methodsOf(fetchStub)).to.deep.equal(['GET']);
         });
 
-        it('sends no PUT when the state already matches', async () => {
-            fetchStub = mockFetch([STATUS]);
+        it('--mode dry_run is sent even when the app reads dry_run: a stopped company shows no app in Live', async () => {
+            fetchStub = mockFetch([{ ...STATUS, dry_run: false, enabled: false }, STATUS]);
 
-            const { stdout } = await runCommand('asa budget-autopilot update --mode dry_run --yes');
+            await runCommand('asa budget-autopilot update --mode dry_run --adam-id 42 --yes');
 
-            expect(stdout).to.contain('Nothing to change: the budget autopilot is already set this way.');
-            expect(methodsOf(fetchStub)).to.deep.equal(['GET']);
+            assertFetch({ base: ASA_API_BASE, body: { dry_run: true }, callIndex: 1, method: 'PUT', path: '/budget-autopilot/apps/42/settings/', stub: fetchStub });
         });
 
         it('sends no PUT when Live is not available', async () => {
             fetchStub = mockFetch([{ ...STATUS, live_available: false }]);
 
-            const { error } = await runCommand('asa budget-autopilot update --mode live --yes');
+            const { error } = await runCommand('asa budget-autopilot update --mode live --all-apps --yes');
 
             expect(error?.message).to.contain('Live mode is not available for this company right now.');
             expect(error?.oclif?.exit).to.equal(1);
@@ -299,16 +308,16 @@ describe('asa budget-autopilot', () => {
             expect(stdout).to.not.contain('Budget autopilot updated.');
         });
 
-        it('refuses no flag at all and --enable with --disable before any request', async () => {
+        it('refuses no flag, --enable with --disable, a bad mode and a mode with no app or with --enable before any request', async () => {
             fetchStub = mockFetch([STATUS]);
 
-            const none = await runCommand('asa budget-autopilot update');
-            const both = await runCommand('asa budget-autopilot update --enable --disable');
-            const mode = await runCommand('asa budget-autopilot update --mode preview');
+            const refusals: (number | undefined)[] = [];
 
-            expect(none.error?.oclif?.exit).to.equal(2);
-            expect(both.error?.oclif?.exit).to.equal(2);
-            expect(mode.error?.oclif?.exit).to.equal(2);
+            for (const flags of ['', '--enable --disable', '--mode preview --all-apps', '--mode live', '--enable --mode live --adam-id 42', '--adam-id 42']) {
+                refusals.push((await runCommand(`asa budget-autopilot update ${flags}`)).error?.oclif?.exit);
+            }
+
+            expect(refusals).to.deep.equal([2, 2, 2, 2, 2, 2]);
             expect(fetchStub.called).to.equal(false);
         });
 
@@ -713,7 +722,7 @@ describe('asa budget-autopilot', () => {
                 stub: fetchStub,
             });
 
-            expect(stdout).to.contain('Target set to 18.50 EUR. It applies from the next weekly review.');
+            expect(stdout).to.contain('Target set to 18.50 EUR. Keyword bids follow it from their next check, budgets from the next weekly review.');
             expect(stdout).to.contain('Target Cpp: 18.50');
         });
 
@@ -731,6 +740,7 @@ describe('asa budget-autopilot', () => {
 
             const { stderr } = await runCommand('asa budget-autopilot set-target --json --adam-id 1668337467 --country US --target-cpp 18.50 --currency EUR');
 
+            expect(unwrap(stderr)).to.contain('keyword autopilot bids of this app and country move toward it from each keyword\'s next check');
             expect(unwrap(stderr)).to.contain('from the next weekly review');
             expect(unwrap(stderr)).to.contain('18.50 EUR');
             expect(unwrap(stderr)).to.contain('--yes');
@@ -795,7 +805,7 @@ describe('asa budget-autopilot', () => {
             });
 
             expect(requestOf(fetchStub, 0).body).to.equal(undefined);
-            expect(stdout).to.contain('Target reset. The estimated target applies from the next weekly review.');
+            expect(stdout).to.contain('Target reset. Keyword bids return to their enrolled targets from their next check, budgets to the estimated target from the next weekly review.');
         });
 
         it('returns an acknowledgement for --json and notes a replayed 204', async () => {
@@ -818,6 +828,7 @@ describe('asa budget-autopilot', () => {
 
             const { stderr } = await runCommand('asa budget-autopilot reset-target --json --adam-id 1668337467 --country US');
 
+            expect(unwrap(stderr)).to.contain('keyword autopilot bids return to each keyword\'s enrolled target from its next check');
             expect(unwrap(stderr)).to.contain('from the next weekly review');
             expect(unwrap(stderr)).to.contain('--yes');
             expect(fetchStub.called).to.equal(false);

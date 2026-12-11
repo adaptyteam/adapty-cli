@@ -6,6 +6,7 @@ import { runCommand } from '@oclif/test';
 import { expect } from 'chai';
 
 import { resolveToken } from '../../../src/lib/auth.js';
+import { createFileSessionStore } from '../../../src/sdk/core/session.js';
 import { assertFetch, mockFetch, restoreFetch } from '../../helpers/mock-fetch.js';
 
 import type sinon from 'sinon';
@@ -65,10 +66,61 @@ describe('auth login', () => {
         });
     });
 
-    it('names the user it authenticated', async () => {
-        const { stdout } = await runCommand('auth login');
+    /** The token answer of the login, with the user the server sent. */
+    const stubTokenUser = (user: Record<string, unknown>): void => {
+        restoreFetch(fetchStub);
+        fetchStub = mockFetch([deviceBody, { ...tokenBody, user }]);
+    };
 
-        expect(stdout).to.contain('Authenticated as Test User');
+    const accountLines = [
+        { expected: 'Authenticated as Ann', title: 'the name when there is one', user: { email: 'user@example.com', name: 'Ann' } },
+        { expected: 'Authenticated as user@example.com', title: 'the email when the name is empty', user: { email: 'user@example.com', name: '' } },
+        { expected: 'Authenticated as user@example.com', title: 'the email when the name is blank', user: { email: 'user@example.com', name: '  ' } },
+        { expected: 'Authenticated', title: 'no account when the name is empty and the email is null', user: { email: null, name: '' } },
+        { expected: 'Authenticated', title: 'no account when an older server sends an empty name and no email', user: { name: '' } },
+        { expected: 'Authenticated', title: 'no account when the name and the email are empty', user: { email: '', name: '' } },
+    ];
+
+    for (const { expected, title, user } of accountLines) {
+        it(`names the account it authenticated by ${title}`, async () => {
+            stubTokenUser(user);
+
+            const { error, stdout } = await runCommand('auth login');
+
+            expect(error).to.equal(undefined);
+            expect(stdout.split('\n')).to.include(expected);
+        });
+    }
+
+    const storedAccountLines = [
+        {
+            expected: 'Already authenticated as old@example.com. Re-authenticating...',
+            title: 'its email when its name is empty',
+            user: { email: 'old@example.com', name: '' },
+        },
+        { expected: 'Already authenticated. Re-authenticating...', title: 'no account when it has neither', user: { name: '' } },
+    ];
+
+    for (const { expected, title, user } of storedAccountLines) {
+        it(`names the account of the stored session by ${title}`, async () => {
+            const config = await Config.load(ROOT);
+            await createFileSessionStore(config.configDir).save({ token: 'old-token', user });
+
+            const { stdout } = await runCommand('auth login');
+
+            expect(stdout.split('\n')).to.include(expected);
+        });
+    }
+
+    it('saves the email of the token answer with the session', async () => {
+        stubTokenUser({ email: 'user@example.com', name: '' });
+
+        await runCommand('auth login');
+
+        const config = await Config.load(ROOT);
+        const raw = await readFile(join(config.configDir, 'config.json'), 'utf8');
+
+        expect(JSON.parse(raw)).to.deep.equal({ access_token: 'new-token', region: 'us', user: { email: 'user@example.com', name: '' } });
     });
 
     it('saves the session in the shape the untouched commands read', async () => {

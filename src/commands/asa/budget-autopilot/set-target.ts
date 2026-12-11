@@ -12,7 +12,7 @@ const CURRENCIES = ['AUD', 'CAD', 'EUR', 'GBP', 'INR', 'JPY', 'MXN', 'NZD', 'RMB
 
 export default class AsaBudgetAutopilotSetTarget extends Command {
     static override description
-        = 'Set your own target cost per paying user for one app and country, in the currency of your Apple Ads account; it replaces the estimated target from the next weekly review';
+        = 'Set your own target cost per paying user for one app and country, in the currency of your Apple Ads account; keyword autopilot bids move toward it from each keyword\'s next check, budgets from the next weekly review';
 
     static override enableJsonFlag = true;
     static override examples = [
@@ -60,7 +60,7 @@ export default class AsaBudgetAutopilotSetTarget extends Command {
                 body,
                 method: 'PUT',
                 path: `${route}/`,
-                summary: `Set your own target of ${body.target_cpp} ${currency} per paying user for app ${flags['adam-id']} in ${flags.country}: it replaces the estimated target for this app and country from the next weekly review`,
+                summary: `Set your own target of ${body.target_cpp} ${currency} per paying user for app ${flags['adam-id']} in ${flags.country}: keyword autopilot bids of this app and country move toward it from each keyword's next check, budgets from the next weekly review`,
             },
             flags.yes,
         );
@@ -73,7 +73,7 @@ export default class AsaBudgetAutopilotSetTarget extends Command {
         noteReplay(replayed, this.log.bind(this));
 
         if (!replayed) {
-            this.log(`Target set to ${result.target_cpp} ${result.currency}. It applies from the next weekly review.`);
+            this.log(`Target set to ${result.target_cpp} ${result.currency}. Keyword bids follow it from their next check, budgets from the next weekly review.`);
         }
 
         printResponse(result, this.log.bind(this));

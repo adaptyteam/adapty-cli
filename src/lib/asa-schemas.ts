@@ -654,6 +654,7 @@ export type AsaKeywordAutopilotKeywordDTO = {
     disabled_reason: null | string;
     enabled: boolean;
     enrolled_at: string;
+    final_target_cpp: null | string;
     internal_id: string;
     last_daily_at: null | string;
     last_decision: AsaKeywordAutopilotDecisionDTO | null;
@@ -665,6 +666,7 @@ export type AsaKeywordAutopilotKeywordDTO = {
     source: string;
     status: AsaKeywordAutopilotStatus;
     target_cpp: null | string;
+    target_source: 'client' | 'enrollment';
     targeting_keyword_internal_id: string;
     text: null | string;
     tier: null | string;
@@ -817,7 +819,15 @@ export type AsaKeywordAutopilotUnenrolledDTO = {
 
 export type AsaBudgetAutopilotMode = 'dry_run' | 'live';
 
+export type AsaAutopilotAppModeDTO = {
+    adam_id: number;
+    mode: AsaBudgetAutopilotMode;
+    updated_at: null | string;
+    updated_by: null | string;
+};
+
 export type AsaKeywordAutopilotSettingsDTO = {
+    apps: AsaAutopilotAppModeDTO[];
     dry_run: boolean;
     effective_enabled: boolean;
     enabled: boolean;
@@ -828,6 +838,7 @@ export type AsaKeywordAutopilotSettingsDTO = {
 };
 
 export type AsaBudgetAutopilotStatusDTO = {
+    apps: AsaAutopilotAppModeDTO[];
     dry_run: boolean;
     effective_enabled: boolean;
     enabled: boolean;
