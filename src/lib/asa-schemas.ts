@@ -819,7 +819,15 @@ export type AsaKeywordAutopilotUnenrolledDTO = {
 
 export type AsaBudgetAutopilotMode = 'dry_run' | 'live';
 
+export type AsaAutopilotAppModeDTO = {
+    adam_id: number;
+    mode: AsaBudgetAutopilotMode;
+    updated_at: null | string;
+    updated_by: null | string;
+};
+
 export type AsaKeywordAutopilotSettingsDTO = {
+    apps: AsaAutopilotAppModeDTO[];
     dry_run: boolean;
     effective_enabled: boolean;
     enabled: boolean;
@@ -830,6 +838,7 @@ export type AsaKeywordAutopilotSettingsDTO = {
 };
 
 export type AsaBudgetAutopilotStatusDTO = {
+    apps: AsaAutopilotAppModeDTO[];
     dry_run: boolean;
     effective_enabled: boolean;
     enabled: boolean;

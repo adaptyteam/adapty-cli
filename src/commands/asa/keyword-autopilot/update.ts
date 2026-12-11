@@ -12,22 +12,31 @@ const LIVE_WARNING
 
 export default class AsaKeywordAutopilotUpdate extends Command {
     static override description
-        = 'Turn the keyword autopilot on or off and choose its mode (dry_run decides and logs but writes nothing to Apple Ads; live changes bids and can pause keywords)';
+        = 'Turn the keyword autopilot on or off, or set the mode of one app or of every app (dry_run decides and logs but writes nothing to Apple Ads; live changes bids and can pause keywords)';
 
     static override enableJsonFlag = true;
     static override examples = [
-        '<%= config.bin %> asa keyword-autopilot update --mode live',
-        '<%= config.bin %> asa keyword-autopilot update --enable --mode dry_run',
+        '<%= config.bin %> asa keyword-autopilot update --mode live --adam-id 1234567890',
+        '<%= config.bin %> asa keyword-autopilot update --mode dry_run --all-apps',
+        '<%= config.bin %> asa keyword-autopilot update --enable',
         '<%= config.bin %> asa keyword-autopilot update --disable',
     ];
 
     static override flags = {
         ...confirmFlags,
         ...idempotencyFlags,
-        disable: Flags.boolean({ description: 'Turn the keyword autopilot off; the mode is kept', exclusive: ['enable'] }),
-        enable: Flags.boolean({ description: 'Turn the keyword autopilot on', exclusive: ['disable'] }),
-        mode: Flags.string({
-            description: 'dry_run (decisions are logged, nothing is written to Apple Ads) or live (changes bids and can pause keywords)',
+        'adam-id': Flags.integer({
+            dependsOn: ['mode'],
+            description: 'Set the mode of this one app: its Apple App Store ID (adam_id), from `asa apps list`',
+            exclusive: ['all-apps'],
+            min: 1,
+        }),
+        'all-apps': Flags.boolean({ dependsOn: ['mode'], description: 'Set the mode of every app the keyword autopilot drives', exclusive: ['adam-id'] }),
+        'disable': Flags.boolean({ description: 'Turn the keyword autopilot off; the modes of the apps are kept', exclusive: ['enable', 'mode'] }),
+        'enable': Flags.boolean({ description: 'Turn the keyword autopilot on; the modes of the apps are kept', exclusive: ['disable', 'mode'] }),
+        'mode': Flags.string({
+            description: 'dry_run (decisions are logged, nothing is written to Apple Ads) or live (changes bids and can pause keywords); set per app, with --adam-id or --all-apps',
+            exclusive: ['enable', 'disable'],
             options: ['dry_run', 'live'],
         }),
     };
@@ -39,21 +48,44 @@ export default class AsaKeywordAutopilotUpdate extends Command {
             this.error('Nothing to change: pass --enable, --disable or --mode.', { exit: 2 });
         }
 
+        if (flags.mode !== undefined && flags['adam-id'] === undefined && !flags['all-apps']) {
+            this.error('The mode is set per app: pass --adam-id for one app or --all-apps for every app.', { exit: 2 });
+        }
+
         const client = await createAsaClient(this);
         const status = await client.get<AsaKeywordAutopilotSettingsDTO>('/keyword-autopilot/status');
 
-        const body = {
-            dry_run: flags.mode === undefined ? status.dry_run : flags.mode === 'dry_run',
-            enabled: flags.enable || (status.enabled && !flags.disable),
-        };
+        let body: { dry_run: boolean; enabled?: boolean };
+        let path: string;
+        let summary: string;
 
-        if (body.enabled === status.enabled && body.dry_run === status.dry_run) {
-            this.log('Nothing to change: the keyword autopilot is already set this way.');
+        if (flags.mode === undefined) {
+            body = { dry_run: status.dry_run, enabled: !flags.disable };
 
-            return status;
+            if (body.enabled === status.enabled) {
+                return this.nothingToChange(status);
+            }
+
+            path = '/keyword-autopilot/settings';
+            summary = this.companySummaryFor(body.enabled === true, body.dry_run);
+        } else {
+            const adamId = flags['adam-id'];
+
+            // Status modes are effective: an app reads dry_run while the autopilot is off, even with Live stored.
+            const modes = adamId === undefined
+                ? status.apps.map(app => app.mode)
+                : [status.apps.find(app => app.adam_id === adamId)?.mode ?? 'dry_run'];
+
+            if (flags.mode === 'live' && modes.every(mode => mode === 'live')) {
+                return this.nothingToChange(status);
+            }
+
+            body = { dry_run: flags.mode === 'dry_run' };
+            path = adamId === undefined ? '/keyword-autopilot/apps/settings' : `/keyword-autopilot/apps/${adamId}/settings`;
+            summary = this.appSummaryFor(adamId, body.dry_run, status.enabled);
         }
 
-        if (body.enabled && !body.dry_run) {
+        if (!body.dry_run && body.enabled !== false) {
             if (!status.live_available) {
                 this.error('Live mode is not available for this company right now.', { exit: 1 });
             }
@@ -61,13 +93,9 @@ export default class AsaKeywordAutopilotUpdate extends Command {
             process.stderr.write(`${LIVE_WARNING}\n`);
         }
 
-        await confirmMutation(
-            this,
-            { body, method: 'PUT', path: '/keyword-autopilot/settings/', summary: this.summaryFor(body, status.enabled) },
-            flags.yes,
-        );
+        await confirmMutation(this, { body, method: 'PUT', path: `${path}/`, summary }, flags.yes);
 
-        const { replayed, result } = await asaWrite<AsaKeywordAutopilotSettingsDTO>(client, 'put', '/keyword-autopilot/settings', {
+        const { replayed, result } = await asaWrite<AsaKeywordAutopilotSettingsDTO>(client, 'put', path, {
             body,
             idempotencyKey: flags['idempotency-key'],
         });
@@ -83,17 +111,31 @@ export default class AsaKeywordAutopilotUpdate extends Command {
         return result;
     }
 
-    private summaryFor(body: { dry_run: boolean; enabled: boolean }, wasEnabled: boolean): string {
-        if (!body.enabled && !wasEnabled) {
-            return `Set the stored mode to ${body.dry_run ? 'dry_run' : 'live'}: the keyword autopilot stays off and writes nothing to Apple Ads`;
+    private appSummaryFor(adamId: number | undefined, dryRun: boolean, enabled: boolean): string {
+        const apps = adamId === undefined ? 'every app' : `app ${adamId}`;
+
+        if (dryRun) {
+            return `Put ${apps} in dry run: the keyword autopilot decides and logs and writes nothing to Apple Ads for it`;
         }
 
-        if (!body.enabled) {
+        const when = enabled ? '' : ' once the keyword autopilot is turned on';
+
+        return `Put ${apps} in Live: the keyword autopilot writes its keyword bid changes and pauses to Apple Ads${when}`;
+    }
+
+    private companySummaryFor(enabled: boolean, dryRun: boolean): string {
+        if (!enabled) {
             return 'Turn the keyword autopilot off: bids stay as they are and keywords it paused stay paused';
         }
 
-        return body.dry_run
-            ? 'Run the keyword autopilot in dry run: it decides and logs and writes nothing to Apple Ads'
-            : 'Run the keyword autopilot in Live: it writes keyword bid changes and pauses to Apple Ads';
+        return dryRun
+            ? 'Turn the keyword autopilot on: every app is in dry run, nothing is written to Apple Ads'
+            : 'Turn the keyword autopilot on: it writes keyword bid changes and pauses to Apple Ads for the apps in Live';
+    }
+
+    private nothingToChange(status: AsaKeywordAutopilotSettingsDTO): AsaKeywordAutopilotSettingsDTO {
+        this.log('Nothing to change: the keyword autopilot is already set this way.');
+
+        return status;
     }
 }
