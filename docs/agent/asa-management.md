@@ -575,7 +575,11 @@ refuses a body whose version is not the card's (409), so nothing is applied that
   and its command; show it to the user. `--resume` naming an apply that is no longer the unfinished one exits 4
   (`budget_advisor_recommendation_not_open_error`) with what the card would do now. The amount of a finish is
   compared by value, as on the server: `--daily-budget 120.00` finishes a `step_20` that sets 120; another amount
-  exits 4 (`budget_advisor_apply_unfinished_error`).
+  exits 4 (`budget_advisor_apply_unfinished_error`). A card that is `partial` or `applying` but names no apply of its
+  campaign in `last_action` is not applied at all: exit 4, `unfinished_apply_unknown`, nothing sent, since the server
+  would go on with an apply the user never saw. Read it again with `get` a minute later; `journal` lists the applies.
+- Recommendation and action IDs are sent in lower case however they are typed, so a repeat goes to the same path with
+  the same body as the first call.
 - At a terminal the command asks `Apply? [y/N]`, and after a `y` reads the card once more: an apply left unfinished,
   or a card issued again, while the question waited stops it as above (exit 4, nothing sent). The window that stays
   is the one between that read and the request; the service has no field for the apply a request means to finish, so
@@ -619,8 +623,9 @@ the budgets it changed stay as they are, nothing is reverted, and apply can no l
 that apply (`action_id`, when and via what it started), and `--yes` there also needs `--abandon <action_id>`. A
 dismissal confirmed on an open card that has gone half done since, or one whose `--abandon` names an apply that is no
 longer the unfinished one, is not sent: exit 4, `budget_advisor_recommendation_not_open_error`,
-`error.data.unfinished_action_id`, with the dismissal of the card as it is and its command. At a terminal the card is
-read once more after the `y`. The key, the repeat command and the replay work as for apply.
+`error.data.unfinished_action_id`, with the dismissal of the card as it is and its command. A `partial` card that
+names no apply in `last_action` is not dismissed: exit 4, `unfinished_apply_unknown`, nothing sent. At a terminal the
+card is read once more after the `y`. The key, the repeat command and the replay work as for apply.
 
 Advice lives one day: the next daily run issues it again under the same ID while it still holds, and expires it
 (`closed_reason: not_recommended`) when it does not. An advice not issued again for 48 hours cannot be applied (409).

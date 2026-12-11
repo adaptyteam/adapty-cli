@@ -115,6 +115,20 @@ const nowText = (detail: AdvisorDetail, now: ApplyDecision, asked: ApplyAsked, k
         + planCommand(detail, now.plan, asked, key) + keyNote(key);
 };
 
+/** A card that says an apply is unfinished without naming it: no apply or dismissal can show what it would do. */
+export const attemptUnknownText = (recommendation: AdvisorRecommendation, write: 'apply' | 'dismissal'): string => {
+    const state = recommendation.status === 'partial'
+        ? 'an apply changed some of its budgets and did not finish'
+        : 'an apply is in flight, or ended with Apple\'s answer lost';
+
+    const what = write === 'apply' ? 'what an apply would finish' : 'what a dismissal would end';
+
+    return `The recommendation is ${recommendation.status}: ${state}, but the service did not name that apply, so ${what} `
+        + 'cannot be shown. Nothing was sent. Read it again in a minute with '
+        + `\`adapty asa budget-advisor get ${recommendation.recommendation_id}\`; \`adapty asa budget-advisor journal\` lists `
+        + 'the applies and the budgets they changed.';
+};
+
 /** Why an apply stops before anything is sent, in words, with the command that does what can be done. */
 export const describeApplyRefusal = (detail: AdvisorDetail, refusal: ApplyRefusal, asked: ApplyAsked): string => {
     const { recommendation } = detail;
@@ -175,6 +189,10 @@ export const describeApplyRefusal = (detail: AdvisorDetail, refusal: ApplyRefusa
         case 'budget_advisor_campaign_managed_error': {
             return `The budget is also managed by ${describeManagers(refusal.managers)}: the advisor does not apply over it. `
                 + 'Stop that first, or dismiss the recommendation with --reason handled_elsewhere.';
+        }
+
+        case 'unfinished_apply_unknown': {
+            return attemptUnknownText(recommendation, 'apply');
         }
 
         case 'variant_required': {
@@ -246,14 +264,14 @@ export const applyWarnings = (result: AdvisorApplyResult): string[] => {
     return warnings;
 };
 
-/** What a dismissal does to a half-done apply: it ends it for good, so the apply is named when the card names it. */
-const halfDoneText = (recommendation: AdvisorRecommendation, abandons: AdvisorAction | undefined): string => {
+/** What a dismissal does to a half-done apply: it ends it for good. A half-done card that names none is refused. */
+const halfDoneText = (abandons: AdvisorAction | undefined): string => {
     if (abandons !== undefined) {
         return `; it ends the unfinished apply ${attemptText(abandons)}: the budgets it changed stay as they are, nothing is `
             + 'reverted, and it can no longer be finished';
     }
 
-    return recommendation.status === 'partial' ? '; the cut already made stays, nothing is reverted' : '';
+    return '';
 };
 
 /** The change a dismissal makes, in one line. */
@@ -263,7 +281,7 @@ export const dismissSummary = (
     abandons?: AdvisorAction,
 ): string => {
     const campaign = campaignLabel(recommendation.card, recommendation.campaign_external_id);
-    const halfDone = halfDoneText(recommendation, abandons);
+    const halfDone = halfDoneText(abandons);
 
     return `Dismiss the budget advisor ${recommendation.kind} for ${campaign} (${reason}): no budget changes, `
         + `and the same advice is not shown again for 14 days${halfDone}`;
@@ -307,6 +325,10 @@ export const describeDismissRefusal = (
         // A new version, so a new body: a key the caller chose does not go with it
         return `${lead} As it is now it would do: ${dismissSummary(recommendation, asked.reason, now.abandons)}\nIf you agree, `
             + `run:\n  ${dismissPlanCommand(recommendation, now, { ...asked, key: undefined })}`;
+    }
+
+    if (refusal.reason === 'attempt_unknown') {
+        return attemptUnknownText(recommendation, 'dismissal');
     }
 
     if (refusal.reason === 'abandon_required' || refusal.reason === 'abandon_gone') {

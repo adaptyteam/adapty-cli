@@ -84,10 +84,17 @@ export type ApplyRefusal
         }
         | { code: 'budget_advisor_rules_not_allowed_error'; reason: 'not_a_raise' }
         | { code: 'budget_advisor_variant_not_offered_error'; offered: string[] }
+        | AttemptUnknown
         /** Not the server's: the card names no single variant, so the caller must. */
         | { code: 'variant_required'; offered: string[] };
 
 export type ApplyDecision = { plan: ApplyPlan } | { refusal: ApplyRefusal };
+
+/**
+ * Not the server's: the card says an apply is unfinished (partial or applying), but names no apply of its campaign, so
+ * what the server would finish, or what a dismissal would end, cannot be shown. Nothing is sent.
+ */
+export type AttemptUnknown = { code: 'unfinished_apply_unknown'; reason: 'attempt_unknown' };
 
 /** The last apply of the advice, left with a leg applied or unknown, and the budget it is finished at. */
 export type Unfinished = {
@@ -153,6 +160,10 @@ export const unfinishedApply = (detail: AdvisorDetail): Unfinished | undefined =
 
     return { action, amount, dailyBudget: leg.daily_budget_after };
 };
+
+/** A card that says an apply is unfinished, without the apply: the server would go on with one the person never saw. */
+export const attemptUnknown = (detail: AdvisorDetail): boolean => ['applying', 'partial'].includes(detail.recommendation.status)
+    && unfinishedApply(detail) === undefined;
 
 /** The new daily budget of the campaign an amount sets, as the server compares a continuation: by value. */
 const budgetOf = (recommendation: AdvisorRecommendation, amount: ApplyAmount): number | undefined => {
@@ -317,6 +328,10 @@ export const planApply = (detail: AdvisorDetail, input: ApplyInput): ApplyDecisi
 
     if ((input.insurance || input.seasonReturn) && recommendation.kind !== 'add') {
         return { refusal: { code: 'budget_advisor_rules_not_allowed_error', reason: 'not_a_raise' } };
+    }
+
+    if (attemptUnknown(detail)) {
+        return { refusal: { code: 'unfinished_apply_unknown', reason: 'attempt_unknown' } };
     }
 
     const unfinished = unfinishedApply(detail);

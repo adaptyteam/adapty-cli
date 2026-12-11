@@ -1,4 +1,4 @@
-import { canDismiss, cardRow, isLiveStatus, planApply, recommendedVariant, unfinishedApply } from '../../../../sdk/asa/index.js';
+import { attemptUnknown, canDismiss, cardRow, isLiveStatus, planApply, recommendedVariant, unfinishedApply } from '../../../../sdk/asa/index.js';
 
 import { applyCommand, dismissCommand } from './commands.js';
 import {
@@ -234,6 +234,12 @@ const hintLines = (detail: AdvisorDetail): string[] => {
     }
 
     const id = recommendation.recommendation_id;
+
+    if (attemptUnknown(detail)) {
+        return ['', `An apply is unfinished, but the service did not name it: apply and dismiss wait until it does. Read it `
+            + `again in a minute: adapty asa budget-advisor get ${id}`];
+    }
+
     const decision = planApply(detail, { confirmed: false, insurance: false, repeat: false, seasonReturn: false });
 
     // Without --yes: run, it shows the change and asks. An unfinished apply is named: the server finishes that one

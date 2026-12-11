@@ -1,7 +1,8 @@
-import { unfinishedApply } from './apply.js';
+import { attemptUnknown, unfinishedApply } from './apply.js';
 import { isLiveStatus } from './model.js';
 import { sameVersion, validateVersion } from './version.js';
 
+import type { AttemptUnknown } from './apply.js';
 import type { AdvisorAction, AdvisorDetail, AdvisorStatus } from './model.js';
 import type { CardVersion } from './version.js';
 import type { Issue } from '../../core/errors.js';
@@ -52,6 +53,7 @@ export type DismissRefusal
     /** Issued again since the version confirmed: `now` is the dismissal of the card as it is, to confirm afresh. */
     = | { code: 'budget_advisor_recommendation_not_open_error'; current: CardVersion; now: DismissDecision; reason: 'changed' }
         | { code: 'budget_advisor_recommendation_not_open_error'; reason: 'not_dismissable' }
+        | AttemptUnknown
         /**
          * The card is not in the state the person confirmed: an apply left unfinished since that the command does not
          * name, or the named one is no longer the unfinished apply. `now` is the dismissal of the card as it is; it
@@ -120,6 +122,11 @@ export const planDismiss = (detail: AdvisorDetail, input: DismissInput): Dismiss
 
     if (!canDismiss(recommendation.status)) {
         return { refusal: { code: 'budget_advisor_recommendation_not_open_error', reason: 'not_dismissable' } };
+    }
+
+    // A partial card that names no apply: the dismissal would end one the person was never shown
+    if (attemptUnknown(detail)) {
+        return { refusal: { code: 'unfinished_apply_unknown', reason: 'attempt_unknown' } };
     }
 
     const abandons = unfinishedApply(detail)?.action;

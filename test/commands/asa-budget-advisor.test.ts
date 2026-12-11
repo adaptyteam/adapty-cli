@@ -70,6 +70,9 @@ const atTerminal = async <T>(typed: string, body: () => Promise<T>): Promise<T> 
 /** The card after another call started step_20 and lost Apple's answer: the apply is unfinished at 120. */
 const UNFINISHED = detail({ ...ADD, status: 'partial' }, { last_action: { ...ACTION, status: 'partial' } });
 
+/** A card that says an apply is unfinished but names none: the service lost the action it should carry. */
+const NAMELESS = detail({ ...MOVE, status: 'partial' }, { last_action: null });
+
 const HALF_DONE_MOVE = detail(
     { ...MOVE, status: 'partial' },
     { last_action: { ...ACTION, kind: 'move', legs: [{ ...ACTION.legs[0], role: 'donor' }], status: 'partial', variant: 'move' } },
@@ -387,6 +390,16 @@ describe('asa budget-advisor', () => {
             expect(stdout).to.not.contain('Dismiss:');
         });
 
+        it('offers neither apply nor dismiss for a card that says an apply is unfinished but names none', async () => {
+            fetchStub = mockFetch([NAMELESS]);
+
+            const { stdout } = await runCommand(`asa budget-advisor get ${REC_ID}`);
+
+            expect(stdout).to.contain('An apply is unfinished, but the service did not name it: apply and dismiss wait until it does.');
+            expect(stdout).to.not.contain('Apply:');
+            expect(stdout).to.not.contain('Dismiss:');
+        });
+
         it('refuses a bad ID before the network', async () => {
             fetchStub = mockFetch([detail(ADD)]);
 
@@ -693,6 +706,45 @@ describe('asa budget-advisor', () => {
             expect(replayed.stdout).to.contain('Already applied earlier — showing the stored result.');
         });
 
+        it('writes the ids one way however they were typed, so a repeat goes to the path and body of the first call', async () => {
+            const upper = REC_ID.toUpperCase();
+
+            fetchStub = mockFetchSteps([{ body: UNFINISHED }, { body: APPLIED }, { body: UNFINISHED }]);
+
+            // The unfinished apply named in capitals is the one on the card, not a different one
+            const resumed = await runCommand(`asa budget-advisor apply ${upper} ${STEP_20} --resume ${ACTION.action_id.toUpperCase()} `
+                + '--idempotency-key k-9 --yes');
+
+            expect(resumed.error).to.equal(undefined);
+            expect(pathsOf(fetchStub).slice(0, 2)).to.deep.equal([READ_PATH, APPLY_PATH]);
+            expect(unwrap(resumed.stderr)).to.contain(`apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id} --idempotency-key k-9 --yes`);
+            expect(resumed.stderr).to.not.contain(upper);
+
+            // A refusal that carries the key prints the same path the first call went to
+            const stopped = await runCommand(`asa budget-advisor apply ${upper} ${STEP_20} --idempotency-key k-9 --yes`);
+
+            expect(stopped.error?.message).to.contain(`apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id} --idempotency-key k-9 --yes`);
+            expect(pathsOf(fetchStub)[2]).to.equal(READ_PATH);
+        });
+
+        it('sends nothing for a card that says an apply is unfinished but names none', async () => {
+            const raise = detail({ ...ADD, status: 'applying' }, { last_action: null });
+
+            fetchStub = mockFetch([NAMELESS, raise]);
+
+            const move = await runCommand(`asa budget-advisor apply ${REC_ID} --variant move ${PIN} --yes`);
+            const json = await runCommand(`asa budget-advisor apply ${REC_ID} ${STEP_20} --yes --json`);
+
+            expect(move.error?.oclif?.exit).to.equal(4);
+
+            expect(unwrap(move.error?.message ?? '')).to.contain('The recommendation is partial: an apply changed some of its budgets '
+                + 'and did not finish, but the service did not name that apply, so what an apply would finish cannot be shown. '
+                + 'Nothing was sent.');
+
+            expect((JSON.parse(json.stdout) as { error: { code: string } }).error.code).to.equal('unfinished_apply_unknown');
+            expect(wrote(fetchStub)).to.equal(false);
+        });
+
         it('does not call a raise applied, or not applied, while Apple\'s answer for it is lost (207)', async () => {
             const unknown = {
                 ...APPLIED,
@@ -898,13 +950,16 @@ describe('asa budget-advisor', () => {
         });
 
         it('asks first under --json, says the cut of a half-done move stays, and gives the command that confirms it', async () => {
-            fetchStub = mockFetch([detail({ ...MOVE, status: 'partial' })]);
+            fetchStub = mockFetch([HALF_DONE_MOVE]);
 
             const { stderr, stdout } = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason disagree --comment "It's seasonal" --json`);
             const { error } = JSON.parse(stdout) as { error: { message: string } };
 
-            expect(unwrap(stderr)).to.contain('the cut already made stays');
-            expect(error.message).to.contain(`adapty asa budget-advisor dismiss ${REC_ID} --reason disagree ${PIN} --comment 'It'\\''s seasonal' --yes`);
+            expect(unwrap(stderr)).to.contain('the budgets it changed stay as they are, nothing is reverted');
+
+            expect(error.message).to.contain(`adapty asa budget-advisor dismiss ${REC_ID} --reason disagree ${PIN} --abandon ${ACTION.action_id} `
+                + `--comment 'It'\\''s seasonal' --yes`);
+
             expect(fetchStub.callCount).to.equal(1);
         });
 
@@ -949,6 +1004,22 @@ describe('asa budget-advisor', () => {
 
             expect(named.error).to.equal(undefined);
             expect(sentBody(fetchStub, 3)).to.deep.equal({ reason: 'other', refreshed_at: REFRESHED_AT });
+        });
+
+        it('does not close a half-done move whose apply the card does not name, nor take an id in capitals for another', async () => {
+            fetchStub = mockFetch([NAMELESS, HALF_DONE_MOVE, { ...MOVE, status: 'dismissed' }]);
+
+            const nameless = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other ${PIN} --yes`);
+
+            expect(nameless.error?.oclif?.exit).to.equal(4);
+            expect(unwrap(nameless.error?.message ?? '')).to.contain('so what a dismissal would end cannot be shown. Nothing was sent.');
+            expect(wrote(fetchStub)).to.equal(false);
+
+            const upper = await runCommand(`asa budget-advisor dismiss ${REC_ID.toUpperCase()} --reason other ${PIN} `
+                + `--abandon ${ACTION.action_id.toUpperCase()} --yes`);
+
+            expect(upper.error).to.equal(undefined);
+            expect(pathsOf(fetchStub)[2]).to.equal(DISMISS_PATH);
         });
 
         it('refuses to end an apply that is no longer the unfinished one, and reads the card again after the answer', async () => {

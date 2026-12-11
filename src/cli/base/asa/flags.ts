@@ -1,6 +1,6 @@
 import { Args, Flags } from '@oclif/core';
 
-import { uuidParser } from '../../input/uuid.js';
+import { canonicalUuidParser } from '../../input/uuid.js';
 
 import type { CardVersion } from '../../../sdk/asa/index.js';
 
@@ -14,7 +14,7 @@ export const idempotencyKeyFlag = {
 export const recommendationIdArg = {
     recommendation_id: Args.string({
         description: 'Recommendation ID (UUID from asa budget-advisor list)',
-        parse: uuidParser('Invalid recommendation ID format. Run `adapty asa budget-advisor list` to find it.'),
+        parse: canonicalUuidParser('Invalid recommendation ID format. Run `adapty asa budget-advisor list` to find it.'),
         required: true,
     }),
 };

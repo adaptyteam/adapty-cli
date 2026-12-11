@@ -14,7 +14,7 @@ import {
 } from '../../../base/asa/index.js';
 import { CliError, exitCode } from '../../../errors.js';
 import { yesFlag } from '../../../input/confirm.js';
-import { uuidParser } from '../../../input/uuid.js';
+import { canonicalUuidParser } from '../../../input/uuid.js';
 import { dismissCommand } from '../../../views/asa/budget-advisor/commands.js';
 import { describeDismissRefusal, dismissReport, dismissSummary } from '../../../views/asa/budget-advisor/writes.js';
 
@@ -66,7 +66,7 @@ export default class AsaBudgetAdvisorDismiss extends AsaCommand {
         abandon: Flags.string({
             description: 'The unfinished apply this dismissal ends (its action_id, as the preview prints it): the budgets '
                 + 'it changed stay as they are and it can no longer be finished. Required with --yes on a half-done move',
-            parse: uuidParser('Invalid action ID format. Run `adapty asa budget-advisor get` to see the unfinished apply.'),
+            parse: canonicalUuidParser('Invalid action ID format. Run `adapty asa budget-advisor get` to see the unfinished apply.'),
         }),
         comment: Flags.string({ description: `Free text kept with the dismissal (up to ${DISMISS_COMMENT_MAX} characters)` }),
         reason: Flags.option({

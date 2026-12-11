@@ -1,5 +1,5 @@
 export { expectAnswer } from './answers.js';
-export { advisorVariants, planApply, recommendedVariant, unfinishedApply, validateApplyInput } from './apply.js';
+export { advisorVariants, attemptUnknown, planApply, recommendedVariant, unfinishedApply, validateApplyInput } from './apply.js';
 export { advisorDismissReasons, canDismiss, commentLength, DISMISS_COMMENT_MAX, planDismiss, validateDismissInput } from './dismiss.js';
 export {
     advisorActionTypes,
@@ -12,7 +12,7 @@ export {
 export { advisorConfidences, advisorKinds, advisorLiveStatuses, cardRow, isLiveStatus } from './model.js';
 export { budgetAdvisor } from './resource.js';
 export { sameVersion, validateVersion } from './version.js';
-export type { ApplyAmount, ApplyBody, ApplyDecision, ApplyInput, ApplyPlan, ApplyRefusal, Unfinished } from './apply.js';
+export type { ApplyAmount, ApplyBody, ApplyDecision, ApplyInput, ApplyPlan, ApplyRefusal, AttemptUnknown, Unfinished } from './apply.js';
 export type { AdvisorDismissReason, DismissBody, DismissDecision, DismissInput, DismissPlan, DismissRefusal } from './dismiss.js';
 export type { AdvisorActionType, JournalInput, JournalPage, JournalRow } from './journal.js';
 export type { ListInput } from './list.js';

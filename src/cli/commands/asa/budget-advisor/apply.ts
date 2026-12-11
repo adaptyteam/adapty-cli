@@ -15,7 +15,7 @@ import {
 } from '../../../base/asa/index.js';
 import { CliError, exitCode } from '../../../errors.js';
 import { yesFlag } from '../../../input/confirm.js';
-import { uuidParser } from '../../../input/uuid.js';
+import { canonicalUuidParser } from '../../../input/uuid.js';
 import { applyCommand } from '../../../views/asa/budget-advisor/commands.js';
 import { applyReport, applySummary, applyWarnings, describeApplyRefusal } from '../../../views/asa/budget-advisor/writes.js';
 
@@ -94,7 +94,7 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         'resume': Flags.string({
             description: 'Finish this unfinished apply (its action_id, as the preview prints it) at its own budget. The '
                 + 'server finishes it with the rule set that apply asked for, which the service does not show',
-            parse: uuidParser('Invalid action ID format. Run `adapty asa budget-advisor get` to see the unfinished apply.'),
+            parse: canonicalUuidParser('Invalid action ID format. Run `adapty asa budget-advisor get` to see the unfinished apply.'),
         }),
         'season-return': Flags.boolean({
             description: 'With a raise issued in a season window only: also create a rule that sets the budget back on '
