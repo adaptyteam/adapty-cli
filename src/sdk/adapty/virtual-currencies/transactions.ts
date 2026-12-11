@@ -9,16 +9,24 @@ export type LedgerItem = {
     expires_at: null | string;
 };
 
+/**
+ * One ledger row. A `scheduled_credit` row (one credit of a schedule rule) also has the slot of the grid it pays
+ * (`slot_index`, from 0), its time (`scheduled_at`) and `is_top_up` (the top-up of a paid product change); a server
+ * before scheduled credits, and every other row, has them null or not at all.
+ */
 export type LedgerRow = {
     created_at: string;
     customer_placement_id: null | string;
     feature: null | string;
     is_sandbox: boolean;
+    is_top_up?: boolean | null | undefined;
     items: LedgerItem[];
     metadata: null | Record<string, string>;
     operation: null | string;
     profile_id: string;
     reference_id: null | string;
+    scheduled_at?: null | string | undefined;
+    slot_index?: null | number | undefined;
     store: null | string;
     store_transaction_id: null | string;
     transaction_id: string;
@@ -45,6 +53,8 @@ export type LedgerPage = {
 export type ExpiringAmount = {
     amount: number;
     expires_at: string;
+    /** `included` (subscription, scheduled and granted coins, spent first) or `purchased` (packs); none before it. */
+    source_class?: null | string | undefined;
 };
 
 export type Balance = {
