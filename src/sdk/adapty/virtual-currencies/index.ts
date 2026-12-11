@@ -8,6 +8,9 @@ export { validateUpdateVirtualCurrency } from './update.js';
 export type { AdjustedBalance, Adjustment, AdjustmentInput } from './adjustment.js';
 export type { CreateVirtualCurrencyInput } from './create.js';
 export type {
+    CreditSchedule,
+    GrantExpires,
+    GrantRule,
     MappingChanges,
     MappingItem,
     OneTimeMapping,
