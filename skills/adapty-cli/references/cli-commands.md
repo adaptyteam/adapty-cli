@@ -34,8 +34,11 @@ EU account: `adapty auth login --region eu` or `ADAPTY_REGION=eu`; after a damag
 | `products get <product_id>`  | `--app`                                           |
 | `products create`            | `--app`, `--title`, `--period`, `--access-level-id`; optional `--price-usd` and store bindings (`--ios-product-id` / `--android-product-id` / `--stripe-product-id` / `--paddle-product-id`). Android subscriptions also need `--android-base-plan-id`. Stripe/Paddle each require the product+price pair together: `--stripe-product-id` + `--stripe-price-id`, `--paddle-product-id` + `--paddle-price-id`. To make a product in the stores, create it with `--price-usd` and no binding, then `products push`; a binding means the product already exists in that store |
 | `products update <product_id>` | `--app`, and at least one of `--title`, `--access-level-id`, `--price-usd` |
+| `products delete <product_id>` | `--app`; `--yes`                                  |
 
 `products update` reads the product and writes it back whole. `--price-usd` sets the USD price once, while the product has none; a set price stays, and `--price-usd` on such a product exits 4 with the code `price_usd_not_applied` (a title or access level given with it is saved, and the error JSON says `saved: true` then). `products get` shows `price_usd` and the `store_status` of each store product (`draft`, `in_review`, `rejected`, `approved`, `action_required`).
+
+`products delete` deletes the product in Adapty only: the product in App Store or Google Play stays, and the person removes it in the store. There is no restore. The server refuses a product that a paywall or a flow uses (400 `product_used_in_paywalls`, archived flows too) or that a virtual currency maps (400 `product_used_in_virtual_currencies`); the message names them, and `--json` keeps it in `errors.title`. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `--json` prints `{"id": "<product_id>", "deleted": true}`.
 
 **Immutable on create:** `--period` and all store bindings (`--ios-product-id`, `--android-product-id`, `--android-base-plan-id`, `--stripe-product-id`, `--stripe-price-id`, `--paddle-product-id`, `--paddle-price-id`) cannot be changed after creation.
 
@@ -81,8 +84,12 @@ An introductory offer (`offer_type` `introductory`, App Store only) has no `stor
 | `paywalls create`                    | `--app`, `--title`, exactly one of `--products` (JSON list `[{"product_id": ...}]`, with optional `offer_id`, `fallback_offer_id`, `billing_plan_id`) and the deprecated `--product-id` (repeatable; no offer, no billing plan); optional `--remote-configs`, `--use-paywall-builder-v4`, `--screenshot-id`, `--builder-screenshot-id`, `--web-purchase-url` (`null` clears) |
 | `paywalls update <paywall_id>`       | `--app`, then either `--file <path\|->` (the body of `paywalls get --json`) or every field flag: `--title`, `--products` (or the deprecated `--product-id`), `--remote-configs`, `--use-paywall-builder-v4`/`--no-use-paywall-builder-v4`, `--screenshot-id`, `--builder-screenshot-id`, `--web-purchase-url`. A missing field is refused (exit 2), never reset; `--file` and a field flag cannot be mixed; a write replaces the whole remote config list |
 | `paywalls placements <paywall_id>`   | `--app` — lists placements that currently use this paywall (slim summary; no `audiences`) |
+| `paywalls archive <paywall_id>`      | `--app`; `--yes`                |
+| `paywalls restore <paywall_id>`      | `--app`; no `--yes`: it does not ask |
 
 **`paywalls list` and `paywalls get` show the read-only `kind`**: `custom` when the paywall uses no legacy Paywall Builder, `legacy_builder` when it is set to use one. `kind` follows the builder setting, not a saved layout, and names no builder version. The server checks the `--kind` value and answers a wrong one with the valid ones. `update --file` sends `kind` as it is in the file and the server ignores it; an update sets the older builder flag to false, so a paywall with only the older builder flag shows `kind: custom` after it. Use `paywalls placements` for the placements that use a paywall now, and `paywalls metrics get` for its traffic in a period.
+
+**Archive and restore.** `paywalls archive` moves a paywall to the archive and prints its id (`--json`: `{"id": "<paywall_id>", "deleted": true}`). The server refuses a paywall that a live placement, a live, draft or completed A/B test or an active flow uses: the error has the server message, and with `--json` it has the A/B tests and placements that use the paywall in `error.data` (`ab_tests`, `placements`). An A/B test entry has `ab_test_id`, `title` and `state`; a placement entry has its ids under `placement` (`placement.placement_id`, `placement.developer_id`). Remove the uses, then ask again. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `paywalls restore` brings the paywall back and does not ask: it makes nothing unavailable. A paywall of an active flow is refused both ways.
 
 ## A/B tests
 
@@ -193,6 +200,9 @@ An item without `hypothesis_id` gets a new one, printed to stderr before the req
 | `placements get <placement_id>`   | `--app`                                           |
 | `placements create`               | `--app`, `--title`, `--developer-id`, exactly one of `--audiences` or `--paywall-id` (deprecated) |
 | `placements update <placement_id>` | `--app`, `--title`, `--developer-id`, exactly one of `--audiences` or `--paywall-id` (deprecated) |
+| `placements delete <placement_id>` | `--app`; `--yes`                                  |
+
+**Delete.** `placements delete` deletes a placement for good and prints its id (`--json`: `{"id": "<placement_id>", "deleted": true}`). The SDK stops returning it: an app version that requests it by its developer ID gets an error or its fallback, and SDK answers can stay in caches for up to 20 minutes. Delete a placement only after the person says that no released app version requests it. The server refuses a placement with a cross-placement A/B test. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`.
 
 **`--audiences` JSON shape** — array of entries, each with an explicit `content_type`:
 - Paywall: `{content_type: "paywall", segment_ids: string[], paywall_id: string, priority: number}`
@@ -362,10 +372,24 @@ adapty flows duplicate FLOW_UUID --app SOURCE_APP_UUID --to-app TARGET_APP_UUID 
 - **Dashboard words.** "Duplicate as draft" is `restore`; "Duplicate as new flow" and "Duplicate flow" are
   `duplicate`; "Duplicate to another app" is `duplicate --to-app`.
 - **Errors** (exit 4, the server text, then the next step): `flow_config_conflict` (somebody changed the draft:
-  list the versions again and retry), `flow_publishing` (wait until the publish ends), `flow_archived` (restore the
-  flow from the archive in the dashboard first; list and view still work), `flow_draft_exists`,
+  list the versions again and retry), `flow_publishing` (wait until the publish ends), `flow_archived` (bring the
+  flow back with `flows restore` first; list and view still work), `flow_draft_exists`,
   `flow_version_already_draft`, `flow_version_products_deleted`, `flow_version_not_found`, `flow_not_found`. In
   `--json` the error has `error_code` and, for the first three and `target_app_is_source_app`, `hint`.
+
+## Flow archive
+
+| Command | Required flags |
+|---|---|
+| `flows archive <flow_id>` | `--app`; `--yes` |
+| `flows restore <flow_id>` | `--app`; no `--yes`: it does not ask |
+
+```bash
+adapty flows archive --app APP_UUID FLOW_UUID --yes
+adapty flows restore --app APP_UUID FLOW_UUID --json
+```
+
+`flows archive` moves a flow to the archive and prints it with `status`. The server refuses a flow that a live, draft or completed A/B test uses: the error has the server message, and with `--json` it has those tests in `error.data.ab_tests` (each with `ab_test_id`, `title` and `state`). It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `flows restore` brings an archived flow back and does not ask: it makes nothing unavailable. A flow that was published before keeps its published version; a flow never published is a draft again. A flow that is not archived comes back as it is.
 
 ## Segments
 
@@ -375,6 +399,7 @@ adapty flows duplicate FLOW_UUID --app SOURCE_APP_UUID --to-app TARGET_APP_UUID 
 | `segments get <segment_id>`       | `--app`                                  |
 | `segments create`                 | `--app`, `--title`, `--filter` (repeatable) |
 | `segments update <segment_id>`    | `--app`, `--title`, `--filter` (repeatable) |
+| `segments delete <segment_id>`    | `--app`; `--yes`                         |
 
 `--filter` is `field:OPERATOR:value[,value...]` (e.g. `ip_country:IN:US`, `install_date:>=:2026-01-01`, `age:>:18`),
 `field:IS NULL` / `field:IS NOT NULL` with no value, or one JSON object `'{"field_name":"age","operator":">","value_list":[18]}'`
@@ -386,6 +411,8 @@ updated_at}`; `list` stays `{id, title, description}`. Segments from Apple Searc
 keywords: `adapty asa segments create` (see `docs/agent/asa-management.md`), which resolves the Apple ids and uses
 the dashboard's `[ASA] ...` naming.
 
+`segments delete` deletes the segment and its audiences, and its filters for good: there is no restore. The server refuses a segment in use, with one code for each use: `segment_used_in_active_placements`, `segment_used_in_active_ab_tests`, `segment_used_in_retention_audiences` (400); an unknown segment is 404 `segment_does_not_exist`. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `--json` prints `{"id": "<segment_id>", "deleted": true}`.
+
 ## Access Levels
 
 | Command                                    | Required flags           |
@@ -394,6 +421,9 @@ the dashboard's `[ASA] ...` naming.
 | `access-levels get <access_level_id>`      | `--app`                  |
 | `access-levels create`                     | `--app`, `--sdk-id`, `--title` |
 | `access-levels update <access_level_id>`   | `--app`, `--title`       |
+| `access-levels delete <access_level_id>`   | `--app`; `--yes`         |
+
+`access-levels delete` deletes the access level; to bring it back, create an access level with the same SDK ID. The server refuses the default level, the level with SDK ID `premium` and a level that a product uses, all with 400 `remove_default_paid_access_level_error` and a message that says which. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `--json` prints `{"id": "<access_level_id>", "deleted": true}`.
 
 ## Fallbacks
 

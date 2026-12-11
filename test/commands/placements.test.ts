@@ -10,6 +10,7 @@ import {
     TEST_APP_ID,
     TEST_RESOURCE_ID,
 } from '../helpers/mock-fetch.js';
+import { removalFailures } from '../helpers/removal.js';
 
 import type sinon from 'sinon';
 
@@ -481,5 +482,17 @@ describe('placements', () => {
             expect(error?.message).to.contain('Allowed values: paywall, flow, onboarding');
             expect(queryOf(0).get('filter[placement_type]')).to.equal('foo');
         });
+    });
+
+    it('placements delete asks first: --yes, --json with no --yes, and "n" at a terminal', async () => {
+        process.env.ADAPTY_TOKEN = 'test-token';
+
+        expect(await removalFailures({
+            answer: { deleted: true, id: TEST_RESOURCE_ID },
+            command: ['placements', 'delete'],
+            done: `Deleted placement ${TEST_RESOURCE_ID}.`,
+            effect: 'an app that requests it by its developer ID gets an error or its fallback',
+            path: `/apps/${TEST_APP_ID}/placements/${TEST_RESOURCE_ID}/`,
+        })).to.deep.equal([]);
     });
 });

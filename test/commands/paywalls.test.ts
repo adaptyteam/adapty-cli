@@ -17,8 +17,61 @@ import {
     TEST_APP_ID,
     TEST_RESOURCE_ID,
 } from '../helpers/mock-fetch.js';
+import { refusalFailures, removalFailures, restoreFailures } from '../helpers/removal.js';
 
 const PAYWALL_RESPONSE = { id: TEST_RESOURCE_ID, title: 'Default Paywall' };
+
+/** The `data` of the paywall archive refusal as the server sends it: the uses as the dashboard gets them. */
+const PAYWALL_IN_USE_DATA = {
+    ab_tests: [{
+        ab_test_id: '7d76edc1-b45e-46ab-b710-587561d878ad',
+        audience: null,
+        audience_priority: null,
+        created_at: null,
+        goal: 'Revenue',
+        parent_id: null,
+        paywalls_group_id: null,
+        placement: {
+            created_at: '2026-01-01T00:00:00Z',
+            developer_id: 'main',
+            has_deprecated_paywall_builder_configs: false,
+            is_active: true,
+            is_deleted: false,
+            is_tracking_purchases: true,
+            placement_id: 'f252fcb2-9c6a-49b0-817d-c4501584b92b',
+            purchase_container: null,
+            purchase_group: null,
+            title: 'Main',
+            type: null,
+            updated_at: '2026-01-01T00:00:00Z',
+        },
+        result_state: null,
+        started_at: null,
+        state: 'live',
+        stopped_at: null,
+        title: 'Price test',
+        type: 'regular',
+        updated_at: null,
+    }],
+    placements: [{
+        audiences: [],
+        placement: {
+            created_at: '2026-01-01T00:00:00Z',
+            developer_id: 'main',
+            has_deprecated_paywall_builder_configs: false,
+            is_active: true,
+            is_deleted: false,
+            is_tracking_purchases: true,
+            placement_id: '856181fb-16e2-4b46-bd5c-ff02476f547b',
+            purchase_container: null,
+            purchase_group: null,
+            title: 'Main',
+            type: null,
+            updated_at: '2026-01-01T00:00:00Z',
+        },
+        state: 'live',
+    }],
+};
 
 const PRODUCT_ID = '770e8400-e29b-41d4-a716-446655440002';
 const OFFER_ID = '880e8400-e29b-41d4-a716-446655440003';
@@ -550,5 +603,42 @@ describe('paywalls', () => {
         expect(JSON.parse(json.stdout)).to.deep.equal({ error: { message: APP_ID_HINT } });
 
         expect(fetchStub.callCount).to.equal(0);
+    });
+
+    it('paywalls archive asks first: --yes, --json with no --yes, and "n" at a terminal', async () => {
+        process.env.ADAPTY_TOKEN = 'test-token';
+
+        expect(await removalFailures({
+            answer: { deleted: true, id: TEST_RESOURCE_ID },
+            command: ['paywalls', 'archive'],
+            done: `Archived paywall ${TEST_RESOURCE_ID}.`,
+            effect: 'Bring it back with `adapty paywalls restore`.',
+            path: `/apps/${TEST_APP_ID}/paywalls/${TEST_RESOURCE_ID}/`,
+        })).to.deep.equal([]);
+    });
+
+    it('restore sends one POST with no --yes, in --json and in text mode, and prints the object', async () => {
+        process.env.ADAPTY_TOKEN = 'test-token';
+
+        expect(await restoreFailures('paywalls', { id: TEST_RESOURCE_ID, title: 'Spring sale' }, 'Restored paywall "Spring sale".'))
+            .to.deep.equal([]);
+    });
+
+    // text mode prints the server message only; --json has the uses in `data` as the server sent them.
+    it('an archive refusal of a paywall in use keeps its message, and its data under --json', async () => {
+        process.env.ADAPTY_TOKEN = 'test-token';
+
+        expect(await refusalFailures({
+            args: ['paywalls', 'archive', TEST_RESOURCE_ID, '--app', TEST_APP_ID, '--yes'],
+            body: {
+                data: PAYWALL_IN_USE_DATA,
+                error_code: 'validation_error',
+                errors: { non_field_errors: ['Paywall can not be removed while it is in use.'] },
+                status_code: 400,
+            },
+            exit: exitCode.api,
+            id: 'paywall in use',
+            text: 'Paywall can not be removed while it is in use.',
+        })).to.deep.equal([]);
     });
 });

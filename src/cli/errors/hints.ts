@@ -4,7 +4,7 @@
  * not here gets no hint.
  */
 const HINTS: Readonly<Record<string, string>> = {
-    flow_archived: 'The flow is archived. Restore it from the archive in the dashboard first.',
+    flow_archived: 'The flow is archived. Bring it back with `adapty flows restore` first.',
     flow_config_conflict: 'List the versions again and retry.',
     flow_publishing: 'Wait until the publish ends.',
     hypothesis_duplicate: 'Run `adapty hypotheses get --app <app> <id>` to see the open one, or pass --force to create another.',
