@@ -150,10 +150,11 @@ eslint zones in `eslint.config.mjs` fail on a new import into `src/lib`. Layers 
   unreadable session file the region must come from stops the command (exit 3), except `auth login` with a
   region named, which replaces it. `auth status` shows the region the commands go to, only when it is EU
 - `ADAPTY_API_URL` env overrides the API base URL of any region (warning only when it differs from the US default)
-- `ADAPTY_APP_URL` env sets the dashboard base URL (default `https://app.adapty.io`), via `lib/app-url.ts`:
-  `flows config preview` builds the fixed `/flow-preview` route on it, and `auth login` rehosts the
-  API-issued verification link onto it (only when the env var is set — the API may serve that link from
-  another host)
+- `ADAPTY_APP_URL` env sets the dashboard base URL (default `https://app.adapty.io`; an empty value is the default),
+  via `lib/app-url.ts`: `flows config preview` builds the fixed `/flow-preview` route on it, the Builder UI link of a
+  refused `flows publish` and of the draft-flow refusal of `placements create|update` (`cli/views/flow-links.ts`) uses
+  its origin, and `auth login` rehosts the API-issued verification link onto it (only when the env var is set — the
+  API may serve that link from another host)
 - `flows config preview` only builds a URL: no browser automation, no Playwright, no screenshot. Capture
   belongs to the caller (its own browser tool, or the flow skill's reference script)
 - `flows config preview` always carries the config in the URL fragment; there is no file hand-off flag. It is

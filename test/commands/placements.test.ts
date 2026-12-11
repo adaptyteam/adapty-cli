@@ -48,6 +48,7 @@ describe('placements', () => {
     afterEach(() => {
         restoreFetch(fetchStub);
         delete process.env.ADAPTY_TOKEN;
+        delete process.env.ADAPTY_APP_URL;
     });
 
     it('list calls GET /apps/{app}/placements and surfaces is_active', async () => {
@@ -223,51 +224,58 @@ describe('placements', () => {
         }
     });
 
-    it('create enriches the draft-flow 400 with publish steps and the flow id', async () => {
-        process.env.ADAPTY_TOKEN = 'test-token';
+    // Admission: external behavior. The Builder UI link is on the origin of ADAPTY_APP_URL, the production dashboard
+    // when it is not set or empty.
+    for (const row of [
+        { appUrl: undefined, id: 'no ADAPTY_APP_URL', origin: 'https://app.adapty.io' },
+        {
+            appUrl: 'https://app.dev.example.com/some/path',
+            id: 'ADAPTY_APP_URL with a path',
+            origin: 'https://app.dev.example.com',
+        },
+        { appUrl: '', id: 'ADAPTY_APP_URL empty', origin: 'https://app.adapty.io' },
+    ]) {
+        for (const command of ['create', 'update'] as const) {
+            it(`${command} enriches the draft-flow 400 with publish steps and the flow id (${row.id})`, async () => {
+                process.env.ADAPTY_TOKEN = 'test-token';
 
-        fetchStub = mockFetchFailure(
-            {
-                error_code: 'validation_error',
-                errors: { non_field_errors: ['Flow must be published before placing in a placement.'] },
-                status_code: 400,
-            },
-            { status: 400 },
-        );
+                if (row.appUrl !== undefined) {
+                    process.env.ADAPTY_APP_URL = row.appUrl;
+                }
 
-        const audiences = [{ content_type: 'flow', flow_id: FLOW_ID, priority: 0, segment_ids: [] }];
+                fetchStub = mockFetchFailure(
+                    {
+                        error_code: 'validation_error',
+                        errors: { non_field_errors: ['Flow must be published before placing in a placement.'] },
+                        status_code: 400,
+                    },
+                    { status: 400 },
+                );
 
-        const { error } = await runCommand([
-            'placements',
-            'create',
-            '--app',
-            TEST_APP_ID,
-            '--title',
-            'Default',
-            '--developer-id',
-            'default',
-            '--audiences',
-            JSON.stringify(audiences),
-        ]);
+                const audiences = [{ content_type: 'flow', flow_id: FLOW_ID, priority: 0, segment_ids: [] }];
 
-        const exit = (error as undefined | { oclif?: { exit?: number } })?.oclif?.exit;
+                const { error } = await runCommand(writeArgs(command, audiences));
 
-        if (exit === 0 || exit === undefined) {
-            throw new Error(`Expected non-zero exit, got ${exit}`);
+                const exit = (error as undefined | { oclif?: { exit?: number } })?.oclif?.exit;
+
+                if (exit === 0 || exit === undefined) {
+                    throw new Error(`Expected non-zero exit, got ${exit}`);
+                }
+
+                const { message } = error as Error;
+
+                // The same two link lines as the refused `flows publish`
+                for (const needle of [
+                    `adapty flows publish --app ${TEST_APP_ID} ${FLOW_ID}`,
+                    `  • Builder UI: ${row.origin}/flows/${FLOW_ID}/builder\n  • Adapty flows agent skill: https://adapty.io/docs/flow-generator-skill`,
+                ]) {
+                    if (!message.includes(needle)) {
+                        throw new Error(`Expected "${needle}" in error, got: ${message}`);
+                    }
+                }
+            });
         }
-
-        const { message } = error as Error;
-
-        // The same two link lines as the refused `flows publish`
-        for (const needle of [
-            `adapty flows publish --app ${TEST_APP_ID} ${FLOW_ID}`,
-            `  • Builder UI: https://app.adapty.io/flows/${FLOW_ID}/builder\n  • Adapty flows agent skill: https://adapty.io/docs/flow-generator-skill`,
-        ]) {
-            if (!message.includes(needle)) {
-                throw new Error(`Expected "${needle}" in error, got: ${message}`);
-            }
-        }
-    });
+    }
 
     it('create relays a different 400 unchanged, with no publish steps', async () => {
         process.env.ADAPTY_TOKEN = 'test-token';
