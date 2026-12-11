@@ -1,4 +1,5 @@
 import { creditOf } from './currencies.js';
+import { itemRuleSentences, mappingSentences } from './rules.js';
 
 import type {
     AdjustmentInput,
@@ -24,8 +25,10 @@ const AFTER_A_LOST_ANSWER = 'After a network error or a 5xx, read the currency b
     + 'write can have passed, and a repeat can then give 409, 404 or the 400 of a used code.';
 
 /** What a mapping is, in the help of the writes that set mappings. */
-export const MAPPING_HELP = 'A mapping is the number of coins that a product gives: on each purchase of a one-time '
-    + 'product, on each period of a subscription.';
+export const MAPPING_HELP = 'A mapping is the coins that a product gives: on each purchase of a one-time product, on '
+    + 'each period of a subscription. An item with `rules` sets them as grant rules instead (`purchase`, '
+    + '`purchase_or_renewal`, `free_period_start` or `schedule` with `credit_schedule`, each with an optional `expires`); '
+    + 'a write of the old fields to a mapping whose rules they cannot hold fails with 409 mapping_rules_not_expressible.';
 
 /** A value of a mapping item as a person reads it: null is none, anything that is not a word is its JSON. */
 const text = (value: unknown): string => {
@@ -52,6 +55,12 @@ const unit = (item: MappingItem): string =>
 const OTHER_FIELDS = ['product_type', 'expiring', 'credit_on_trial_start'] as const;
 
 const newMappingLine = (item: MappingItem): string => {
+    const rules = itemRuleSentences(item);
+
+    if (rules !== undefined) {
+        return `${text(item.product_id)}: new, ${rules.join('; ')}`;
+    }
+
     const extra = item.product_type === 'subscription'
         ? `, expiring ${text(item.expiring)}, credit_on_trial_start ${text(item.credit_on_trial_start)}`
         : '';
@@ -59,7 +68,21 @@ const newMappingLine = (item: MappingItem): string => {
     return `${text(item.product_id)}: new, ${text(item[creditField(item)])} ${unit(item)}${extra}`;
 };
 
+/** An item with `rules` against the rules of the read, or its old fields for a server that sends no rules. */
+const changedRulesLine = (item: MappingItem, rules: readonly string[], stored: VirtualCurrencyMapping): string => {
+    const before = mappingSentences(stored).join('; ');
+    const after = rules.join('; ');
+
+    return `${text(item.product_id)}: ${before === after ? `${after}, no change` : `${before} → ${after}`}`;
+};
+
 const changedMappingLine = (item: MappingItem, stored: VirtualCurrencyMapping): string => {
+    const rules = itemRuleSentences(item);
+
+    if (rules !== undefined) {
+        return changedRulesLine(item, rules, stored);
+    }
+
     const before = stored as unknown as MappingItem;
     const oldCredit = text(before[creditField(stored)]);
     const newCredit = text(item[creditField(item)]);

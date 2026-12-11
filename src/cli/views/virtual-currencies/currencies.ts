@@ -1,6 +1,8 @@
 import { renderFooter } from '../list.js';
 import { renderRecord } from '../record.js';
 
+import { mappingSentences } from './rules.js';
+
 import type {
     UpsertedMappings,
     VirtualCurrencyDetail,
@@ -33,30 +35,16 @@ export const renderCurrencyList = (page: VirtualCurrencyList): string => {
     return `${leftTable([['Code', 'Name', 'Products', 'Currency ID'], ...rows])}\n\n${footer}`;
 };
 
-/** `30 coins for each purchase`: what one mapping gives, in the words of its type. */
-export const creditOf = (mapping: VirtualCurrencyMapping): string => (mapping.product_type === 'one-time'
-    ? `${mapping.credit_per_purchase} coins for each purchase`
-    : `${mapping.credit_per_cycle} coins for each period`);
+/** `30 coins for each purchase; 20 coins at each payment`: what one mapping gives, all its rules in one line. */
+export const creditOf = (mapping: VirtualCurrencyMapping): string => mappingSentences(mapping).join('; ');
 
-const trialOf = (mapping: VirtualCurrencyMapping): string => (mapping.product_type === 'subscription'
-    ? String(mapping.credit_on_trial_start ?? 'none')
-    : '');
-
-const expiringOf = (mapping: VirtualCurrencyMapping): string => {
-    if (mapping.product_type !== 'subscription') {
-        return '';
-    }
-
-    return mapping.expiring ? 'yes' : 'no';
-};
+/** One row for each rule: the product and its type on the first row of the product only. */
+const mappingRows = (mapping: VirtualCurrencyMapping): string[][] => mappingSentences(mapping)
+    .map((sentence, index) => (index === 0 ? [mapping.product_id, mapping.product_type, sentence] : ['', '', sentence]));
 
 const mappingTable = (mappings: readonly VirtualCurrencyMapping[]): string => (mappings.length === 0
     ? 'No product mappings: no purchase gives this currency.'
-    : leftTable([
-            ['Product ID', 'Type', 'Credit', 'Expiring', 'Trial start'],
-            ...mappings.map(mapping =>
-                [mapping.product_id, mapping.product_type, creditOf(mapping), expiringOf(mapping), trialOf(mapping)]),
-        ]));
+    : leftTable([['Product ID', 'Type', 'Rule'], ...mappings.flatMap(mapping => mappingRows(mapping))]));
 
 export const renderCurrency = (currency: VirtualCurrencyDetail): string => {
     const { mappings, ...fields } = currency;
