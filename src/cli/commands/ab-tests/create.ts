@@ -8,7 +8,9 @@ import { renderAbTest } from '../../views/ab-tests/record.js';
 import type { AbTestDetail, AbTestWriteInput } from '../../../sdk/adapty/index.js';
 
 export default class AbTestsCreate extends AdaptyCommand {
-    static override description = 'Create a draft A/B test of paywalls or flows; it needs a placement, and the kind of the test must match it';
+    static override description = 'Create a draft A/B test of paywalls or flows; it needs a placement, and the kind of the test must match it. '
+        + 'To test a hypothesis, make a flow test and link it with `hypotheses link`: only a flow or flow_screen '
+        + 'hypothesis links, and only to a flow test.';
 
     static override examples = [
         '<%= config.bin %> ab-tests create --app UUID --title "Price test" --placement UUID --paywalls \'[{"paywall_id":"A","weight":50},{"paywall_id":"B","weight":50}]\'',

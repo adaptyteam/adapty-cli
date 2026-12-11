@@ -83,7 +83,9 @@ them; there is no restore. In a terminal it prints the effect and asks `Apply? [
 back whole. The USD price is set once, while the product has none; a set price stays, and `--price-usd` on such a
 product exits 4 with the code `price_usd_not_applied`, after saving a title or access level given with it. To make a product in the stores,
 create it without a store binding and with `--price-usd`, then run `products push`; a store binding on `create` means
-the product already exists in that store.
+the product already exists in that store. `store_status` `action_required` is the user's step in the store console: in App
+Store Connect, for example, submit the first subscription with an app version or set the app Privacy Policy URL; in Play Console,
+activate the base plan.
 
 ### Push to the stores, groups and prices
 
@@ -100,6 +102,9 @@ adapty product-prices set --app UUID --product UUID --country DE --app-store-pri
 `products push` creates the product in the real store account, needs the USD price of the product (`--price-usd` of
 `products create` or `products update`) and the store credentials of the app, and asks first (`--yes`; exit 6 without a terminal). App Store errors
 after Apple has created the product are not reported by the push: read `products get` and look at `store_status`.
+The store product ID must be new to the app in this store (on Google Play: with this base plan). The push is sent
+once: after a network error or a 5xx, read `products get`; the store product ID in `vendor_products.<store>` means the
+push went through.
 `--screenshot` is a PNG or JPEG file and is required for the App Store push. Family Sharing of an App Store product
 stays off unless `--family-sharable` is given; Apple does not let you turn it off later, and consumables do not have it
 (400 `family_sharing_not_available`). `product-groups create` is for the App Store; Google Play subscriptions are made
