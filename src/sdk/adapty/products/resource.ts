@@ -7,8 +7,9 @@ import { toUpdateRequest, validateUpdateProduct } from './update.js';
 import type { CreateProductInput } from './create.js';
 import type { Product } from './model.js';
 import type { PushProductInput } from './push.js';
-import type { UpdateProductInput } from './update.js';
 import type { Http } from '../../core/http/index.js';
+import type { Deletion } from '../deletion.js';
+import type { UpdateProductInput } from './update.js';
 
 /** The reads and writes of one product. The list is still in the pre-sdk stack. */
 export const products = (http: Http) => ({
@@ -17,6 +18,9 @@ export const products = (http: Http) => ({
 
         return http.post<Product>(`/apps/${appId}/products`, toCreateRequest(input));
     },
+
+    /** In Adapty only: the product in the store stays. */
+    delete: (appId: string, productId: string) => http.delete<Deletion>(`/apps/${appId}/products/${productId}`),
 
     get: (appId: string, productId: string) => http.get<Product>(`/apps/${appId}/products/${productId}`),
 

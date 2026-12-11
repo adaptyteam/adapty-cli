@@ -19,24 +19,28 @@ src/
   commands/          # oclif command classes
     auth/            # login (device flow OAuth), logout, revoke, whoami, status
     apps/            # list, get, create, update
-    products/        # list, get, create, update, push (to App Store Connect or Google Play, asks first);
-                     # create, get, update and push are in src/cli/commands/products
+    products/        # list, get, create, update, push (to App Store Connect or Google Play, asks first),
+                     # delete (in Adapty only, asks first); create, get, update, push and delete are in src/cli/commands/products
     product-groups/  # list, create (App Store subscription groups; Google Play lists only); implementation in src/cli/commands/product-groups
     product-prices/  # list (table or --csv), set (preview, then save; --file or --country; --dry-run, --wait, asks first);
                      # implementation in src/cli/commands/product-prices
     product-offers/  # list, get, create, update (no delete: dashboard only); push (promotional, win-back, introductory:
                      # creates the store offer and its Adapty offer: preview, then push; required --app, --product, --store;
-                     # --file is only the request body, sent as given; --dry-run; asks first);
-                     # implementation in src/cli/commands/product-offers
+                     # --file is only the request body, sent as given; --dry-run; asks first); price-points (App Store
+                     # price points at or below a target, or of a range, as push rows; reads only; the body is sent as
+                     # given); implementation in src/cli/commands/product-offers
     paywalls/        # list, get, create, update, placements (placements using a paywall);
+                     # archive (asks first), restore (does not ask) — implementation in src/cli/commands/paywalls;
                      # metrics/ (list, get, values — the dashboard metrics page; implementation in src/cli/commands/paywalls/metrics)
     ab-tests/        # list, get, create, update, start, stop, replace, archive — regular paywall and flow tests;
                      # start, stop, replace and archive ask first (cli/input/confirm.ts, --yes; exit 6 when nobody can answer).
                      # Implementation in src/cli/commands/ab-tests;
                      # metrics/ (list, get, values, total — the dashboard A/B results; implementation in src/cli/commands/ab-tests/metrics)
     placements/      # list (--type), get, create, update (audiences[] or deprecated --paywall-id);
+                     # delete (asks first; implementation in src/cli/commands/placements/delete.ts);
                      # metrics/ (list, get, values — flow and paywall placements, --type; implementation in src/cli/commands/placements/metrics)
-    flows/           # list, get, create; config/ (get, update — builder config with optimistic lock;
+    flows/           # list, get, create; archive (asks first), restore (does not ask) — implementation in
+                     # src/cli/commands/flows/archive.ts and restore.ts; config/ (get, update — builder config with optimistic lock;
                      # preview — local config → render URL, opens on a TTY, prints bare URL when piped;
                      # capture is the caller's job, the CLI only builds the URL;
                      # validate — advisory publishability check, always 200, exits non-zero when invalid);
@@ -64,7 +68,7 @@ src/
     fallbacks/       # get. Implementation in src/cli/commands/fallbacks
     refund-saver/    # get, on, off, update, readiness, requests, metrics, profile (get, update).
                      # Implementation in src/cli/commands/refund-saver
-    segments/        # list, get
+    segments/        # list, get, create, update; delete (asks first; implementation in src/cli/commands/segments)
     hypotheses/      # list, get, summary, by-ab-test, create (from a JSON file, always the batch route, client-minted
                      # hypothesis_id), accept, link, resolve, reresolve, unaccept, dismiss, restore, unlink — the backlog
                      # of changes per placement; implementation in src/cli/commands/hypotheses
@@ -75,7 +79,7 @@ src/
                      # (PNG checks, the merge of an update, the multipart form) in src/sdk/adapty/retention-messaging
     skills/          # install — the Adapty skills into the coding agents on PATH, through each agent's own
                      # plugin or skills command. Implementation in src/cli/commands/skills
-    access-levels/   # list, get, create, update
+    access-levels/   # list, get, create, update; delete (asks first; implementation in src/cli/commands/access-levels)
     virtual-currencies/ # list, get, create, update, mappings (upsert, delete), transactions list, profiles (transactions
                      # list, transactions create, balances get); create, the mapping writes and the profile adjustment ask
                      # (--yes; the mapping writes need --expected-updated-at with --yes); the adjustment sends an

@@ -15,6 +15,7 @@ import {
     TEST_APP_ID,
     TEST_RESOURCE_ID,
 } from '../helpers/mock-fetch.js';
+import { removalFailures, restoreFailures } from '../helpers/removal.js';
 
 const FLOW_RESPONSE = { id: TEST_RESOURCE_ID, name: 'Onboarding', status: 'draft', updated_at: '2026-08-12T10:30:00Z' };
 
@@ -463,5 +464,24 @@ describe('flows', () => {
         if (!url.endsWith(expected)) {
             throw new Error(`Expected path ${expected}, got ${url}`);
         }
+    });
+
+    it('flows archive asks first: --yes, --json with no --yes, and "n" at a terminal', async () => {
+        process.env.ADAPTY_TOKEN = 'test-token';
+
+        expect(await removalFailures({
+            answer: { id: TEST_RESOURCE_ID, name: 'Onboarding', status: 'archived' },
+            command: ['flows', 'archive'],
+            done: 'Archived flow "Onboarding".',
+            effect: 'Bring it back with `adapty flows restore`.',
+            path: `/apps/${TEST_APP_ID}/flows/${TEST_RESOURCE_ID}/`,
+        })).to.deep.equal([]);
+    });
+
+    it('restore sends one POST with no --yes, in --json and in text mode, and prints the object', async () => {
+        process.env.ADAPTY_TOKEN = 'test-token';
+
+        expect(await restoreFailures('flows', { id: TEST_RESOURCE_ID, name: 'Onboarding', status: 'draft' }, 'Restored flow "Onboarding".'))
+            .to.deep.equal([]);
     });
 });

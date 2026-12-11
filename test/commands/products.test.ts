@@ -10,6 +10,7 @@ import {
     TEST_APP_ID,
     TEST_RESOURCE_ID,
 } from '../helpers/mock-fetch.js';
+import { refusalFailures, removalFailures } from '../helpers/removal.js';
 
 import type sinon from 'sinon';
 
@@ -210,5 +211,49 @@ describe('products', () => {
 
         expect(stdout).to.contain('Price Usd: 9.99');
         expect(stdout).to.contain('Store Status: in_review');
+    });
+
+    it('products delete asks first: --yes, --json with no --yes, and "n" at a terminal', async () => {
+        process.env.ADAPTY_TOKEN = 'test-token';
+
+        expect(await removalFailures({
+            answer: { deleted: true, id: TEST_RESOURCE_ID },
+            command: ['products', 'delete'],
+            done: `Deleted product ${TEST_RESOURCE_ID}.`,
+            effect: 'The product in App Store or Google Play stays: remove it in the store.',
+            path: `/apps/${TEST_APP_ID}/products/${TEST_RESOURCE_ID}/`,
+        })).to.deep.equal([]);
+    });
+
+    // the refusal of the server keeps its code and its field messages, with the exit code of the API refusal.
+    it('a delete refusal of the server is shown in each output mode: 400 exits 4, 403 exits 3', async () => {
+        process.env.ADAPTY_TOKEN = 'test-token';
+
+        const args = ['products', 'delete', TEST_RESOURCE_ID, '--app', TEST_APP_ID, '--yes'];
+
+        const inUse = 'You can\'t delete the product while it is in use. Remove it from the following paywalls and flows: '
+            + 'Spring sale and try again.';
+
+        const failures = [
+            ...await refusalFailures({
+                args,
+                body: { error_code: 'product_used_in_paywalls', errors: { title: [inUse] }, status_code: 400 },
+                exit: exitCode.api,
+                id: 'product in use',
+                text: `title: ${inUse}`,
+            }),
+            ...await refusalFailures({
+                args,
+                body: {
+                    error_code: 'edit_rights_required',
+                    errors: { non_field_errors: ['Your role does not allow changes in this app.'] },
+                    status_code: 403,
+                },
+                exit: exitCode.auth,
+                id: 'no edit rights',
+            }),
+        ];
+
+        expect(failures).to.deep.equal([]);
     });
 });

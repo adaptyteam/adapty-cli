@@ -72,7 +72,12 @@ adapty products list --app UUID [--page N] [--page-size N]
 adapty products get --app UUID PRODUCT_ID
 adapty products create --app UUID --title ... --period monthly --access-level-id UUID [--price-usd 9.99] [store binding flags]
 adapty products update --app UUID PRODUCT_ID [--title ...] [--access-level-id UUID] [--price-usd 9.99]
+adapty products delete --app UUID PRODUCT_ID [--yes]
 ```
+
+`products delete` deletes the product in Adapty only: the product in App Store or Google Play stays, remove it in the
+store. The server refuses a product that a paywall, a flow (archived flows too) or a virtual currency uses, and names
+them; there is no restore. In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given.
 
 `products get` shows the USD price and the `store_status` of each store product. `update` reads the product and writes it
 back whole. The USD price is set once, while the product has none; a set price stays, and `--price-usd` on such a
@@ -116,6 +121,7 @@ adapty product-offers get OFFER_ID --app UUID
 adapty product-offers create --app UUID --product UUID --title "Spring" --type promotional|win_back [--ios-offer-id ID] [--android-offer-id ID]
 adapty product-offers update OFFER_ID --app UUID [--title ...] [--type ...] [--ios-offer-id ID | --clear-ios-offer-id] [--android-offer-id ID | --clear-android-offer-id]
 adapty product-offers push --app UUID --product UUID --store app_store|play_store --file offer.json [--dry-run] [--yes]
+adapty product-offers price-points --app UUID --product UUID [--relative-price 0.5] [--region DE ... [--price 4.99 | --min-price 3 --max-price 5]] [--billing-plan monthly] [--file body.json]
 ```
 
 `list` returns every offer on one page. `create` needs at least one store offer id; `win_back` is App Store only.
@@ -138,6 +144,16 @@ Google Play activate, or a create that reached its timeout), after which `offer`
 nothing, or as a 424 refusal with nothing written (a read, or a write that cannot start). In both cases run the same
 command again with the same file, the same store offer id and reference name, never new ones: it skips an equal offer,
 activates a Google Play draft and creates only what is missing.
+`price-points` reads the App Store price points of the subscription for the prices of a push and writes nothing: an App
+Store offer takes only an exact price point of each territory. For each region it gives the highest price point at or
+below a target (`--price`, or `--relative-price 0.5` for half of the current subscription price; with no `--region` every
+territory where the subscription has a price), or every price point from `--min-price` to `--max-price`. Its `rows` are
+push rows: put them into the push file as they are and preview the push once. `--billing-plan monthly` takes the prices of
+the monthly plan with a 12-month commitment; `--file` is the request body instead of the flags, sent as given. A region
+that the push would refuse gets the push error code and no row (`no_price_point_at_or_below` when the target is below the
+lowest price point, `price_range_too_wide` for a range of more than 100 price points); the answer is printed whole, then a
+region error exits 4 with the first code. A request takes at most 200 regions.
+
 `app_store.billing_plan_type` in the file picks the App Store billing plan of the offer: `monthly` is Apple's monthly plan
 with a 12-month commitment of a 1-year subscription; left out or `null` (the default) is the plan paid up front, and any
 other value is a request validation error (exit 4). Set up the monthly plan in App Store Connect first; Apple never sells
@@ -151,6 +167,8 @@ adapty paywalls list --app UUID [--kind custom|legacy_builder] [--page N] [--pag
 adapty paywalls get --app UUID PAYWALL_ID
 adapty paywalls create --app UUID --title "Name" --products JSON [--remote-configs JSON] [--use-paywall-builder-v4] [--screenshot-id ID|null] [--builder-screenshot-id ID|null] [--web-purchase-url URL|null]
 adapty paywalls update --app UUID PAYWALL_ID (--file PATH|- | --title "Name" --products JSON --remote-configs JSON (--use-paywall-builder-v4 | --no-use-paywall-builder-v4) --screenshot-id ID|null --builder-screenshot-id ID|null --web-purchase-url URL|null)
+adapty paywalls archive --app UUID PAYWALL_ID [--yes]
+adapty paywalls restore --app UUID PAYWALL_ID
 ```
 
 `paywalls get` and `paywalls list` print the products with their offers and billing plans, and `get` prints the remote
@@ -170,6 +188,11 @@ with the valid ones. `update` ignores `kind` in `--file`, and it sets the older 
 paywall with only the older builder flag shows `kind: custom` after an update. `paywalls placements` gives the
 placements that use a paywall now, and `paywalls metrics get` its traffic in a period.
 
+`paywalls archive` moves a paywall to the archive. The server refuses a paywall that a live placement, a live, draft
+or completed A/B test or an active flow uses. The CLI shows the server message; `--json` gives the A/B tests and
+placements that use the paywall in `error.data` (`ab_tests`, `placements`), as the server sends them. In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given. `paywalls restore` brings
+it back from the archive and does not ask: it makes nothing unavailable. `archive` prints the paywall id, `restore` the paywall.
+
 ### Placements
 
 ```sh
@@ -177,7 +200,13 @@ adapty placements list --app UUID [--type paywall|flow|onboarding] [--page N] [-
 adapty placements get --app UUID PLACEMENT_ID
 adapty placements create --app UUID [flags]
 adapty placements update --app UUID PLACEMENT_ID [flags]
+adapty placements delete --app UUID PLACEMENT_ID [--yes]
 ```
+
+`placements delete` deletes a placement for good, as the dashboard does. The SDK stops returning it: an app version
+that requests it by its developer ID gets an error or its fallback, and SDK answers can stay in caches for up to 20 minutes.
+Delete a placement only when no released app version requests it. The server refuses a placement with a
+cross-placement A/B test. In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given.
 
 ### A/B tests
 
@@ -294,7 +323,12 @@ adapty segments list --app UUID [--page N] [--page-size N]
 adapty segments get --app UUID SEGMENT_ID                      # with filters, profile_count, refresh_in_progress
 adapty segments create --app UUID --title "US installs" --filter ip_country:IN:US --filter install_date:>=:2026-01-01
 adapty segments update --app UUID SEGMENT_ID --title "..." --filter campaign:IN:2144520245
+adapty segments delete --app UUID SEGMENT_ID [--yes]
 ```
+
+`segments delete` deletes the segment and its audiences, and its filters for good: there is no restore. The server
+refuses a segment that a placement, an A/B test or a retention audience uses, each with its own error code.
+In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given.
 
 A filter is `field:OPERATOR:value[,value...]`, or `field:IS NULL` / `field:IS NOT NULL` with no value. Operators:
 `IN`, `NOT IN`, `IS NULL`, `IS NOT NULL`, `>`, `>=`, `<`, `<=`, `BETWEEN`. Numeric fields (`age`,
@@ -314,7 +348,14 @@ adapty flows create --app UUID --name "Name"
 adapty flows config get --app UUID FLOW_ID
 adapty flows config update --app UUID FLOW_ID (--file PATH|- | (--config JSON | --config-file PATH|-) --remote-configs JSON) [--expected-updated-at MS]
 adapty flows publish --app UUID FLOW_ID [--yes]
+adapty flows archive --app UUID FLOW_ID [--yes]
+adapty flows restore --app UUID FLOW_ID
 ```
+
+`flows archive` moves a flow to the archive. The server refuses a flow that a live, draft or completed A/B test uses.
+The CLI shows the server message; `--json` gives those tests in `error.data.ab_tests`, as the server sends them. In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given. `flows restore` brings
+it back from the archive and does not ask: it makes nothing unavailable. A flow that was published before keeps its
+published version. Both print the flow with its `status`.
 
 `flows publish` starts the publish and returns `publishing`; poll `flows get` for `published` or
 `publication_failed`. When the config names a custom font family, it first reads the app fonts and, if the copy of
@@ -372,8 +413,8 @@ who made it; `--yes` answers yes and then needs `--expected-updated-at` (the `up
 terminal and no `--yes` it exits 6 and prints the `--yes --expected-updated-at` to re-run with. To keep the draft,
 duplicate it to a new flow first. `duplicate` makes a new flow "<name>_copy" with one unpublished draft: the
 content of `--version`, else of the current version. In the dashboard, "Duplicate as draft" is `restore` and
-"Duplicate as new flow" or "Duplicate flow" is `duplicate`. An archived flow can be listed and viewed only; restore
-it from the archive in the dashboard first.
+"Duplicate as new flow" or "Duplicate flow" is `duplicate`. An archived flow can be listed and viewed only; bring it
+back with `flows restore` first.
 
 `duplicate --to-app` makes a new flow with the source name in another app of the same company ("Duplicate to another app"
 in the dashboard): one unpublished draft with the content of the current version (the draft, else the live one); the
@@ -490,7 +531,12 @@ adapty access-levels list --app UUID [--page N] [--page-size N]
 adapty access-levels get --app UUID ACCESS_LEVEL_ID
 adapty access-levels create --app UUID [flags]
 adapty access-levels update --app UUID ACCESS_LEVEL_ID [flags]
+adapty access-levels delete --app UUID ACCESS_LEVEL_ID [--yes]
 ```
+
+`access-levels delete` deletes the access level. The server refuses the default level, the level with SDK ID
+`premium` and a level that a product uses, and its message says which.
+To bring a deleted level back, create an access level with the same SDK ID. In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given.
 
 ### Fallbacks
 

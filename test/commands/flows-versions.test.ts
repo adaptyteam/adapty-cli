@@ -360,7 +360,7 @@ describe('flows versions', () => {
             const { error } = await runCommand(`flows versions rename ${FLOW} ${LIVE} ${APP} --name A`);
 
             expect(error?.oclif?.exit).to.equal(exitCode.api);
-            expect(error?.message).to.equal('Flow is deleted.\nThe flow is archived. Restore it from the archive in the dashboard first.');
+            expect(error?.message).to.equal('Flow is deleted.\nThe flow is archived. Bring it back with `adapty flows restore` first.');
         });
     });
 

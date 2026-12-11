@@ -29,6 +29,8 @@ export const exitCode = {
 /** HTTP status is separate from the process exit code. Snake_case fields preserve the old JSON contract. */
 export type ErrorJson = WizardDiagnostics & {
     code?: string | undefined;
+    /** The `data` of the server's error body, as it came: for example what still uses an object it did not remove. */
+    data?: unknown;
     error_code?: string | undefined;
     errors?: unknown;
     /** What to do next, for an API error code that has a known next step. */
@@ -101,6 +103,11 @@ export const usageError = (message: string): CliError => new CliError(message, e
  */
 export const regionNotSupported = (product: string): CliError =>
     new CliError(`${product} commands are not available for EU accounts.`, exitCode.usage, 'region_not_supported');
+
+/** A top-level field of the server's error body, as it came. */
+const bodyField = (body: unknown, key: string): unknown => {
+    return typeof body === 'object' && body !== null && key in body ? (body as Record<string, unknown>)[key] : undefined;
+};
 
 const cliError = (message: string, exit: number, code?: string, json?: Partial<ErrorJson>): Error => {
     return new CliError(message, exit, code, { json });
@@ -192,9 +199,8 @@ export const toCliError = (error: unknown): Error => {
 
             const jsonCode = error.code ?? `http_${error.status}`;
 
-            const fields = typeof error.details === 'object' && error.details !== null && 'errors' in error.details
-                ? error.details.errors
-                : undefined;
+            const fields = bodyField(error.details, 'errors');
+            const data = bodyField(error.details, 'data');
 
             const diagnostics = wizardDiagnostics(error.details);
             // A permission denial is an auth failure; retain the server's explanation and diagnostics.
@@ -204,6 +210,7 @@ export const toCliError = (error: unknown): Error => {
                 ...diagnostics,
                 ...hintJson(code),
                 code: jsonCode,
+                ...(data === undefined ? {} : { data }),
                 error_code: jsonCode,
                 errors: fields,
                 message: error.message,

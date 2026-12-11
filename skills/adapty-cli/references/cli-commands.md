@@ -34,8 +34,11 @@ EU account: `adapty auth login --region eu` or `ADAPTY_REGION=eu`; after a damag
 | `products get <product_id>`  | `--app`                                           |
 | `products create`            | `--app`, `--title`, `--period`, `--access-level-id`; optional `--price-usd` and store bindings (`--ios-product-id` / `--android-product-id` / `--stripe-product-id` / `--paddle-product-id`). Android subscriptions also need `--android-base-plan-id`. Stripe/Paddle each require the product+price pair together: `--stripe-product-id` + `--stripe-price-id`, `--paddle-product-id` + `--paddle-price-id`. To make a product in the stores, create it with `--price-usd` and no binding, then `products push`; a binding means the product already exists in that store |
 | `products update <product_id>` | `--app`, and at least one of `--title`, `--access-level-id`, `--price-usd` |
+| `products delete <product_id>` | `--app`; `--yes`                                  |
 
 `products update` reads the product and writes it back whole. `--price-usd` sets the USD price once, while the product has none; a set price stays, and `--price-usd` on such a product exits 4 with the code `price_usd_not_applied` (a title or access level given with it is saved, and the error JSON says `saved: true` then). `products get` shows `price_usd` and the `store_status` of each store product (`draft`, `in_review`, `rejected`, `approved`, `action_required`).
+
+`products delete` deletes the product in Adapty only: the product in App Store or Google Play stays, and the person removes it in the store. There is no restore. The server refuses a product that a paywall or a flow uses (400 `product_used_in_paywalls`, archived flows too) or that a virtual currency maps (400 `product_used_in_virtual_currencies`); the message names them, and `--json` keeps it in `errors.title`. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `--json` prints `{"id": "<product_id>", "deleted": true}`.
 
 **Immutable on create:** `--period` and all store bindings (`--ios-product-id`, `--android-product-id`, `--android-base-plan-id`, `--stripe-product-id`, `--stripe-price-id`, `--paddle-product-id`, `--paddle-price-id`) cannot be changed after creation.
 
@@ -60,10 +63,13 @@ EU account: `adapty auth login --region eu` or `ADAPTY_REGION=eu`; after a damag
 | `product-offers create`  | `--app`, `--product`, `--title`, `--type` (`promotional` / `win_back`), at least one of `--ios-offer-id` / `--android-offer-id` |
 | `product-offers update <offer_id>` | `--app`, and at least one of `--title`, `--type`, `--ios-offer-id`, `--android-offer-id`, `--clear-ios-offer-id`, `--clear-android-offer-id` |
 | `product-offers push`    | `--app`, `--product`, `--store` (`app_store` / `play_store`), `--file <json>` (only the request body, `offer_type` in it; `-` for stdin); no `--type`; optional `--dry-run`, `--yes` |
+| `product-offers price-points` | `--app`, `--product`; then `--relative-price <share>` (with or without `--region`), or `--region <code>` (repeat) with `--price <target>` or `--min-price` and `--max-price`; optional `--billing-plan monthly`; or `--file <json>` (the request body) |
 
 `win_back` offers are App Store only: a Google Play id exits 2, also on an `update` to `win_back` that keeps a stored Google Play side (clear it with `--clear-android-offer-id`). `update` reads the offer and sends it back whole: what you leave out is kept, a dashboard edit made in between is overwritten, clearing the last store side exits 2, and introductory offers are read-only. An offer with a store side other than `app_store` / `play_store` exits 2: the write would delete that side, so edit it in the dashboard. A product the app does not have answers 404 `adapty_product_does_not_exist`. There is no delete: offers are deleted in the dashboard. `products get` and `products list` show `offers_count`.
 
 `product-offers push` creates the offer in the real store account (an App Store promotional, win-back or introductory offer, or a Google Play base-plan offer) and writes its Adapty offer. The `--file` body has `offer_type`, `store_offer_id`, `title`, `reference_name` (App Store), optional `offer_id` (an Adapty offer to add this store to), the terms of the store and `rows`, one store price per region in the row shape of `product-prices set` (`region_code`, `app_store_currency`, `app_store_price`, `play_store_currency`, `play_store_price`; no price for a free offer). `app_store` terms: `offer_mode` (`free_trial`, `pay_as_you_go`, `pay_up_front`), `duration` (one period; for `pay_up_front` the whole offer; `three_days` to `one_year`, e.g. `one_month`), `number_of_periods` (above 1 only for pay as you go) and, for a win-back offer only, `win_back`: `paid_subscription_duration_in_months`, `time_since_last_subscribed_in_months` (`minimum`, `maximum`; Apple takes a minimum below the maximum and a maximum from 2 to 24 and refuses the push otherwise), optional `wait_between_offers_in_months`, `priority` (`high` / `normal`), `start_date` and optional `end_date` (`YYYY-MM-DD`). `play_store` terms: `phases` (one or two, each `type` `free` / `price` / `relative_discount`, `duration` as an ISO 8601 period such as `P1M`, `recurrence_count`, and `relative_discount` for that type, `0.5` is 50% off; a `price` phase takes the `play_store_price` of each row), `eligibility` (`new_customer` / `upgrade` / `developer_determined`) and optional `tags`. A row holds only the price and currency of the pushed store: a row taken from the price preview of `product-prices set` loses the other store's price and currency first (the preview error `terms_of_the_other_store`, exit 4). The app, the product and the store come only from `--app`, `--product` and `--store`; the file goes to the server as given, and a key the request does not take (`app_id`, `product_id` or `store` among them) is the server's request validation error, exit 4. Each App Store promotional offer needs a `reference_name` not used before, also not by a deleted offer: Apple keeps the name reserved and refuses the push, and the preview cannot see it. It always previews first: each region with its store price and App Store price point, the store offers with the same offer id or reference name, and the errors. A preview with errors exits 4 with the first error code (`price_is_not_a_price_point`, `offer_price_not_below_subscription_price`, `store_offer_has_other_terms`, ...) and pushes nothing; `--dry-run` prints the preview and pushes nothing. Then it asks: `--yes`, else exit 6 without a terminal. It pushes also when the store already has the equal offer: the answer counts it as `skipped`. The answer has `offer` (the Adapty offer, null when the store refused the offer or a failure row `deadline_exceeded` or `store_timeout` left it unfinished) and `store_result` (`created`, `skipped`, `failed`, `failures` with `region_code`, `error_code`, `message`); the App Store counts territories, Google Play counts the offer as one. `failed` above 0 prints the answer and exits 4 with the code of the first failure, with the answer and `error_code` in the `--json` output. Each push has a time limit on the server and the CLI does not retry: `deadline_exceeded` (not started in time) or `store_timeout` (no store answer in time) can come from any push, introductory, promotional, win-back or Google Play, either as a failure row (an introductory territory, a Google Play activate, or a create that reached its timeout), after which `offer` null does not mean that the store took nothing, or as a 424 refusal with nothing written (a read, or a write that cannot start). In both cases run the same command again with the same file, the same `store_offer_id` and `reference_name`, never new ones: it skips an equal offer, activates a Google Play draft and creates only what is missing. A win-back `end_date` is the first day on which the offer is no longer available. The push activates a Google Play offer at once, and an active Google Play offer cannot be deleted, only deactivated.
+
+`product-offers price-points` prices an App Store offer before the push and writes nothing: the push takes only an exact Apple price point of each territory, so never guess a price and preview again. `--relative-price 0.5` takes half of the current subscription price of each territory as the target and, with no `--region`, prices every territory where the subscription has a price; `--region DE --price 4.99` takes the target in the App Store currency of the region; `--region JP --min-price 500 --max-price 900` lists every price point of the range. Each region gets the highest price point at or below its target (`price`), the next one above (`next_price`) and its `subscription_price`. The answer `rows` (`region_code`, `app_store_currency`, `app_store_price`) are push rows: put them into the push file as they are and preview the push once; the read does not check the offer price against the subscription price for the periods the offer pays for, the push preview does. `--billing-plan monthly` reads the prices of the monthly plan with a 12-month commitment. A region the push would refuse gets the push error code and no row (`invalid_region_code`, `duplicate_region`, `billing_plan_not_available`, `subscription_has_no_price_in_region`, `currency_mismatch`, `no_price_point_at_or_below` when the target is below the lowest price point, or `price_range_too_wide` for a range of more than 100 price points): the answer is printed whole and the command exits 4 with the first code. A read stopped by a time limit is a 424 `app_store_read_error`: run the same command again. `--file` sends a request body (`rows`, `relative_price`, `billing_plan_type`) as given instead of the flags.
 
 `app_store.billing_plan_type` picks the billing plan of an App Store promotional, win-back or introductory offer: `monthly` is Apple's monthly plan with a 12-month commitment of a 1-year subscription; left out or `null` (the default) is the plan paid up front, the same request as before the field existed. Any other value (for example `upfront` or `MONTHLY`) is the server's request validation error, exit 4. Set up the monthly plan in App Store Connect first: the push does not create it, and Apple never sells it in the United States or Singapore. A `monthly` offer applies only where a paywall or flow puts the offer on the monthly plan row of the product. The CLI has no flag for it: the field goes to the preview and the push as given in the file.
 
@@ -78,8 +84,12 @@ An introductory offer (`offer_type` `introductory`, App Store only) has no `stor
 | `paywalls create`                    | `--app`, `--title`, exactly one of `--products` (JSON list `[{"product_id": ...}]`, with optional `offer_id`, `fallback_offer_id`, `billing_plan_id`) and the deprecated `--product-id` (repeatable; no offer, no billing plan); optional `--remote-configs`, `--use-paywall-builder-v4`, `--screenshot-id`, `--builder-screenshot-id`, `--web-purchase-url` (`null` clears) |
 | `paywalls update <paywall_id>`       | `--app`, then either `--file <path\|->` (the body of `paywalls get --json`) or every field flag: `--title`, `--products` (or the deprecated `--product-id`), `--remote-configs`, `--use-paywall-builder-v4`/`--no-use-paywall-builder-v4`, `--screenshot-id`, `--builder-screenshot-id`, `--web-purchase-url`. A missing field is refused (exit 2), never reset; `--file` and a field flag cannot be mixed; a write replaces the whole remote config list |
 | `paywalls placements <paywall_id>`   | `--app` — lists placements that currently use this paywall (slim summary; no `audiences`) |
+| `paywalls archive <paywall_id>`      | `--app`; `--yes`                |
+| `paywalls restore <paywall_id>`      | `--app`; no `--yes`: it does not ask |
 
 **`paywalls list` and `paywalls get` show the read-only `kind`**: `custom` when the paywall uses no legacy Paywall Builder, `legacy_builder` when it is set to use one. `kind` follows the builder setting, not a saved layout, and names no builder version. The server checks the `--kind` value and answers a wrong one with the valid ones. `update --file` sends `kind` as it is in the file and the server ignores it; an update sets the older builder flag to false, so a paywall with only the older builder flag shows `kind: custom` after it. Use `paywalls placements` for the placements that use a paywall now, and `paywalls metrics get` for its traffic in a period.
+
+**Archive and restore.** `paywalls archive` moves a paywall to the archive and prints its id (`--json`: `{"id": "<paywall_id>", "deleted": true}`). The server refuses a paywall that a live placement, a live, draft or completed A/B test or an active flow uses: the error has the server message, and with `--json` it has the A/B tests and placements that use the paywall in `error.data` (`ab_tests`, `placements`). An A/B test entry has `ab_test_id`, `title` and `state`; a placement entry has its ids under `placement` (`placement.placement_id`, `placement.developer_id`). Remove the uses, then ask again. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `paywalls restore` brings the paywall back and does not ask: it makes nothing unavailable. A paywall of an active flow is refused both ways.
 
 ## A/B tests
 
@@ -193,6 +203,9 @@ An item without `hypothesis_id` gets a new one, printed to stderr before the req
 | `placements get <placement_id>`   | `--app`                                           |
 | `placements create`               | `--app`, `--title`, `--developer-id`, exactly one of `--audiences` or `--paywall-id` (deprecated) |
 | `placements update <placement_id>` | `--app`, `--title`, `--developer-id`, exactly one of `--audiences` or `--paywall-id` (deprecated) |
+| `placements delete <placement_id>` | `--app`; `--yes`                                  |
+
+**Delete.** `placements delete` deletes a placement for good and prints its id (`--json`: `{"id": "<placement_id>", "deleted": true}`). The SDK stops returning it: an app version that requests it by its developer ID gets an error or its fallback, and SDK answers can stay in caches for up to 20 minutes. Delete a placement only after the person says that no released app version requests it. The server refuses a placement with a cross-placement A/B test. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`.
 
 **`--audiences` JSON shape** — array of entries, each with an explicit `content_type`:
 - Paywall: `{content_type: "paywall", segment_ids: string[], paywall_id: string, priority: number}`
@@ -362,10 +375,24 @@ adapty flows duplicate FLOW_UUID --app SOURCE_APP_UUID --to-app TARGET_APP_UUID 
 - **Dashboard words.** "Duplicate as draft" is `restore`; "Duplicate as new flow" and "Duplicate flow" are
   `duplicate`; "Duplicate to another app" is `duplicate --to-app`.
 - **Errors** (exit 4, the server text, then the next step): `flow_config_conflict` (somebody changed the draft:
-  list the versions again and retry), `flow_publishing` (wait until the publish ends), `flow_archived` (restore the
-  flow from the archive in the dashboard first; list and view still work), `flow_draft_exists`,
+  list the versions again and retry), `flow_publishing` (wait until the publish ends), `flow_archived` (bring the
+  flow back with `flows restore` first; list and view still work), `flow_draft_exists`,
   `flow_version_already_draft`, `flow_version_products_deleted`, `flow_version_not_found`, `flow_not_found`. In
   `--json` the error has `error_code` and, for the first three and `target_app_is_source_app`, `hint`.
+
+## Flow archive
+
+| Command | Required flags |
+|---|---|
+| `flows archive <flow_id>` | `--app`; `--yes` |
+| `flows restore <flow_id>` | `--app`; no `--yes`: it does not ask |
+
+```bash
+adapty flows archive --app APP_UUID FLOW_UUID --yes
+adapty flows restore --app APP_UUID FLOW_UUID --json
+```
+
+`flows archive` moves a flow to the archive and prints it with `status`. The server refuses a flow that a live, draft or completed A/B test uses: the error has the server message, and with `--json` it has those tests in `error.data.ab_tests` (each with `ab_test_id`, `title` and `state`). It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `flows restore` brings an archived flow back and does not ask: it makes nothing unavailable. A flow that was published before keeps its published version; a flow never published is a draft again. A flow that is not archived comes back as it is.
 
 ## Segments
 
@@ -375,6 +402,7 @@ adapty flows duplicate FLOW_UUID --app SOURCE_APP_UUID --to-app TARGET_APP_UUID 
 | `segments get <segment_id>`       | `--app`                                  |
 | `segments create`                 | `--app`, `--title`, `--filter` (repeatable) |
 | `segments update <segment_id>`    | `--app`, `--title`, `--filter` (repeatable) |
+| `segments delete <segment_id>`    | `--app`; `--yes`                         |
 
 `--filter` is `field:OPERATOR:value[,value...]` (e.g. `ip_country:IN:US`, `install_date:>=:2026-01-01`, `age:>:18`),
 `field:IS NULL` / `field:IS NOT NULL` with no value, or one JSON object `'{"field_name":"age","operator":">","value_list":[18]}'`
@@ -386,6 +414,8 @@ updated_at}`; `list` stays `{id, title, description}`. Segments from Apple Searc
 keywords: `adapty asa segments create` (see `docs/agent/asa-management.md`), which resolves the Apple ids and uses
 the dashboard's `[ASA] ...` naming.
 
+`segments delete` deletes the segment and its audiences, and its filters for good: there is no restore. The server refuses a segment in use, with one code for each use: `segment_used_in_active_placements`, `segment_used_in_active_ab_tests`, `segment_used_in_retention_audiences` (400); an unknown segment is 404 `segment_does_not_exist`. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `--json` prints `{"id": "<segment_id>", "deleted": true}`.
+
 ## Access Levels
 
 | Command                                    | Required flags           |
@@ -394,6 +424,9 @@ the dashboard's `[ASA] ...` naming.
 | `access-levels get <access_level_id>`      | `--app`                  |
 | `access-levels create`                     | `--app`, `--sdk-id`, `--title` |
 | `access-levels update <access_level_id>`   | `--app`, `--title`       |
+| `access-levels delete <access_level_id>`   | `--app`; `--yes`         |
+
+`access-levels delete` deletes the access level; to bring it back, create an access level with the same SDK ID. The server refuses the default level, the level with SDK ID `premium` and a level that a product uses, all with 400 `remove_default_paid_access_level_error` and a message that says which. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `--json` prints `{"id": "<access_level_id>", "deleted": true}`.
 
 ## Fallbacks
 

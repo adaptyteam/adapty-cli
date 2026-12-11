@@ -720,3 +720,122 @@ describe('product-offers push', () => {
         });
     });
 });
+
+describe('product-offers price-points', () => {
+    const PATH = `/apps/${TEST_APP_ID}/products/${PRODUCT_ID}/offers/push/app_store/price-points/`;
+    const TARGET = `--app ${TEST_APP_ID} --product ${PRODUCT_ID}`;
+
+    const REGION_DE = {
+        currency: 'EUR', next_price: 5.49, price: 4.99, prices: [], region_code: 'DE', subscription_price: 9.99,
+        target_price: 4.995, territory: 'DEU',
+    };
+
+    const ANSWER = {
+        errors: [],
+        regions: [REGION_DE],
+        rows: [{ app_store_currency: 'EUR', app_store_price: 4.99, play_store_currency: null, play_store_price: null, region_code: 'DE', region_name: '' }],
+    };
+
+    let fetchStub: sinon.SinonStub;
+    const dirs: string[] = [];
+
+    const bodyOf = (callIndex: number): unknown => JSON.parse(requestOf(fetchStub, callIndex).body ?? '');
+
+    const runJson = async (args: string): Promise<{ exit: unknown; json: Record<string, unknown> }> => {
+        process.exitCode = undefined;
+
+        const { stdout } = await runCommand(args);
+        const exit = process.exitCode;
+
+        process.exitCode = undefined;
+
+        return { exit, json: JSON.parse(stdout) as Record<string, unknown> };
+    };
+
+    beforeEach(() => {
+        process.env.ADAPTY_TOKEN = 'test-token';
+    });
+
+    afterEach(() => {
+        restoreFetch(fetchStub);
+        delete process.env.ADAPTY_TOKEN;
+        process.exitCode = undefined;
+
+        for (const dir of dirs.splice(0)) {
+            rmSync(dir, { force: true, recursive: true });
+        }
+    });
+
+    for (const { args, body, name } of [
+        { args: '--relative-price 0.5', body: { relative_price: 0.5 }, name: 'a relative price for every territory' },
+        {
+            args: '--region DE --region FR --price 4.99',
+            body: { rows: [{ app_store_price: 4.99, region_code: 'DE' }, { app_store_price: 4.99, region_code: 'FR' }] },
+            name: 'a target in each region',
+        },
+        {
+            args: '--region JP --min-price 500 --max-price 900',
+            body: { rows: [{ max_price: 900, min_price: 500, region_code: 'JP' }] },
+            name: 'a range',
+        },
+        {
+            args: '--region DE --relative-price 0.5 --billing-plan monthly',
+            body: { billing_plan_type: 'monthly', relative_price: 0.5, rows: [{ region_code: 'DE' }] },
+            name: 'the monthly plan',
+        },
+    ]) {
+        it(`sends ${name} in the server body shape and prints the answer as given under --json`, async () => {
+            fetchStub = mockFetch([ANSWER]);
+
+            const { exit, json } = await runJson(`product-offers price-points ${TARGET} ${args} --json`);
+
+            expect(requestOf(fetchStub, 0).method).to.equal('POST');
+            expect(requestOf(fetchStub, 0).url).to.contain(PATH);
+            expect(bodyOf(0)).to.deep.equal(body);
+            expect(exit).to.equal(undefined);
+            expect(json).to.deep.equal(ANSWER);
+        });
+    }
+
+    it('--file sends the request body as given', async () => {
+        fetchStub = mockFetch([ANSWER]);
+        const dir = mkdtempSync(join(tmpdir(), 'price-points-'));
+        dirs.push(dir);
+        const file = join(dir, 'body.json');
+        const sent = { rows: [{ app_store_currency: 'EUR', app_store_price: 4.5, region_code: 'DE' }], unknown_key: 1 };
+        writeFileSync(file, JSON.stringify(sent));
+
+        await runCommand(`product-offers price-points ${TARGET} --file ${file}`);
+
+        expect(bodyOf(0)).to.deep.equal(sent);
+    });
+
+    it('prints each region with its target, price point and the next one', async () => {
+        fetchStub = mockFetch([ANSWER]);
+
+        const { stdout } = await runCommand(`product-offers price-points ${TARGET} --relative-price 0.5`);
+
+        expect(stdout).to.match(/DE\s+DEU\s+EUR\s+9\.99\s+4\.995\s+4\.99\s+5\.49/);
+    });
+
+    it('a region error prints the whole answer, then exits 4 with the first error code', async () => {
+        const below = { error_code: 'no_price_point_at_or_below', message: '10 is below the lowest price point 50 of this region.', region_code: 'JP' };
+        const region = { ...REGION_DE, next_price: 50, price: null, region_code: 'JP', target_price: 10, territory: 'JPN' };
+        fetchStub = mockFetch([{ ...ANSWER, errors: [below], regions: [REGION_DE, region] }]);
+
+        const { exit, json } = await runJson(`product-offers price-points ${TARGET} --relative-price 0.5 --json`);
+
+        expect(exit).to.equal(exitCode.api);
+        expect(json).to.deep.include({ error_code: 'no_price_point_at_or_below', rows: ANSWER.rows });
+        expect((json.regions as unknown[]).length).to.equal(2);
+    });
+
+    it('--file with a body flag is a usage error and sends nothing', async () => {
+        fetchStub = mockFetch([ANSWER]);
+
+        const { error } = await runCommand(`product-offers price-points ${TARGET} --file body.json --relative-price 0.5`);
+
+        expect(error?.message).to.contain('--relative-price');
+        expect(fetchStub.callCount).to.equal(0);
+    });
+});

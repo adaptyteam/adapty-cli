@@ -56,7 +56,7 @@ Everything here would be the same for any HTTP API.
 ## sdk/adapty
 
 The Developer API assembled on top of core. `createAdapty(options)` builds one transport and hangs
-resources off it (`abTests`, `apps`, `auth`, `accessLevels`, `analytics`, `fallbacks`, `feedback`, `flows`, `fonts`, `hypotheses`, `migrations`, `placements`, `productGroups`, `productOffers`, `productPrices`, `products`, `refundSaver`, `virtualCurrencies`).
+resources off it (`abTests`, `apps`, `auth`, `accessLevels`, `analytics`, `fallbacks`, `feedback`, `flows`, `fonts`, `hypotheses`, `migrations`, `placements`, `productGroups`, `productOffers`, `productPrices`, `products`, `refundSaver`, `segments`, `virtualCurrencies`).
 
 A resource owns everything about its entity: paths, request/response shapes, and its business
 rules as pure functions returning `Issue[]`. Rules return lists instead of throwing, so a table
@@ -96,7 +96,8 @@ before the write. `products` does the same for its update, and `product-prices` 
 decides on the preview (`decideSave`) and saves the rows of the preview answer. `product-offers` `push.ts` is the push of
 an offer into the store, the same preview then write: the request body is the server's shape and goes out as given (every
 rule on the offer and its prices is the server's), and only the store, a part of the path, is checked here. The app,
-the product and the store come only from required flags (`product-prices set` also requires `--app` and `--product`,
+the product and the store come only from required flags. `price-points.ts` is the read of the App Store price points for the
+rows of that push: its body goes out as given too, and its rows go into the push file unchanged (`product-prices set` also requires `--app` and `--product`,
 `products push` also requires `--app` and `--store`), so no value has two sources; the command adds no text of its own
 to a failure row of the answer.
 
@@ -125,8 +126,12 @@ command mints a UUID v4 when none is given and prints it to stderr before the se
 first answer. No write is retried. The ledger lists page by cursor
 (`cursorPageFlags` in `cli/input/pagination.ts`), one page for each call.
 
-`flows`, `paywalls` and `placements` hold only `metrics` (`list`, `get` and `values`) for now (`flows` also holds `funnel`, below): the other operations of
-these entities still live in the old stack and move into the resource when their topic is ported. What the three
+`flows`, `paywalls` and `placements` hold only `metrics` (`list`, `get` and `values`) for now (`flows` also holds `funnel`, below),
+and the writes that take an object away: `flows.archive` and `restore`, `paywalls.archive` and `restore`, and
+`placements.delete`. `flows.archive` and the two restores answer with the object read back. `paywalls.archive`,
+`placements.delete`, `products.delete`, `segments.delete` (the only operation of `segments.ts`) and
+`accessLevels.delete` answer `{ id, deleted: true }` (`Deletion` in `deletion.ts`). The other operations of these entities still live in the old stack
+and move into the resource when their topic is ported. What the three
 share sits beside them, like `pagination.ts`: `metrics.ts` has the input shape, the request body (only the keys the
 caller set), the timezone header and the answer types (27 metrics on a flow tree, 21 on a paywall tree, which has no `level` on its nodes). The server owns every value list (`based_on`, `period_unit`,
 `date_type`, `segmentation_by`, the placement `type`), so the sdk checks only that a day range has both ends. `--based-on` (every `get` command) and `--date-type` (`flows metrics get` and `paywalls metrics get`) are required flags, which oclif checks; the rest (a flow placement range needs `date_type`; a paywall or paywall placement needs a day range) is the server's 400. The two
@@ -236,9 +241,9 @@ text or JSON.
   error kind fails to compile until it is given a message and an exit code.
 - `input/` — flags and args that several commands or products take, one module per concern: the
   app id UUID as a positional and as `--app` (`appIdArg`, `appIdFlag` in `input/app.ts`),
-  pagination (`input/pagination.ts`), the migration id, the product and offer ids (`input/product.ts`,
-  `input/offer.ts`) on the UUID parser of `input/uuid.ts`, the A/B test arms, audience and stop flags
-  (`input/ab-tests.ts`), the hypothesis id, list filters, accept flags and create file (`input/hypotheses.ts`), the `--yes` flag with the one confirmation of an action that cannot be undone
+  pagination (`input/pagination.ts`), the migration id, the product, offer, segment and access level ids (`input/product.ts`,
+  `input/offer.ts`, `input/segment.ts`, `input/access-level.ts`) on the UUID parser of `input/uuid.ts`, the A/B test arms, audience and stop flags
+  (`input/ab-tests.ts`), the hypothesis id, list filters, accept flags and create file (`input/hypotheses.ts`), the `--yes` flag with the one confirmation of an action that cannot be undone or takes an object away
   (`input/confirm.ts`) and the one-answer prompt it stands on (`input/prompt.ts`); and the one place flag
   names meet sdk field names. Legacy commands take `--app` from `input/app.ts` too. What attribution and analytics share:
   the date parser and the day-range flag factory that takes the time-zone text (`input/period.ts`), and
@@ -366,7 +371,7 @@ resolve `../../base/adapty` to its index automatically. See
 | 3 | auth — no token, expired, or authorization refused |
 | 4 | api — the server rejected a well-formed request |
 | 5 | network — no whole answer came: the server was not reached, or the connection broke before the end of the answer body (a write can have gone through) |
-| 6 | confirm — nothing was done: the action cannot be undone and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
+| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `products delete`, `segments delete`, `access-levels delete`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
 | 130 | cancelled — Ctrl+C (128 + SIGINT) |
 
 ### The `--json` contract
@@ -407,7 +412,8 @@ use. Global flags belong to the base command; shared subsets stay composable obj
 The pre-sdk stack (`src/lib` + the commands written against it) is still there and still serves
 most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `attribution`, `auth`, `fallbacks`, `feedback`, `flows duplicate`, `flows funnel`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
 `paywalls metrics`, `placements metrics`, `product-groups`, `product-offers`, `product-prices`, `products create|get|update|push`, `refund-saver`,
-`skills` and `virtual-currencies`.
+`skills`, `virtual-currencies`, and the archive, restore and delete commands: `flows archive|restore`,
+`paywalls archive|restore`, `placements delete`, `products delete`, `segments delete` and `access-levels delete`.
 
 oclif discovers commands only under `src/commands`, so a migrated command keeps a one-line file
 there re-exporting the real class from `src/cli/commands`.
