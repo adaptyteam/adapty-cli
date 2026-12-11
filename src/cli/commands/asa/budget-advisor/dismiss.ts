@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Flags } from '@oclif/core';
 
 import { advisorDismissReasons, DISMISS_COMMENT_MAX, planDismiss, validateDismissInput } from '../../../../sdk/asa/index.js';
+import { ApiError } from '../../../../sdk/core/errors.js';
 import { assertValid } from '../../../../sdk/core/validation.js';
 import {
     AsaCommand,
@@ -16,7 +17,7 @@ import { CliError, exitCode } from '../../../errors.js';
 import { yesFlag } from '../../../input/confirm.js';
 import { canonicalUuidParser } from '../../../input/uuid.js';
 import { dismissCommand } from '../../../views/asa/budget-advisor/commands.js';
-import { describeDismissRefusal, dismissReport, dismissSummary } from '../../../views/asa/budget-advisor/writes.js';
+import { describeDismissRefusal, dismissReport, dismissSummary, withServerFailureNote } from '../../../views/asa/budget-advisor/writes.js';
 
 import type { AdvisorDetail, AdvisorRecommendation, DismissInput, DismissRefusal } from '../../../../sdk/asa/index.js';
 import type { DismissAsked } from '../../../views/asa/budget-advisor/writes.js';
@@ -147,10 +148,12 @@ export default class AsaBudgetAdvisorDismiss extends AsaCommand {
         }
 
         // Not logToStderr, which oclif silences under --json: a caller that loses the answer needs this command
-        process.stderr.write(`Sending with the idempotency key ${key}. If the answer is lost, repeat within ten minutes:\n  `
+        process.stderr.write(`Sending with the idempotency key ${key}. If no answer comes back at all, repeat within ten minutes:\n  `
             + `${dismissCommand(id, flags.reason, body.refreshed_at, { ...named, key, yes: true })}\n`);
 
-        const { answer, replayed } = await this.asa.budgetAdvisor.dismiss(id, body, key);
+        const { answer, replayed } = await this.asa.budgetAdvisor.dismiss(id, body, key).catch((error: unknown) => {
+            throw error instanceof ApiError && error.status >= 500 ? withServerFailureNote(error, id, 'dismissal') : error;
+        });
 
         this.render(answer, result => dismissReport(result, flags.reason, replayed));
 

@@ -12,6 +12,7 @@ import {
     receiverCurrency,
     usd,
 } from './format.js';
+import { attemptText, finishLines } from './writes.js';
 
 import type {
     AdvisorAction,
@@ -242,16 +243,32 @@ const hintLines = (detail: AdvisorDetail): string[] => {
 
     const decision = planApply(detail, { confirmed: false, insurance: false, repeat: false, seasonReturn: false });
 
-    // Without --yes: run, it shows the change and asks. An unfinished apply is named: the server finishes that one
+    // Without --yes: run, it shows the change and asks. An unfinished apply is named: the server finishes that one, at
+    // its own budgets, which may not be the recommended ones above
+    const continues = 'plan' in decision ? decision.plan.continues : undefined;
+
+    const recommended = recommendedVariant(recommendation);
+
+    const recommendedAfter = (role: string) => (role === 'donor' || recommendation.kind === 'add'
+        ? recommended?.daily_budget
+        : recommended?.receiver_daily_budget);
+
+    const differs = 'plan' in decision && decision.plan.legs.some(leg => leg.after !== recommendedAfter(leg.role));
+
+    const finish = 'plan' in decision && continues !== undefined
+        ? [`Unfinished apply ${attemptText(continues)}; the apply command below finishes it at its own budgets`
+            + `${differs ? ', not at the recommended ones above' : ''}:`, ...finishLines(recommendation, decision.plan)]
+        : [];
+
     const apply = 'plan' in decision
-        ? [`Apply: ${applyCommand(id, decision.plan.amount, recommendation.refreshed_at, { resume: decision.plan.continues?.action_id })}`]
+        ? [`Apply: ${applyCommand(id, decision.plan.amount, recommendation.refreshed_at, { resume: continues?.action_id })}`]
         : [];
 
     // A dismissal of a half-done apply ends it for good, so its command names that apply too
     const abandon = unfinishedApply(detail)?.action.action_id;
     const dismiss = `Dismiss: ${dismissCommand(id, '<reason>', recommendation.refreshed_at, { abandon })}`;
 
-    return ['', ...apply, ...(canDismiss(recommendation.status) ? [dismiss] : [])];
+    return ['', ...finish, ...apply, ...(canDismiss(recommendation.status) ? [dismiss] : [])];
 };
 
 /** The view of `get`: what the advice changes, why, the campaigns, what else manages them, and what came of it. */

@@ -1,5 +1,7 @@
+import { ApiError } from '../../../../sdk/core/errors.js';
+
 import { applyCommand, dismissCommand } from './commands.js';
-import { budgetChange, campaignLabel, describeLeg, describeManagers, receiverCurrency } from './format.js';
+import { budgetChange, campaignLabel, describeLeg, describeManagers, legLabel, receiverCurrency } from './format.js';
 
 import type {
     AdvisorAction,
@@ -13,6 +15,7 @@ import type {
     CardVersion,
     DismissPlan,
     DismissRefusal,
+    PlannedLeg,
 } from '../../../../sdk/asa/index.js';
 
 export type RuleFlags = { insurance: boolean; seasonReturn: boolean };
@@ -36,6 +39,50 @@ export const amountText = (recommendation: AdvisorRecommendation, amount: ApplyA
     return variant === undefined ? amount.variant_id : `${amount.variant_id} (${variant.daily_budget} ${recommendation.currency})`;
 };
 
+/** Cents times 1.4, rounded half to even as the server's quantize does: the ladder's ceiling. */
+const ladderCeiling = (before: string): string | undefined => {
+    const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(before);
+
+    if (match === null) {
+        return undefined;
+    }
+
+    const tenths = ((BigInt(match[1] ?? '0') * 100n) + BigInt((match[2] ?? '').padEnd(2, '0'))) * 14n;
+    const remainder = tenths % 10n;
+    const cents = (tenths / 10n) + (remainder > 5n || (remainder === 5n && (tenths / 10n) % 2n === 1n) ? 1n : 0n);
+
+    return `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`;
+};
+
+/**
+ * The insurance rules of a raise, as the server builds them for this campaign (budget_advisor_rule_recipe_build.py):
+ * under a client CPA target (the first campaign row's yardstick) the budget goes back on day 7 when the cost per
+ * install is above the target / 0.6 or there is no install; otherwise when the ROAS is below 0.6 of the company's
+ * (for advice judged against the app, the app's) 7-day ROAS; either with at least $100 spent. The ladder stops at 1.4
+ * times the budget before, so a raise that reaches it gets none.
+ */
+const insuranceText = (recommendation: AdvisorRecommendation, after: string | undefined): string => {
+    const [first] = recommendation.card.campaigns;
+    const yardstick = first?.yardstick;
+    const before = recommendation.daily_budget;
+    const currency = recommendation.currency;
+    const converted = currency === 'USD' ? '' : `, in ${currency} at the day's rate`;
+
+    const trigger = yardstick?.metric === 'cpa' && yardstick.value !== null
+        ? `its 7-day cost per install is above the CPA target / 0.6 (${(yardstick.value / 0.6).toFixed(2)} USD${converted}) `
+        + 'or it has no install'
+        : `its 7-day ROAS is below 0.6 of the ${first?.benchmark_source === 'app' ? 'app\'s' : 'company\'s'} 7-day ROAS`;
+
+    const ceiling = ladderCeiling(before);
+
+    const ladder = ceiling !== undefined && after !== undefined && Number(after) < Number(ceiling)
+        ? `a ladder raises it 20% while it spends 90% of it three days running, up to ${ceiling} ${currency}`
+        : 'no ladder, since the raise reaches 1.4 times the budget';
+
+    return `the insurance rules: on day 7 the budget goes back to ${before} ${currency} if ${trigger}, with at least $100 `
+        + `spent; ${ladder}`;
+};
+
 const rulesText = ({ insurance, seasonReturn }: RuleFlags): string => {
     if (insurance) {
         return 'the insurance rules';
@@ -57,32 +104,52 @@ const resumedRulesText = (rules: RuleFlags): string =>
     + 'none), which the service does not show; only if it asked for none does it create '
     + `${rulesText(rules)}, as asked here. The answer lists the rules created.`;
 
-/** The change an apply makes: the summary of its confirmation. */
+const LEG_STATES: Record<PlannedLeg['state'], string> = {
+    applied: 'already changed; the apply checks it is still there',
+    to_do: 'still to do',
+    unknown: 'Apple\'s answer was lost, so it may have changed; the apply reads it at Apple',
+};
+
+/** The budgets of an apply that finishes another, each with what is already done and what is still to do. */
+export const finishLines = (recommendation: AdvisorRecommendation, plan: ApplyPlan): string[] =>
+    plan.legs.map((leg) => {
+        const label = leg.campaign_internal_id === null ? 'the receiver' : legLabel(recommendation, leg.campaign_internal_id);
+
+        return `  ${label}, ${leg.role}: ${leg.before ?? '?'} -> ${leg.after ?? '?'} ${leg.currency}: ${LEG_STATES[leg.state]}`;
+    });
+
+/** The change an apply makes: the summary of its confirmation, from the budgets the plan sets. */
 export const applySummary = (recommendation: AdvisorRecommendation, plan: ApplyPlan, rules: RuleFlags): string => {
-    const { card, currency } = recommendation;
-    const { amount, continues } = plan;
-    const campaign = campaignLabel(card, recommendation.campaign_external_id);
-    const variant = 'variant_id' in amount ? recommendation.variants.find(item => item.variant_id === amount.variant_id) : undefined;
-    const after = 'daily_budget' in amount ? amount.daily_budget : (variant?.daily_budget ?? '?');
-    const prefix = continues === undefined ? 'Apply' : `Finish the unfinished apply ${attemptText(continues)} of`;
+    const { continues, legs } = plan;
+    const what = recommendation.kind === 'move' ? 'move' : 'raise';
 
-    if (recommendation.kind === 'move') {
-        const receiver = campaignLabel(card, recommendation.receiver_campaign_external_id);
-        const target = variant?.receiver_daily_budget;
+    if (continues !== undefined) {
+        const rulesLine = recommendation.kind === 'move' ? [] : [resumedRulesText(rules)];
 
-        const receiverAfter = target === null || target === undefined
-            ? 'its budget plus what the first one frees'
-            : `${target} ${receiverCurrency(recommendation)}`;
-
-        return `${prefix} the budget advisor move in Apple Ads: ${campaign} ${recommendation.daily_budget} -> ${after} ${currency}, `
-            + `then ${receiver} ${recommendation.receiver_daily_budget ?? '?'} ${receiverCurrency(recommendation)} -> ${receiverAfter}`
-            + (continues === undefined ? '' : '. The server finishes it at that budget.');
+        return [
+            `Finish the unfinished apply ${attemptText(continues)} of the budget advisor ${what} in Apple Ads, at its own budgets:`,
+            ...finishLines(recommendation, plan),
+            ...rulesLine,
+        ].join('\n');
     }
 
-    const raise = `${prefix} the budget advisor raise in Apple Ads: ${campaign} daily budget ${recommendation.daily_budget} -> `
-        + `${after} ${currency} (${budgetChange(recommendation.daily_budget, after)})`;
+    const [first, second] = legs;
+    const campaign = campaignLabel(recommendation.card, recommendation.campaign_external_id);
+    const after = first?.after ?? '?';
 
-    return continues === undefined ? `${raise}, with ${rulesText(rules)}` : `${raise}. ${resumedRulesText(rules)}`;
+    if (recommendation.kind === 'move') {
+        const receiver = campaignLabel(recommendation.card, recommendation.receiver_campaign_external_id);
+        const currency = second?.currency ?? receiverCurrency(recommendation);
+        const receiverAfter = second?.after === undefined ? 'its budget plus what the first one frees' : `${second.after} ${currency}`;
+
+        return `Apply the budget advisor move in Apple Ads: ${campaign} ${recommendation.daily_budget} -> ${after} `
+            + `${recommendation.currency}, then ${receiver} ${second?.before ?? '?'} ${currency} -> ${receiverAfter}`;
+    }
+
+    const asked = rules.insurance ? insuranceText(recommendation, first?.after) : rulesText(rules);
+
+    return `Apply the budget advisor raise in Apple Ads: ${campaign} daily budget ${recommendation.daily_budget} -> `
+        + `${after} ${recommendation.currency} (${budgetChange(recommendation.daily_budget, after)}), with ${asked}`;
 };
 
 /** The command that confirms a plan of this card, as it is now. */
@@ -200,6 +267,31 @@ export const describeApplyRefusal = (detail: AdvisorDetail, refusal: ApplyRefusa
         }
     }
 };
+
+/**
+ * A server failure (5xx) of a write is not a refusal: Apple may already have a new budget, and the service keeps no
+ * record of the call's key after it, so a repeat under the key runs the write again. The card says what happened.
+ */
+export const serverFailureNote = (recommendationId: string, write: 'apply' | 'dismissal'): string => {
+    const done = write === 'apply'
+        ? 'The apply may have changed a budget in Apple Ads before it failed'
+        : 'The dismissal may have been made';
+
+    return `${done}, and the service keeps no record of this call, so do not repeat the command: a repeat runs it again. `
+        + `Read the recommendation first: adapty asa budget-advisor get ${recommendationId} (and adapty asa budget-advisor `
+        + 'journal); if it shows an unfinished apply, it names what changed and what did not, and the apply command that '
+        + 'finishes it.';
+};
+
+/** The service's 5xx with the note above: the same code and status, so callers still tell it by them. */
+export const withServerFailureNote = (error: ApiError, recommendationId: string, write: 'apply' | 'dismissal'): ApiError =>
+    new ApiError({
+        code: error.code,
+        details: error.details,
+        message: `${error.message}. ${serverFailureNote(recommendationId, write)}`,
+        retryAfterMs: error.retryAfterMs,
+        status: error.status,
+    });
 
 /** The lines of an apply's answer. */
 export const applyReport = (result: AdvisorApplyResult, replayed: boolean): string => {

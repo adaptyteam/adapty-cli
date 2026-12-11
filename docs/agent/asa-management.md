@@ -561,8 +561,12 @@ refuses a body whose version is not the card's (409), so nothing is applied that
   (`budget_advisor_campaign_managed_error`), or for rule flags on a move (`budget_advisor_rules_not_allowed_error`).
   When the advice names no single variant and none is given, it exits 2.
 - `--daily-budget` is the new budget of the campaign of the advice (for a move, the donor; the receiver gets the
-  spend that frees, which the server works out): a raise must stay above the current budget and at most double it, a
-  donor must stay below its budget and keep at least half (`422 budget_advisor_daily_budget_out_of_bounds_error`).
+  spend that frees): a raise must stay above the current budget and at most double it, a donor must stay below its
+  budget and keep at least half (`422 budget_advisor_daily_budget_out_of_bounds_error`). The preview of a move with an
+  own amount shows the receiver's new budget as the server works it out: the donor's daily spend S is the `move`
+  variant's donor budget / 0.8, the donor spends at most its budget B, so an own amount X frees min(S, B) − X (never
+  below zero), added to the receiver's budget and rounded to the cent half to even (80 → 72 with S = 80 gives the
+  receiver 50 → 58).
   A raise above +40% gets the warning `above_step_max`: the command calls it applied only when Apple took the leg that
   receives it, not applied when Apple refused it, and not known when Apple's answer was lost.
 - **Unfinished apply.** When the last apply is unfinished (status `partial` or `applying`: a leg applied or with a
@@ -573,7 +577,10 @@ refuses a body whose version is not the card's (409), so nothing is applied that
   `--resume <action_id>`. A confirmed new apply (`--yes` without `--resume`) over an unfinished apply is not sent:
   exit 4, `budget_advisor_apply_unfinished_error`, `error.data.unfinished_action_id`, with the preview of the finish
   and its command; show it to the user. `--resume` naming an apply that is no longer the unfinished one exits 4
-  (`budget_advisor_recommendation_not_open_error`) with what the card would do now. The amount of a finish is
+  (`budget_advisor_recommendation_not_open_error`) with what the card would do now. A finish sets the budgets of the
+  apply it finishes, not the recommended ones: `get`, the preview and the refusals list each campaign of that apply
+  from `last_action.legs`, before → after, with what is already changed (checked to still be there), what has a lost
+  answer (read at Apple) and what is still to do. The amount of a finish is
   compared by value, as on the server: `--daily-budget 120.00` finishes a `step_20` that sets 120; another amount
   exits 4 (`budget_advisor_apply_unfinished_error`). A card that is `partial` or `applying` but names no apply of its
   campaign in `last_action` is not applied at all: exit 4, `unfinished_apply_unknown`, nothing sent, since the server
@@ -612,8 +619,12 @@ legs, each with its `outcome`), `errors`, `warnings` and `rules`.
   changed in Apple Ads since the advice (the advice closes as `budget_changed`), another tool manages the budget, or
   its last apply is unfinished at another budget (the message names it: finish it at that budget).
 - 422: not applicable, a variant not offered, an own amount out of bounds, or rules that are not allowed.
-- 503 (Apple did not answer) and 504 (the apply ran out of time): a write may have landed; a later apply checks
-  Apple and finishes it.
+- 503 (Apple did not answer), 504 (the apply ran out of time) and any other 5xx: not a refusal. A budget may already
+  have changed (for a move, the donor's), and the service keeps no record of the call's key after a 5xx, so a repeat
+  under the key runs the apply again. The message says so: do not repeat; read `get` and `journal` first, show the
+  user the unfinished apply if there is one (what changed, what did not), and finish it with the command `get` prints
+  only after their yes. The same holds for a dismissal. A lost answer with no status (exit 5) is the other case: the
+  printed repeat command with its key.
 
 Every refusal of the service exits 4 with its `error_code`; no token or no access exits 3, a lost answer exits 5.
 
@@ -635,9 +646,12 @@ Apply or dismiss on the day it is listed.
 most one of them. In a company that restricts organization access for any account the CLI cannot set either (set
 them from the dashboard there). Each has its own conditions; a refusal is `422 budget_advisor_rules_not_allowed_error`.
 
+- The preview names the insurance rule of the chosen campaign (CPA target or ROAS, the ladder's ceiling or no
+  ladder); show it to the user as printed.
 - `--insurance` creates, together with the raise, a rule that runs once on day 7 and sets the budget back when the
-  campaign's 7-day ROAS is below 0.6 of the average it was judged against (under a client CPA target: its cost per
-  install above the target / 0.6, or no install) with at least $100 spent, and a daily ladder that raises the budget
+  campaign's 7-day ROAS is below 0.6 of the company's 7-day ROAS (the app's, for advice judged against the app), or,
+  under a client CPA target, when its 7-day cost per install is above the target / 0.6 or it has no install; either
+  with at least $100 spent. A daily ladder raises the budget
   20% while it spends 90% of it three days running, up to 1.4 times the budget before the apply (no ladder after a
   raise of +40% or more). It needs a positive 7-day ROAS of the company, unless a client CPA target covers the
   campaign; a campaign whose account currency is not USD needs a fresh USD rate.

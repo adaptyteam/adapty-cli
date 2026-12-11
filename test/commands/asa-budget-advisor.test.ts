@@ -422,7 +422,7 @@ describe('asa budget-advisor', () => {
             const key = keyOf(fetchStub, 1);
 
             expect(key).to.match(/^[\da-f-]{36}$/);
-            expect(stderr).to.contain(`Sending with the idempotency key ${key}. If the answer is lost, repeat within ten minutes:`);
+            expect(stderr).to.contain(`Sending with the idempotency key ${key}. If no answer comes back at all, repeat within ten minutes:`);
             expect(stderr).to.contain(`adapty asa budget-advisor apply ${REC_ID} ${STEP_20} --idempotency-key ${key} --yes`);
             expect(stdout).to.contain('Applied in Apple Ads.');
             expect(stdout).to.contain('Generic US (123456789), receiver: 100.00 -> 120.00 USD, applied');
@@ -520,6 +520,40 @@ describe('asa budget-advisor', () => {
 
             expect(stdout).to.contain('Rules created: revert until 2026-12-08');
             expect(unwrap(stderr)).to.contain('The raise is above +40% of the budget before it: it is applied');
+        });
+
+        it('shows the budgets an own-amount move and the finish of a half-done one set, the same in get and the preview', async () => {
+            // The reviewer's case: the advice moves 80 -> 64 and 50 -> 66; the half-done apply 80 -> 72 and 50 -> 58
+            const move = { ...MOVE, receiver_daily_budget: '50.00', variants: [{ ...MOVE.variants[0], receiver_daily_budget: '66.00' }] };
+
+            const legs = [
+                { ...ACTION.legs[0], currency: 'EUR', daily_budget_after: '72.00', daily_budget_before: '80.00', role: 'donor' },
+                { ...ACTION.legs[0], campaign_internal_id: RECEIVER_UUID, currency: 'EUR', daily_budget_after: '58.00', daily_budget_before: '50.00', outcome: null, role: 'receiver' },
+            ];
+
+            const half = detail({ ...move, status: 'partial' }, {
+                last_action: { ...ACTION, kind: 'move', legs, receiver_campaign_internal_id: RECEIVER_UUID, status: 'partial', variant: 'custom' },
+            });
+
+            fetchStub = mockFetch([detail(move), half, half]);
+
+            const own = await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget 72.00 ${PIN} --json`);
+
+            expect(unwrap(own.stderr)).to.contain('Weak DE (222) 80.00 -> 72.00 EUR, then Strong DE (333) 50.00 EUR -> 58.00 EUR');
+
+            const { stdout } = await runCommand(`asa budget-advisor get ${REC_ID}`);
+            const finish = `apply ${REC_ID} --daily-budget 72.00 ${PIN} --resume ${ACTION.action_id}`;
+
+            expect(stdout).to.contain('Weak DE (222), donor: 80.00 -> 72.00 EUR: already changed; the apply checks it is still there');
+            expect(stdout).to.contain('Strong DE (333), receiver: 50.00 -> 58.00 EUR: still to do');
+            expect(stdout).to.contain(`Apply: adapty asa budget-advisor ${finish}`);
+
+            const preview = await runCommand(`asa budget-advisor ${finish} --json`);
+
+            expect(unwrap(preview.stderr)).to.contain('Weak DE (222), donor: 80.00 -> 72.00 EUR: already changed');
+            expect(unwrap(preview.stderr)).to.contain('Strong DE (333), receiver: 50.00 -> 58.00 EUR: still to do');
+            expect(unwrap(preview.stderr)).to.not.contain('66.00 EUR');
+            expect(wrote(fetchStub)).to.equal(false);
         });
 
         it('previews a move with both campaigns, each in its own currency', async () => {
@@ -811,6 +845,47 @@ describe('asa budget-advisor', () => {
 
             expect(error?.oclif?.exit).to.equal(4);
             expect(error?.message).to.contain('Refused: INVALID_DAILY_BUDGET. Nothing was changed and the recommendation stays open.');
+        });
+
+        it('does not offer a repeat after a 5xx of the write, and sends to the card and the journal first', async () => {
+            fetchStub = mockFetchSteps([
+                { body: detail(MOVE) },
+                { body: { errors: [{ error_code: 'apple_unavailable_error', message: 'Apple did not answer' }] }, status: 503 },
+                { body: detail(ADD) },
+                { body: { errors: [{ error_code: 'internal_error', message: 'Gateway timeout' }] }, status: 504 },
+            ]);
+
+            const apply = await runCommand(`asa budget-advisor apply ${REC_ID} --variant move ${PIN} --yes`);
+            const dismiss = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other ${PIN} --yes`);
+
+            expect(apply.error?.oclif?.exit).to.equal(4);
+
+            expect(unwrap(apply.error?.message ?? '')).to.contain('The apply may have changed a budget in Apple Ads before it failed, '
+                + 'and the service keeps no record of this call, so do not repeat the command: a repeat runs it again. Read the '
+                + `recommendation first: adapty asa budget-advisor get ${REC_ID}`);
+
+            expect(dismiss.error?.oclif?.exit).to.equal(4);
+            expect(unwrap(dismiss.error?.message ?? '')).to.contain('The dismissal may have been made');
+            expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, APPLY_PATH, READ_PATH, DISMISS_PATH]);
+        });
+
+        it('names the insurance rule of the chosen campaign: its CPA target or the ROAS, and the ladder when there is one', async () => {
+            const cpa = detail({ ...ADD, card: { ...ADD.card, campaigns: [{ ...ROW, yardstick: CPA_YARDSTICK }] } });
+            const app = detail({ ...ADD, card: { ...ADD.card, campaigns: [{ ...ROW, benchmark_source: 'app' }] } });
+
+            fetchStub = mockFetch([cpa, app]);
+
+            const byTarget = await runCommand(`asa budget-advisor apply ${REC_ID} ${STEP_20} --insurance --json`);
+            const byRoas = await runCommand(`asa budget-advisor apply ${REC_ID} --variant step_40 ${PIN} --insurance --json`);
+
+            expect(unwrap(byTarget.stderr)).to.contain('with the insurance rules: on day 7 the budget goes back to 100.00 USD if its '
+                + '7-day cost per install is above the CPA target / 0.6 (4.17 USD) or it has no install, with at least $100 spent; '
+                + 'a ladder raises it 20% while it spends 90% of it three days running, up to 140.00 USD');
+
+            expect(unwrap(byRoas.stderr)).to.contain('if its 7-day ROAS is below 0.6 of the app\'s 7-day ROAS, with at least $100 '
+                + 'spent; no ladder, since the raise reaches 1.4 times the budget');
+
+            expect(wrote(fetchStub)).to.equal(false);
         });
 
         it('prints the server refusal of a recommendation changed since it was read', async () => {

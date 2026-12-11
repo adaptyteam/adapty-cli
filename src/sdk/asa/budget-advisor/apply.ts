@@ -1,7 +1,8 @@
-import { isLiveStatus } from './model.js';
+import { cardRow, isLiveStatus } from './model.js';
+import { receiverBudgetAfter } from './move.js';
 import { sameVersion, validateVersion } from './version.js';
 
-import type { AdvisorAction, AdvisorDetail, AdvisorManager, AdvisorRecommendation, AdvisorVariant } from './model.js';
+import type { AdvisorAction, AdvisorDetail, AdvisorLeg, AdvisorManager, AdvisorRecommendation, AdvisorVariant } from './model.js';
 import type { CardVersion } from './version.js';
 import type { Issue } from '../../core/errors.js';
 
@@ -41,9 +42,26 @@ export type ApplyBody = ApplyAmount & {
     season_return?: true;
 };
 
+/**
+ * One budget the apply sets, as the server will: a new apply's from the card (a move's receiver by the server's own
+ * formula), a finish's from the legs of the apply it finishes. `state` is what is already done: an applied leg is
+ * checked to still be there, an unknown one is read at Apple, the others are sent.
+ */
+export type PlannedLeg = {
+    /** Undefined only for a receiver whose amounts the card does not carry. */
+    after: string | undefined;
+    before: null | string;
+    campaign_internal_id: null | string;
+    currency: string;
+    role: AdvisorLeg['role'];
+    state: 'applied' | 'to_do' | 'unknown';
+};
+
 export type ApplyPlan = {
     amount: ApplyAmount;
     body: ApplyBody;
+    /** The budgets this apply sets: the operation the person confirms. */
+    legs: PlannedLeg[];
     /**
      * The unfinished apply this one finishes. The server finishes it at its own budget and with the rule set it asked
      * for, which the service does not show; when it asked for none, with the one this body asks.
@@ -203,6 +221,77 @@ const bodyOf = (recommendation: AdvisorRecommendation, input: ApplyInput, amount
     ...(input.seasonReturn ? { season_return: true } : {}),
 });
 
+const legState = (leg: AdvisorLeg): PlannedLeg['state'] => {
+    if (leg.outcome === 'applied' || leg.outcome === 'unknown') {
+        return leg.outcome;
+    }
+
+    return 'to_do';
+};
+
+/** The budgets an apply sets: the legs of the apply it finishes, or the card's campaigns at the amount. */
+const plannedLegs = (
+    recommendation: AdvisorRecommendation,
+    amount: ApplyAmount,
+    continues?: AdvisorAction,
+): PlannedLeg[] => {
+    if (continues !== undefined) {
+        return continues.legs.map(leg => ({
+            after: leg.daily_budget_after,
+            before: leg.daily_budget_before,
+            campaign_internal_id: leg.campaign_internal_id,
+            currency: leg.currency,
+            role: leg.role,
+            state: legState(leg),
+        }));
+    }
+
+    const variant = 'variant_id' in amount ? recommendation.variants.find(item => item.variant_id === amount.variant_id) : undefined;
+    const after = 'daily_budget' in amount ? amount.daily_budget : variant?.daily_budget;
+
+    const campaign = {
+        after,
+        before: recommendation.daily_budget,
+        campaign_internal_id: recommendation.campaign_internal_id,
+        currency: recommendation.currency,
+        state: 'to_do' as const,
+    };
+
+    if (recommendation.kind !== 'move') {
+        return [{ ...campaign, role: 'receiver' }];
+    }
+
+    const receiverAfter = 'daily_budget' in amount
+        ? receiverBudgetAfter(recommendation, amount.daily_budget)
+        : (variant?.receiver_daily_budget ?? undefined);
+
+    const receiverRow = cardRow(recommendation.card, recommendation.receiver_campaign_external_id);
+
+    return [
+        { ...campaign, role: 'donor' },
+        {
+            after: receiverAfter,
+            before: recommendation.receiver_daily_budget,
+            campaign_internal_id: recommendation.receiver_campaign_internal_id,
+            currency: receiverRow?.currency ?? recommendation.currency,
+            role: 'receiver',
+            state: 'to_do',
+        },
+    ];
+};
+
+const planOf = (
+    recommendation: AdvisorRecommendation,
+    input: ApplyInput,
+    amount: ApplyAmount,
+    continues?: AdvisorAction,
+): ApplyPlan => ({
+    amount,
+    body: bodyOf(recommendation, input, amount),
+    ...(continues === undefined ? {} : { continues }),
+    legs: plannedLegs(recommendation, amount, continues),
+});
+
 /** A new apply: the amount asked, else the recommended variant. */
 const planNew = (
     recommendation: AdvisorRecommendation,
@@ -219,15 +308,12 @@ const planNew = (
         return { refusal: { code: 'variant_required', offered: recommendation.variants.map(variant => variant.variant_id) } };
     }
 
-    return { plan: { amount, body: bodyOf(recommendation, input, amount) } };
+    return { plan: planOf(recommendation, input, amount) };
 };
 
 /** The unfinished apply finished at its own amount. */
-const ownPlan = (recommendation: AdvisorRecommendation, input: ApplyInput, unfinished: Unfinished): ApplyPlan => ({
-    amount: unfinished.amount,
-    body: bodyOf(recommendation, input, unfinished.amount),
-    continues: unfinished.action,
-});
+const ownPlan = (recommendation: AdvisorRecommendation, input: ApplyInput, unfinished: Unfinished): ApplyPlan =>
+    planOf(recommendation, input, unfinished.amount, unfinished.action);
 
 /**
  * The apply that finishes an unfinished one: at its budget, which an amount asked must equal (the server compares the
@@ -249,7 +335,7 @@ const planResume = (
         return { refusal: { code: 'budget_advisor_apply_unfinished_error', now: own, reason: 'other_budget', unfinished } };
     }
 
-    return { plan: { amount: asked, body: bodyOf(recommendation, input, asked), continues: unfinished.action } };
+    return { plan: planOf(recommendation, input, asked, unfinished.action) };
 };
 
 /**

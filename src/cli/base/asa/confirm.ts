@@ -38,7 +38,9 @@ export const confirmAsaWrite = async (options: ConfirmAsaWriteOptions): Promise<
         output.write(`${renderAsaPreview(preview)}\n`);
 
         return new CliError(
-            `${preview.summary} changes your account. To confirm this change without a prompt, run:\n  ${preview.confirmCommand}`,
+            // A summary of several lines ends on a budget line: the sentence starts a line of its own after it
+            `${preview.summary}${preview.summary.includes('\n') ? '\nThis' : ''} changes your account. To confirm this change `
+            + `without a prompt, run:\n  ${preview.confirmCommand}`,
             exitCode.usage,
             'confirm_required',
         );

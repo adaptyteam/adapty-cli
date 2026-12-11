@@ -10,9 +10,10 @@ export {
     withFollowups,
 } from './journal.js';
 export { advisorConfidences, advisorKinds, advisorLiveStatuses, cardRow, isLiveStatus } from './model.js';
+export { receiverBudgetAfter } from './move.js';
 export { budgetAdvisor } from './resource.js';
 export { sameVersion, validateVersion } from './version.js';
-export type { ApplyAmount, ApplyBody, ApplyDecision, ApplyInput, ApplyPlan, ApplyRefusal, AttemptUnknown, Unfinished } from './apply.js';
+export type { ApplyAmount, ApplyBody, ApplyDecision, ApplyInput, ApplyPlan, ApplyRefusal, AttemptUnknown, PlannedLeg, Unfinished } from './apply.js';
 export type { AdvisorDismissReason, DismissBody, DismissDecision, DismissInput, DismissPlan, DismissRefusal } from './dismiss.js';
 export type { AdvisorActionType, JournalInput, JournalPage, JournalRow } from './journal.js';
 export type { ListInput } from './list.js';

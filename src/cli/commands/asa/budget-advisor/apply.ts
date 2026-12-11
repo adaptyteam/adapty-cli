@@ -17,7 +17,13 @@ import { CliError, exitCode } from '../../../errors.js';
 import { yesFlag } from '../../../input/confirm.js';
 import { canonicalUuidParser } from '../../../input/uuid.js';
 import { applyCommand } from '../../../views/asa/budget-advisor/commands.js';
-import { applyReport, applySummary, applyWarnings, describeApplyRefusal } from '../../../views/asa/budget-advisor/writes.js';
+import {
+    applyReport,
+    applySummary,
+    applyWarnings,
+    describeApplyRefusal,
+    withServerFailureNote,
+} from '../../../views/asa/budget-advisor/writes.js';
 
 import type { AdvisorApplyResult, AdvisorDetail, ApplyInput, ApplyPlan, ApplyRefusal } from '../../../../sdk/asa/index.js';
 import type { ApplyAsked } from '../../../views/asa/budget-advisor/writes.js';
@@ -164,7 +170,7 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         }
 
         // Not logToStderr, which oclif silences under --json: a caller that loses the answer needs this command
-        process.stderr.write(`Sending with the idempotency key ${key}. If the answer is lost, repeat within ten minutes:\n  `
+        process.stderr.write(`Sending with the idempotency key ${key}. If no answer comes back at all, repeat within ten minutes:\n  `
             + `${applyCommand(id, plan.amount, version, { ...named, key })}\n`);
 
         const { answer, replayed } = await this.asa.budgetAdvisor.apply(id, plan.body, key).catch((error: unknown) => {
@@ -179,7 +185,7 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
                 });
             }
 
-            throw error;
+            throw error instanceof ApiError && error.status >= 500 ? withServerFailureNote(error, id, 'apply') : error;
         });
 
         this.render(answer, result => applyReport(result, replayed));
