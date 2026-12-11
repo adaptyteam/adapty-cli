@@ -3,6 +3,29 @@ import { expect } from 'chai';
 import * as sinon from 'sinon';
 
 import {
+    ACTION,
+    ADD,
+    ADD_REISSUED,
+    APPLIED,
+    CAMPAIGN_UUID,
+    CHECK,
+    CPA_ROW,
+    CPA_YARDSTICK,
+    detail,
+    DONOR_ROW,
+    FOLLOWUP_3D,
+    GROUP_UUID,
+    JOURNAL_PAGE,
+    MOVE,
+    REC_ID,
+    RECEIVER_ROW,
+    RECEIVER_UUID,
+    REFRESHED_AT,
+    REISSUED_AT,
+    ROW,
+    SUMMARY,
+} from '../helpers/budget-advisor.js';
+import {
     ASA_API_BASE,
     assertFetch,
     mockFetch,
@@ -10,274 +33,11 @@ import {
     mockFetchSteps,
     requestOf,
     restoreFetch,
-    TEST_RESOURCE_ID,
 } from '../helpers/mock-fetch.js';
-
-const REC_ID = TEST_RESOURCE_ID;
-const CAMPAIGN_UUID = '770e8400-e29b-41d4-a716-446655440002';
-const RECEIVER_UUID = '880e8400-e29b-41d4-a716-446655440003';
-const GROUP_UUID = '990e8400-e29b-41d4-a716-446655440004';
-const REFRESHED_AT = '2026-12-09T09:31:12.345678Z';
-
-const FORK = { high: 400, low: 200, mid: 300 };
-
-const ROW = {
-    active_days: 30,
-    adam_id: '1668337467',
-    app: 'Fitness Pro',
-    benchmark: 'nonbrand',
-    bidding: 'MANUAL',
-    budget_use_7d: 0.95,
-    capped_days_30: 18,
-    capped_days_7: 5,
-    countries: ['US'],
-    cpp_usd: 24.5,
-    currency: 'USD',
-    daily_budget: 100,
-    hold_reason: null,
-    id: '123456789',
-    name: 'Generic US',
-    paid: 40,
-    paid_expected: 42.3,
-    roas_actual: 0.9,
-    roas_index: 1.31,
-    roas_predicted: 1.42,
-    spend_30d_usd: 3000,
-    type: 'Generic',
-    zone: 'add',
-};
-
-const DONOR_ROW = { ...ROW, currency: 'EUR', daily_budget: 80, id: '222', name: 'Weak DE', zone: 'move' };
-const RECEIVER_ROW = { ...ROW, currency: 'EUR', id: '333', name: 'Strong DE', zone: 'add' };
-
-const ADD = {
-    adam_id: 1668337467,
-    campaign_external_id: 123456789,
-    campaign_group_internal_id: GROUP_UUID,
-    campaign_internal_id: CAMPAIGN_UUID,
-    card: {
-        add: [{
-            campaign_id: '123456789',
-            confidence: 'high',
-            early_next_step: false,
-            reasons: ['capped 5 of 7 days', 'ROAS 1.31x your non-brand average'],
-            recommended_step: 0.2,
-            steps: [],
-        }],
-        campaigns: [ROW],
-        check: [],
-        early: [],
-        move: [],
-    },
-    closed_reason: null,
-    confidence: 'high',
-    currency: 'USD',
-    daily_budget: '100.00',
-    expires_at: '2026-12-11T09:31:12Z',
-    is_applicable: true,
-    kind: 'add',
-    not_applicable_reason: null,
-    receiver_campaign_external_id: null,
-    receiver_campaign_internal_id: null,
-    receiver_daily_budget: null,
-    recommendation_id: REC_ID,
-    refreshed_at: REFRESHED_AT,
-    resolved_at: null,
-    status: 'open',
-    variants: [
-        { daily_budget: '120.00', extra_spend_month_usd: { high: 800, low: 400, mid: 600 }, revenue_month_usd: FORK, variant_id: 'step_20' },
-        { daily_budget: '140.00', extra_spend_month_usd: { high: 1600, low: 800, mid: 1200 }, revenue_month_usd: { high: 700, low: 350, mid: 520 }, variant_id: 'step_40' },
-    ],
-};
-
-const MOVE = {
-    ...ADD,
-    adam_id: 1668337467,
-    campaign_external_id: 222,
-    card: {
-        add: [],
-        campaigns: [DONOR_ROW, RECEIVER_ROW],
-        check: [],
-        early: [],
-        move: [{
-            campaign_id: '222',
-            gap_month_usd: 900,
-            lost_month_usd: 60,
-            move_usd_day: 20,
-            new_daily_budget: 64,
-            revenue_month_usd: { high: 200, low: 100, mid: 150 },
-            to_campaign_id: '333',
-            to_new_daily_budget: 120,
-            why: { countries: [{ country: 'DE', gap_usd: 300, roas_predicted: 0.31, spend_usd: 900 }], countries_total: 1, type: 'Generic' },
-        }],
-    },
-    confidence: null,
-    currency: 'EUR',
-    daily_budget: '80.00',
-    kind: 'move',
-    receiver_campaign_external_id: 333,
-    receiver_campaign_internal_id: RECEIVER_UUID,
-    receiver_daily_budget: '100.00',
-    variants: [{ daily_budget: '64.00', receiver_daily_budget: '120.00', revenue_month_usd: { high: 200, low: 100, mid: 150 }, variant_id: 'move' }],
-};
-
-const CHECK = {
-    ...ADD,
-    card: {
-        add: [],
-        campaigns: [ROW],
-        check: [{
-            campaign_id: '123456789',
-            gap_month_usd: 450,
-            why: { countries: [{ country: 'US', gap_usd: 120, roas_predicted: 0.4, spend_usd: 600 }], countries_total: 1, type: 'Generic' },
-        }],
-        early: [],
-        move: [],
-    },
-    confidence: null,
-    is_applicable: false,
-    kind: 'check',
-    not_applicable_reason: 'advice_only',
-    variants: [],
-};
-
-const window = (start: string, end: string, spend: string) => ({
-    capped_days: 2,
-    end,
-    installs: 50,
-    paid: 4,
-    revenue_usd: '210.40',
-    spend,
-    start,
-});
-
-const FOLLOWUP_3D = {
-    anchor_date: '2026-12-01',
-    horizon: 'day_3',
-    is_applied: true,
-    legs: [{
-        after: window('2026-12-02', '2026-12-04', '330.00'),
-        baseline: window('2026-11-24', '2026-11-30', '700.00'),
-        campaign_external_id: 123456789,
-        campaign_internal_id: CAMPAIGN_UUID,
-        currency: 'USD',
-        daily_budget_after: '120.00',
-        daily_budget_before: '100.00',
-        role: 'receiver',
-    }],
-};
-
-const detail = (recommendation: unknown, extra: Record<string, unknown> = {}) => ({
-    followup_3d: null,
-    followup_7d: null,
-    last_action: null,
-    managed_by: [],
-    recommendation,
-    rule_templates: [],
-    ...extra,
-});
-
-const ACTION = {
-    action_id: '110e8400-e29b-41d4-a716-446655440005',
-    action_type: 'apply',
-    actor_account_id: null,
-    actor_cli_key: 'cli-key',
-    campaign_internal_id: CAMPAIGN_UUID,
-    comment: null,
-    created_at: '2026-12-01T10:00:00Z',
-    error_code: null,
-    finished_at: '2026-12-01T10:00:03Z',
-    has_insurance: false,
-    has_season_return: false,
-    kind: 'add',
-    legs: [{
-        campaign_internal_id: CAMPAIGN_UUID,
-        currency: 'USD',
-        daily_budget_after: '120.00',
-        daily_budget_before: '100.00',
-        error_code: null,
-        outcome: 'applied',
-        role: 'receiver',
-    }],
-    reason: null,
-    receiver_campaign_internal_id: null,
-    recommendation_id: REC_ID,
-    rules: [],
-    status: 'applied',
-    variant: 'step_20',
-    via: 'cli',
-};
-
-const APPLIED = {
-    action: ACTION,
-    errors: [],
-    outcome: 'applied',
-    recommendation: { ...ADD, resolved_at: '2026-12-01T10:00:03Z', status: 'applied' },
-    rules: null,
-    warnings: [],
-};
-
-const SUMMARY = {
-    benchmarks: null,
-    budget_history: { days: 180, source: 'apple_change_history', unavailable_campaign_groups: [] },
-    campaigns: [ROW],
-    company: {
-        apps: [{ adam_id: '1668337467', counts: { add: 2, check: 1, early: 0, move: 1 }, name: 'Fitness Pro', spend_30d_usd: 12000 }],
-        id: '42',
-        title: 'Fitness Pro',
-    },
-    computed_at: '2026-12-09T09:31:12Z',
-    counts: [
-        { count: 2, kind: 'add', status: 'open' },
-        { count: 1, kind: 'move', status: 'partial' },
-        { count: 1, kind: 'check', status: 'open' },
-    ],
-    headline: {
-        check: { campaigns: 1, spend_30d_usd: 4200 },
-        from_add: {
-            campaigns: 2,
-            extra_spend_month_usd: { high: 2000, low: 1000, mid: 1500 },
-            high: 1200,
-            low: 600,
-            mid: 900,
-        },
-        from_move: { campaigns: 1, high: 400, low: 200, mid: 300 },
-        revenue_uplift_month_usd: { high: 1600, low: 800, mid: 1200 },
-    },
-    past_raises: { items: [], raises: 0, since: '2026-06-12', spend_grew: 0, spend_ratio_median: null },
-    period: { data_as_of: '2026-12-09', end: '2026-12-08', start: '2026-11-09' },
-    schema: 'budget-advisor/0.1',
-    state: 'ready',
-    targets: [{
-        adam_id: 1668337467,
-        campaign_id: null,
-        country_or_region: 'US',
-        level: 'app_country',
-        metric: 'cpp',
-        set_at: '2026-12-01T10:00:00Z',
-        set_via: 'dashboard',
-        unit: 'USD',
-        value: '20.00',
-    }],
-};
-
-/** A raise issued again since REFRESHED_AT: the new card recommends step_40. */
-const REISSUED_AT = '2026-12-10T09:30:00.123456Z';
-
-const ADD_REISSUED = {
-    ...ADD,
-    card: { ...ADD.card, add: [{ ...ADD.card.add[0], recommended_step: 0.4 }] },
-    refreshed_at: REISSUED_AT,
-};
-
-/** Under a client CPA target the advisor counts installs where it counts paying users elsewhere. */
-const CPA_YARDSTICK = { index: 0.62, metric: 'cpa', scope: 'app', source: 'target', value: 2.5 };
-const CPA_ROW = { ...ROW, cpa_usd: 4.03, installs: 31, spend_30d_usd: 125, yardstick: CPA_YARDSTICK, zone: 'early' };
+import { useStreams } from '../helpers/retention-messaging.js';
 
 const PIN = `--refreshed-at ${REFRESHED_AT}`;
 const STEP_20 = `--variant step_20 ${PIN}`;
-
-const JOURNAL_PAGE = (data: unknown[]) => ({ data, meta: { pagination: { count: data.length, page: 1, pages: 1 } } });
 
 const unwrap = (stderr: string) => stderr.replaceAll(/\s*[›»]\s*/g, ' ').replaceAll(/\s+/g, ' ');
 
@@ -295,6 +55,25 @@ const READ_PATH = `/budget-advisor/recommendations/${REC_ID}/`;
 
 const wrote = (stub: sinon.SinonStub): boolean =>
     pathsOf(stub).some(path => path === APPLY_PATH || path === DISMISS_PATH);
+
+/** A person at a terminal who types `typed` at the question. */
+const atTerminal = async <T>(typed: string, body: () => Promise<T>): Promise<T> => {
+    const restore = useStreams({ terminal: true, typed });
+
+    try {
+        return await body();
+    } finally {
+        restore();
+    }
+};
+
+/** The card after another call started step_20 and lost Apple's answer: the apply is unfinished at 120. */
+const UNFINISHED = detail({ ...ADD, status: 'partial' }, { last_action: { ...ACTION, status: 'partial' } });
+
+const HALF_DONE_MOVE = detail(
+    { ...MOVE, status: 'partial' },
+    { last_action: { ...ACTION, kind: 'move', legs: [{ ...ACTION.legs[0], role: 'donor' }], status: 'partial', variant: 'move' } },
+);
 
 describe('asa budget-advisor', () => {
     let fetchStub: sinon.SinonStub;
@@ -591,6 +370,14 @@ describe('asa budget-advisor', () => {
             expect(stdout).to.contain(`Apply: adapty asa budget-advisor apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id}`);
         });
 
+        it('names the unfinished apply in the dismiss command it offers for a half-done move', async () => {
+            fetchStub = mockFetch([HALF_DONE_MOVE]);
+
+            const { stdout } = await runCommand(`asa budget-advisor get ${REC_ID}`);
+
+            expect(stdout).to.contain(`Dismiss: adapty asa budget-advisor dismiss ${REC_ID} --reason <reason> ${PIN} --abandon ${ACTION.action_id}`);
+        });
+
         it('offers no dismissal while an apply is in flight', async () => {
             fetchStub = mockFetch([detail({ ...ADD, status: 'applying' }, { last_action: { ...ACTION, status: 'applying' } })]);
 
@@ -862,6 +649,106 @@ describe('asa budget-advisor', () => {
             expect(wrote(fetchStub)).to.equal(false);
         });
 
+        it('reads the card again after the person answers, and sends nothing when an apply was left unfinished meanwhile', async () => {
+            // The reviewer's case: shown a new raise with no rules; while the question waited, another call started
+            // step_20 with insurance and lost Apple's answer. Sent now, the server would finish it, rules included
+            fetchStub = mockFetch([detail(ADD), UNFINISHED, detail(ADD), detail(ADD), APPLIED]);
+
+            const late = await atTerminal('y', async () => runCommand(`asa budget-advisor apply ${REC_ID}`));
+
+            expect(late.stderr).to.contain('Apply? [y/N]');
+            expect(late.error?.oclif?.exit).to.equal(4);
+            expect(late.error?.message).to.contain('Your command confirms a new apply, and the server would finish that one instead');
+            expect(late.error?.message).to.contain(`${STEP_20} --resume ${ACTION.action_id} --yes`);
+            expect(wrote(fetchStub)).to.equal(false);
+
+            const intime = await atTerminal('y', async () => runCommand(`asa budget-advisor apply ${REC_ID}`));
+
+            expect(intime.error).to.equal(undefined);
+            expect(pathsOf(fetchStub).slice(2)).to.deep.equal([READ_PATH, READ_PATH, APPLY_PATH]);
+            expect(sentBody(fetchStub, 4)).to.deep.equal({ refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
+        });
+
+        it('keeps the key and the body of a repeat whose lost call went on to an apply of its own, and sends it once confirmed', async () => {
+            // The lost answer of a resume of ACTION: that call made an apply of its own, unfinished at the same amount
+            const next = { ...ACTION, action_id: '220e8400-e29b-41d4-a716-446655440006', created_at: '2026-12-11T10:00:00Z', status: 'partial' };
+            const card = detail({ ...ADD, status: 'partial' }, { last_action: next });
+            const repeat = `asa budget-advisor apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id} --idempotency-key k-7 --yes`;
+
+            fetchStub = mockFetchSteps([{ body: card }, { body: card }, { body: APPLIED, headers: { 'Idempotency-Replayed': 'true' } }]);
+
+            const stopped = await runCommand(repeat);
+            const goOn = `adapty asa budget-advisor apply ${REC_ID} ${STEP_20} --resume ${next.action_id} --idempotency-key k-7 --yes`;
+
+            expect(stopped.error?.oclif?.exit).to.equal(4);
+            expect(stopped.error?.message).to.contain(`The apply you confirmed to finish (${ACTION.action_id}) is not the unfinished apply`);
+            expect(stopped.error?.message).to.contain(goOn);
+            expect(unwrap(stopped.error?.message ?? '')).to.contain('the server answers from it and sends nothing again');
+            expect(wrote(fetchStub)).to.equal(false);
+
+            const replayed = await runCommand(goOn.replace('adapty ', ''));
+
+            expect(keyOf(fetchStub, 2)).to.equal('k-7');
+            expect(sentBody(fetchStub, 2)).to.deep.equal({ refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
+            expect(replayed.stdout).to.contain('Already applied earlier — showing the stored result.');
+        });
+
+        it('does not call a raise applied, or not applied, while Apple\'s answer for it is lost (207)', async () => {
+            const unknown = {
+                ...APPLIED,
+                action: {
+                    ...ACTION,
+                    kind: 'move',
+                    legs: [
+                        { ...ACTION.legs[0], currency: 'EUR', daily_budget_after: '16.00', daily_budget_before: '20.00', role: 'donor' },
+                        {
+                            ...ACTION.legs[0],
+                            campaign_internal_id: RECEIVER_UUID,
+                            currency: 'EUR',
+                            daily_budget_after: '36.00',
+                            daily_budget_before: '20.00',
+                            error_code: 'write_unknown',
+                            outcome: 'unknown',
+                        },
+                    ],
+                    status: 'partial',
+                },
+                errors: [{ campaign_internal_id: RECEIVER_UUID, error_code: 'write_unknown' }],
+                outcome: 'partial',
+                recommendation: { ...MOVE, status: 'partial' },
+                warnings: ['above_step_max'],
+            };
+
+            fetchStub = mockFetchSteps([{ body: detail(MOVE) }, { body: unknown, status: 207 }]);
+
+            const { stderr } = await runCommand(`asa budget-advisor apply ${REC_ID} --variant move ${PIN} --yes`);
+
+            expect(unwrap(stderr)).to.contain('its budget may have changed');
+
+            expect(unwrap(stderr)).to.contain('above +40% of its budget; whether it is applied is not known until the apply that '
+                + 'finishes this one reads its budget at Apple');
+
+            expect(unwrap(stderr)).to.not.contain('not applied');
+            expect(unwrap(stderr)).to.not.contain(': it is applied');
+        });
+
+        it('refuses an answer without a field the view reads in both the human view and --json', async () => {
+            const { rules: _rules, ...withoutRules } = ACTION;
+            const broken = { ...APPLIED, action: withoutRules };
+
+            fetchStub = mockFetch([detail(ADD), broken, detail(ADD), broken]);
+
+            const human = await runCommand(`asa budget-advisor apply ${REC_ID} ${STEP_20} --yes`);
+            const json = await runCommand(`asa budget-advisor apply ${REC_ID} ${STEP_20} --yes --json`);
+            const { error } = JSON.parse(json.stdout) as { error: { code: string; message: string } };
+
+            expect(human.error?.oclif?.exit).to.equal(4);
+            expect(human.error?.message).to.contain('action.rules is missing or not what the service sends');
+            expect(human.error?.message).to.contain('Whether the change was made is unknown');
+            expect(error.code).to.equal('malformed_response');
+            expect(error.message).to.contain('action.rules');
+        });
+
         it('says Apple refused and that nothing changed on a 400', async () => {
             fetchStub = mockFetchSteps([
                 { body: detail(ADD) },
@@ -982,6 +869,8 @@ describe('asa budget-advisor', () => {
                 `asa budget-advisor apply ${REC_ID} --variant custom --yes`,
                 `asa budget-advisor apply ${REC_ID} --refreshed-at yesterday --yes`,
                 `asa budget-advisor apply ${REC_ID} --refreshed-at 2026-12-09T09:31:12 --yes`,
+                // November has 30 days: Date.parse would read this as December 1 and the body would carry it as typed
+                `asa budget-advisor apply ${REC_ID} --variant step_20 --refreshed-at 2026-11-31T09:31:12.345678Z --yes`,
                 `asa budget-advisor apply ${REC_ID} --resume nope --yes`,
             ]) {
                 const { error } = await runCommand(command);
@@ -1027,10 +916,56 @@ describe('asa budget-advisor', () => {
             const changed = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other ${PIN} --yes`);
 
             expect(applying.error?.oclif?.exit).to.equal(4);
-            expect(applying.error?.message).to.contain('An apply of this recommendation is in flight (status applying)');
+            expect(applying.error?.message).to.contain('An apply of this recommendation is in flight, or ended with Apple\'s answer lost');
             expect(closed.error?.message).to.contain('already applied');
             expect(changed.error?.oclif?.exit).to.equal(4);
             expect(changed.error?.message).to.contain(`dismiss ${REC_ID} --reason other --refreshed-at ${REISSUED_AT}`);
+            expect(wrote(fetchStub)).to.equal(false);
+        });
+
+        it('does not close a move left half done since the preview, and names the apply it would end', async () => {
+            // The reviewer's case: the command copied from the preview of an open card, run once a move went half done
+            fetchStub = mockFetch([HALF_DONE_MOVE, HALF_DONE_MOVE, HALF_DONE_MOVE, { ...MOVE, status: 'dismissed' }]);
+
+            const copied = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other ${PIN} --yes`);
+            const json = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other ${PIN} --yes --json`);
+            const confirm = `dismiss ${REC_ID} --reason other ${PIN} --abandon ${ACTION.action_id} --yes`;
+
+            expect(copied.error?.oclif?.exit).to.equal(4);
+            expect(copied.error?.message).to.contain('An apply of this recommendation is unfinished now, and your command does not name it');
+
+            expect(unwrap(copied.error?.message ?? '')).to.contain(`it ends the unfinished apply ${ACTION.action_id} (started `
+                + '2026-12-01T10:00:00Z via cli, status partial): the budgets it changed stay as they are');
+
+            expect(copied.error?.message).to.contain(confirm);
+
+            const { error } = JSON.parse(json.stdout) as { error: { code: string; data: unknown } };
+
+            expect(error.code).to.equal('budget_advisor_recommendation_not_open_error');
+            expect(error.data).to.deep.equal({ unfinished_action_id: ACTION.action_id });
+            expect(wrote(fetchStub)).to.equal(false);
+
+            const named = await runCommand(`asa budget-advisor ${confirm}`);
+
+            expect(named.error).to.equal(undefined);
+            expect(sentBody(fetchStub, 3)).to.deep.equal({ reason: 'other', refreshed_at: REFRESHED_AT });
+        });
+
+        it('refuses to end an apply that is no longer the unfinished one, and reads the card again after the answer', async () => {
+            const other = '990e8400-e29b-41d4-a716-446655440099';
+
+            fetchStub = mockFetch([HALF_DONE_MOVE, detail(MOVE), HALF_DONE_MOVE]);
+
+            const gone = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other ${PIN} --abandon ${other} --yes`);
+
+            expect(gone.error?.oclif?.exit).to.equal(4);
+            expect(gone.error?.message).to.contain(`The apply you confirmed to leave half done (${other}) is not the unfinished apply`);
+
+            // Shown open; while the question waited, a move went half done
+            const late = await atTerminal('y', async () => runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other`));
+
+            expect(late.error?.oclif?.exit).to.equal(4);
+            expect(late.error?.message).to.contain(`--abandon ${ACTION.action_id} --yes`);
             expect(wrote(fetchStub)).to.equal(false);
         });
 

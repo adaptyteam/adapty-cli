@@ -48,17 +48,24 @@ export const applyCommand = (
     ...tail(options),
 ].join(' ');
 
+export type DismissCommandOptions = WriteOptions & {
+    /** The `action_id` of the unfinished apply the dismissal leaves half done. */
+    abandon?: string | undefined;
+    comment?: string | undefined;
+};
+
 export const dismissCommand = (
     id: string,
     reason: string,
     version: CardVersion,
-    options: WriteOptions & { comment?: string | undefined } = {},
+    options: DismissCommandOptions = {},
 ): string => [
     'adapty asa budget-advisor dismiss',
     shellArg(id),
     // One of the fixed reasons, or the `<reason>` placeholder of a hint, which must not be quoted
     `--reason ${reason}`,
     `--refreshed-at ${shellArg(versionArg(version))}`,
+    ...(options.abandon === undefined ? [] : [`--abandon ${shellArg(options.abandon)}`]),
     ...(options.comment === undefined ? [] : [`--comment ${shellArg(options.comment)}`]),
     ...tail(options),
 ].join(' ');

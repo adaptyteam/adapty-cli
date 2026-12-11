@@ -12,7 +12,7 @@ import {
     validateJournal,
 } from '../../../src/sdk/asa/index.js';
 
-import type { AdvisorAction, AdvisorDetail, AdvisorRecommendation, ApplyInput } from '../../../src/sdk/asa/index.js';
+import type { AdvisorAction, AdvisorDetail, AdvisorRecommendation, ApplyInput, DismissInput } from '../../../src/sdk/asa/index.js';
 
 const V1 = '2026-12-09T09:31:12.345678Z';
 const V2 = '2026-12-10T09:30:00.000000Z';
@@ -178,12 +178,12 @@ describe('budget advisor: planApply', () => {
 
         const unnamed = refusalOf(planApply(unfinished, input({ confirmed: true, refreshedAt: V1, variant: 'step_20' })));
 
-        expect(unnamed).to.include({ code: 'budget_advisor_apply_unfinished_error', keepsBody: true, reason: 'resume_required' });
+        expect(unnamed).to.include({ code: 'budget_advisor_apply_unfinished_error', reason: 'resume_required', sameBody: true });
         expect(unnamed !== undefined && 'now' in unnamed && 'continues' in unnamed.now && unnamed.now.continues?.action_id).to.equal(ATTEMPT);
 
         const otherAmount = refusalOf(planApply(unfinished, input({ confirmed: true, dailyBudget: '180.00', refreshedAt: V1 })));
 
-        expect(otherAmount).to.include({ keepsBody: false, reason: 'resume_required' });
+        expect(otherAmount).to.include({ reason: 'resume_required', sameBody: false });
 
         expect(otherAmount !== undefined && 'now' in otherAmount && 'body' in otherAmount.now && otherAmount.now.body)
             .to.deep.equal({ refreshed_at: V1, variant_id: 'step_20' });
@@ -208,6 +208,25 @@ describe('budget advisor: planApply', () => {
         expect(refusalOf(planApply(another, input({ confirmed: true, refreshedAt: V1, resume: ATTEMPT })))).to.include({ reason: 'resume_gone' });
     });
 
+    it('tells whether the apply a card goes on with now sends the very body asked, as a repeat under its key must', () => {
+        // The lost answer of a resume of ATTEMPT: that call went on to an apply of its own, unfinished at that amount
+        const next = detail({ status: 'partial' }, { last_action: { ...lastApply('step_20', 'partial', '120.00'), action_id: 'b' } });
+        const repeat = { confirmed: true, repeat: true, resume: ATTEMPT };
+
+        expect(refusalOf(planApply(next, input({ ...repeat, refreshedAt: V1, variant: 'step_20' })))).to.include({ sameBody: true });
+
+        // The version as the person wrote it stays in the body: the bytes are what the server compares
+        const written = '2026-12-09T09:31:12.345678+00:00';
+        const sameInstant = refusalOf(planApply(next, input({ ...repeat, refreshedAt: written, variant: 'step_20' })));
+
+        expect(sameInstant).to.include({ sameBody: true });
+
+        expect(sameInstant !== undefined && 'now' in sameInstant && bodyOf(sameInstant.now as ReturnType<typeof planApply>))
+            .to.deep.equal({ refreshed_at: written, variant_id: 'step_20' });
+
+        expect(refusalOf(planApply(next, input({ ...repeat, dailyBudget: '125.00', refreshedAt: V1 })))).to.include({ sameBody: false });
+    });
+
     it('sends a repeat under a key over a card closed since, for the server to replay or refuse', () => {
         const applied = detail({ refreshed_at: V2, status: 'applied' }, { managed_by: [{ kind: 'rule' }] as AdvisorDetail['managed_by'] });
 
@@ -220,7 +239,7 @@ describe('budget advisor: planApply', () => {
         const unfinished = detail({ status: 'partial' }, { last_action: lastApply('step_40', 'partial', '140.00') });
 
         expect(refusalOf(planApply(unfinished, input({ confirmed: true, refreshedAt: V1, repeat: true, variant: 'step_40' }))))
-            .to.include({ keepsBody: true, reason: 'resume_required' });
+            .to.include({ reason: 'resume_required', sameBody: true });
 
         expect(refusalOf(planApply(detail({ refreshed_at: V2 }), input({ refreshedAt: V1, repeat: true, variant: 'step_20' }))))
             .to.include({ reason: 'changed' });
@@ -252,8 +271,8 @@ describe('budget advisor: input rules', () => {
 
     it('counts a comment in characters, not UTF-16 units', () => {
         expect(commentLength('😀'.repeat(500))).to.equal(500);
-        expect(validateDismissInput({ comment: '😀'.repeat(500), reason: 'other', repeat: false })).to.deep.equal([]);
-        expect(validateDismissInput({ comment: '😀'.repeat(501), reason: 'other', repeat: false })).to.have.length(1);
+        expect(validateDismissInput({ comment: '😀'.repeat(500), confirmed: false, reason: 'other', repeat: false })).to.deep.equal([]);
+        expect(validateDismissInput({ comment: '😀'.repeat(501), confirmed: false, reason: 'other', repeat: false })).to.have.length(1);
     });
 
     it('compares versions as instants, to the microsecond', () => {
@@ -264,6 +283,17 @@ describe('budget advisor: input rules', () => {
         expect(sameVersion(V1, V2)).to.equal(false);
         expect(sameVersion(null, null)).to.equal(true);
         expect(sameVersion(null, V1)).to.equal(false);
+    });
+
+    it('takes only a version that names a real time: no November 31, no hour 24, no zone past 23:59', () => {
+        for (const good of ['2028-02-29T00:00:00Z', '2026-12-09T23:59:59.999999-12:00', '0004-02-29T00:00:00+00:00']) {
+            expect(validateApplyInput(input({ refreshedAt: good })), good).to.deep.equal([]);
+        }
+
+        for (const bad of ['2026-11-31T09:31:12.345678Z', '2026-02-29T00:00:00Z', '2026-12-09T24:00:00Z', '2026-12-09T09:60:00Z',
+            '2026-12-09T09:31:60Z', '2026-13-01T00:00:00Z', '2026-12-09T09:31:12+24:00', '0000-01-01T00:00:00Z']) {
+            expect(validateApplyInput(input({ refreshedAt: bad })).map(issue => issue.path), bad).to.deep.equal(['refreshedAt']);
+        }
     });
 
     it('checks the journal days, page and page size', () => {
@@ -277,25 +307,63 @@ describe('budget advisor: input rules', () => {
 });
 
 describe('budget advisor: planDismiss', () => {
+    const dismiss = (extra: Partial<DismissInput> = {}): DismissInput => ({ confirmed: false, reason: 'other', repeat: false, ...extra });
+    const halfDone = detail({ status: 'partial' }, { last_action: lastApply('step_20', 'partial', '120.00') });
+
     it('dismisses open advice and a half-done move, and nothing in flight or closed', () => {
         expect(['open', 'partial', 'applying', 'applied', 'dismissed', 'expired'].filter(status => canDismiss(status as never)))
             .to.deep.equal(['open', 'partial']);
 
-        expect(planDismiss(ADD, { comment: 'Not now', reason: 'no_budget', repeat: false })).to.deep.equal({
+        expect(planDismiss(detail({}), dismiss({ comment: 'Not now', reason: 'no_budget' }))).to.deep.equal({
+            abandons: undefined,
             body: { comment: 'Not now', reason: 'no_budget', refreshed_at: V1 },
         });
 
-        expect(planDismiss({ ...ADD, status: 'applying' }, { reason: 'other', repeat: false })).to.deep.equal({
+        expect(planDismiss(detail({ status: 'applying' }), dismiss())).to.deep.equal({
             refusal: { code: 'budget_advisor_recommendation_not_open_error', reason: 'not_dismissable' },
         });
     });
 
-    it('refuses a card issued again since the confirmed version, unless it is a repeat under a key', () => {
-        expect(planDismiss({ ...ADD, refreshed_at: V2 }, { reason: 'other', refreshedAt: V1, repeat: false })).to.deep.equal({
-            refusal: { code: 'budget_advisor_recommendation_not_open_error', current: V2, reason: 'changed' },
+    it('refuses a card issued again since the confirmed version, with the dismissal of it as it is, unless it is a repeat', () => {
+        const refusal = (decision: ReturnType<typeof planDismiss>) => ('refusal' in decision ? decision.refusal : undefined);
+        const changed = refusal(planDismiss(detail({ refreshed_at: V2 }), dismiss({ refreshedAt: V1 })));
+
+        expect(changed).to.include({ current: V2, reason: 'changed' });
+
+        expect(changed !== undefined && 'now' in changed && changed.now).to.deep.equal({
+            abandons: undefined,
+            body: { reason: 'other', refreshed_at: V2 },
         });
 
-        expect(planDismiss({ ...ADD, refreshed_at: V2, status: 'dismissed' }, { reason: 'other', refreshedAt: V1, repeat: true }))
+        expect(planDismiss(detail({ refreshed_at: V2, status: 'dismissed' }), dismiss({ refreshedAt: V1, repeat: true })))
             .to.deep.equal({ body: { reason: 'other', refreshed_at: V1 } });
+    });
+
+    it('names the unfinished apply a dismissal ends, and confirms it only when the command names it too', () => {
+        const preview = planDismiss(halfDone, dismiss());
+
+        expect('abandons' in preview && preview.abandons?.action_id).to.equal(ATTEMPT);
+
+        // Shown open, then half done by an apply with the same version: the copied command no longer fits the card
+        expect(planDismiss(halfDone, dismiss({ confirmed: true, refreshedAt: V1 }))).to.deep.include({
+            refusal: {
+                code: 'budget_advisor_recommendation_not_open_error',
+                now: { abandons: halfDone.last_action, body: { reason: 'other', refreshed_at: V1 } },
+                reason: 'abandon_required',
+            },
+        });
+
+        expect(planDismiss(halfDone, dismiss({ abandon: ATTEMPT, confirmed: true, refreshedAt: V1 }))).to.deep.equal({
+            abandons: halfDone.last_action,
+            body: { reason: 'other', refreshed_at: V1 },
+        });
+
+        const other = 'aaaaaaaa-e29b-41d4-a716-446655440009';
+
+        for (const card of [halfDone, detail({})]) {
+            const gone = planDismiss(card, dismiss({ abandon: other, confirmed: true, refreshedAt: V1 }));
+
+            expect('refusal' in gone && gone.refusal).to.include({ abandoned: other, reason: 'abandon_gone' });
+        }
     });
 });

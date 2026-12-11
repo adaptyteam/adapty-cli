@@ -1193,14 +1193,15 @@ adapty asa budget-advisor summary
 adapty asa budget-advisor list [--kind add --kind move] [--confidence high] [--adam-id 123456] [--campaign-group UUID]
 adapty asa budget-advisor get RECOMMENDATION_UUID
 adapty asa budget-advisor apply RECOMMENDATION_UUID [--variant step_40 | --daily-budget 135.50] [--insurance | --season-return]
-adapty asa budget-advisor dismiss RECOMMENDATION_UUID --reason no_budget [--comment "Not this month"]
+adapty asa budget-advisor dismiss RECOMMENDATION_UUID --reason no_budget [--comment "Not this month"] [--abandon ACTION_UUID]
 adapty asa budget-advisor journal [--date-from 2026-12-01] [--action-type apply] [--followups]
 ```
 
 `apply` reads the recommendation, shows the budgets it will write and asks first; by default it applies the
 recommended variant. To confirm without the prompt, run the command the preview prints: `--yes` with `--refreshed-at`
 (the version of the recommendation), the amount, and `--resume` when it finishes an unfinished apply. When the advice
-was issued again since, or an apply was left unfinished since, the command sends nothing. `--insurance` adds the advisor rules to a raise (a revert on day 7 when the campaign pays back
+was issued again since, or an apply was left unfinished since, the command sends nothing. A dismissal of a half-done
+move ends its unfinished apply for good, so its confirmation names that apply (`--abandon`). `--insurance` adds the advisor rules to a raise (a revert on day 7 when the campaign pays back
 poorly, and a ladder while it keeps hitting the budget). A dismissed advice is not shown again for 14 days. `get` and
 `journal --followups` show what the campaigns did 3 and 7 days after an apply or a dismissal.
 

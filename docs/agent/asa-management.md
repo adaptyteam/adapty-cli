@@ -526,9 +526,9 @@ over a campaign the autopilot manages.
 |---|---|---|
 | `asa budget-advisor summary` | none | The latest daily screen: `period` (30 full days ending yesterday, UTC), `state` (`ready`, `no_recommendations`, `not_enough_data`, `no_adapty_revenue`), `computed_at`, the `headline` (expected revenue a month as a fork `{low, mid, high}` in USD: from raises with their extra spend, from moves, and the spend of the campaigns to check), `counts` of the live recommendations by `kind` and `status`, `company.apps` with counts per app, one row per running campaign with its `zone`, and the client `targets`. Writes nothing. |
 | `asa budget-advisor list` | optional `--kind` (`add` / `move` / `check` / `early`), `--status` (`open` / `applying` / `partial`, default all three), `--confidence` (`high` / `medium` / `low`; only raises have one), all three repeatable; `--campaign-group` (organization UUID from `asa orgs list`), `--adam-id` | The live recommendations in the order of the screen (add, move, check, early). Not paginated. Each carries `recommendation_id`, `kind`, `status`, `confidence`, `currency`, `daily_budget` (the budget now), the `variants` to apply with their new budgets and expected revenue, `is_applicable` and the `card` (the campaign rows and the advice block). Closed advice is in the journal. |
-| `asa budget-advisor get <recommendation-id>` | positional recommendation UUID | One recommendation: the card with its reasons, `managed_by` (the budget autopilot, a CPP A/B test, another automation or a budget rule that also changes the budget; apply is refused while it is not empty), `last_action`, `followup_3d` and `followup_7d` (`null` until written) and, for a `check`, the keyword `rule_templates`. For live advice the human view ends with the `apply` and `dismiss` commands, each with `--refreshed-at` (the version of the card shown), `apply` with `--resume` when an apply is unfinished; `dismiss` only while it can be dismissed. |
+| `asa budget-advisor get <recommendation-id>` | positional recommendation UUID | One recommendation: the card with its reasons, `managed_by` (the budget autopilot, a CPP A/B test, another automation or a budget rule that also changes the budget; apply is refused while it is not empty), `last_action`, `followup_3d` and `followup_7d` (`null` until written) and, for a `check`, the keyword `rule_templates`. For live advice the human view ends with the `apply` and `dismiss` commands, each with `--refreshed-at` (the version of the card shown), `apply` with `--resume` and `dismiss` with `--abandon` when an apply is unfinished; `dismiss` only while it can be dismissed. |
 | `asa budget-advisor apply <recommendation-id>` | positional recommendation UUID; optional one of `--variant` (`step_20` / `step_40` for a raise, `move` for a move; default the recommended one) / `--daily-budget` (your own amount, at most two decimals); optional one of `--insurance` / `--season-return` (raises only); `--refreshed-at` and the amount (both required with `--yes`), `--resume <action_id>` (finishes an unfinished apply), `--yes`, `--idempotency-key` | Writes the new daily budget to Apple Ads at once. See below. |
-| `asa budget-advisor dismiss <recommendation-id>` | positional recommendation UUID; `--reason` (`disagree` / `no_budget` / `handled_elsewhere` / `other`); optional `--comment` (up to 500 characters, counted as characters: an emoji is one); `--refreshed-at` (required with `--yes`), `--yes`, `--idempotency-key` | Changes no budget; the same advice is not shown again for 14 days. Only `open` advice and a half-done move (`partial`) can be dismissed: while an apply is in flight (`applying`) it exits 4 and sends nothing. |
+| `asa budget-advisor dismiss <recommendation-id>` | positional recommendation UUID; `--reason` (`disagree` / `no_budget` / `handled_elsewhere` / `other`); optional `--comment` (up to 500 characters, counted as characters: an emoji is one); `--refreshed-at` (required with `--yes`), `--abandon <action_id>` (required with `--yes` when an apply is unfinished), `--yes`, `--idempotency-key` | Changes no budget; the same advice is not shown again for 14 days. Only `open` advice and a half-done move (`partial`) can be dismissed: while an apply is in flight or ended with Apple's answer lost (`applying`) it exits 4 and sends nothing. See **Dismiss** below. |
 | `asa budget-advisor journal` | optional `--date-from`, `--date-to` (UTC days, YYYY-MM-DD), `--campaign` (campaign UUID, as the one that gives or the one that receives), `--action-type` (`apply` / `dismiss` / `human_takeover` / `rules_closed`, repeatable), `--page`, `--page-size` (default `50`, max `200`), `--followups` | Applies and dismissals, newest first: who (`via`: `cli`, `dashboard` or `system`), the variant, each campaign's budget before and after with Apple's outcome, the rules an apply created, the reason and comment of a dismissal; `human_takeover` rows (a person changed the budget, the advisor rules were switched off) and `rules_closed` rows (the rules of an apply ended). `--followups` adds `followup_3d` and `followup_7d` to each raise or move row: one more read per recommendation on the page. |
 
 **Kinds and money.** A raise offers `step_20` (+20%) and `step_40` (+40%) and recommends one of them
@@ -563,7 +563,8 @@ refuses a body whose version is not the card's (409), so nothing is applied that
 - `--daily-budget` is the new budget of the campaign of the advice (for a move, the donor; the receiver gets the
   spend that frees, which the server works out): a raise must stay above the current budget and at most double it, a
   donor must stay below its budget and keep at least half (`422 budget_advisor_daily_budget_out_of_bounds_error`).
-  A raise above +40% gets the warning `above_step_max`, which the command calls applied only when Apple took it.
+  A raise above +40% gets the warning `above_step_max`: the command calls it applied only when Apple took the leg that
+  receives it, not applied when Apple refused it, and not known when Apple's answer was lost.
 - **Unfinished apply.** When the last apply is unfinished (status `partial` or `applying`: a leg applied or with a
   lost answer), the server does not start a new one: the next apply finishes that one, at its budget and with the
   rule set it asked for (insurance, season return or none; only when it asked for none, with the one the new body
@@ -575,14 +576,23 @@ refuses a body whose version is not the card's (409), so nothing is applied that
   (`budget_advisor_recommendation_not_open_error`) with what the card would do now. The amount of a finish is
   compared by value, as on the server: `--daily-budget 120.00` finishes a `step_20` that sets 120; another amount
   exits 4 (`budget_advisor_apply_unfinished_error`).
+- At a terminal the command asks `Apply? [y/N]`, and after a `y` reads the card once more: an apply left unfinished,
+  or a card issued again, while the question waited stops it as above (exit 4, nothing sent). The window that stays
+  is the one between that read and the request; the service has no field for the apply a request means to finish, so
+  only a server-side check could close it.
 - Before the request the command prints to stderr the idempotency key it sends and the command that repeats this very
   request (`--idempotency-key <key> --yes`; every value quoted for the shell). After a lost answer (exit 5) run that
   command within ten minutes: the server answers it from the first call ("Already applied earlier — showing the
   stored result.") and writes nothing again. With `--idempotency-key`, a card closed since (`applied`, `dismissed`)
-  does not stop the command, so the server can answer from that call; a live card is checked as above, and an apply
-  left unfinished by the lost call is finished with the `--resume` command the refusal prints (same key, same body).
-- An answer the command cannot read (cut short, or from a proxy) exits 4 with `malformed_response`; for apply and
-  dismiss it says that whether the change was made is unknown: read the recommendation with `get` before anything else.
+  does not stop the command, so the server can answer from that call. A live card is checked as above: when the lost
+  call itself changed it (it left an apply unfinished, or went on to an apply of its own), the refusal prints the
+  command that goes on with the same key and the same body. Show it to the user: run, it gets the stored answer of
+  that call if the call reached the server, and otherwise does what the preview shows. The CLI cannot tell the two
+  apart, so it does not send such a repeat unasked.
+- An answer the command cannot read (cut short, from a proxy, or without a field the service always sends) exits 4
+  with `malformed_response` in both the human view and `--json`, naming the first field that does not fit; for apply
+  and dismiss it says that whether the change was made is unknown: read the recommendation with `get` before anything
+  else.
 
 Under `--json` the answer is `outcome` (`applied` or `partial`), `recommendation`, `action` (the journal row with the
 legs, each with its `outcome`), `errors`, `warnings` and `rules`.
@@ -602,6 +612,15 @@ legs, each with its `outcome`), `errors`, `warnings` and `rules`.
   Apple and finishes it.
 
 Every refusal of the service exits 4 with its `error_code`; no token or no access exits 3, a lost answer exits 5.
+
+**Dismiss.** Like apply, the command reads the recommendation, prints the dismissal and its body and asks; `--yes`
+confirms only with `--refreshed-at`. A dismissal of a half-done move (`partial`) ends its unfinished apply for good:
+the budgets it changed stay as they are, nothing is reverted, and apply can no longer finish it. So the preview names
+that apply (`action_id`, when and via what it started), and `--yes` there also needs `--abandon <action_id>`. A
+dismissal confirmed on an open card that has gone half done since, or one whose `--abandon` names an apply that is no
+longer the unfinished one, is not sent: exit 4, `budget_advisor_recommendation_not_open_error`,
+`error.data.unfinished_action_id`, with the dismissal of the card as it is and its command. At a terminal the card is
+read once more after the `y`. The key, the repeat command and the replay work as for apply.
 
 Advice lives one day: the next daily run issues it again under the same ID while it still holds, and expires it
 (`closed_reason: not_recommended`) when it does not. An advice not issued again for 48 hours cannot be applied (409).

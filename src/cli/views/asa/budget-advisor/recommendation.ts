@@ -1,4 +1,4 @@
-import { canDismiss, cardRow, isLiveStatus, planApply, recommendedVariant } from '../../../../sdk/asa/index.js';
+import { canDismiss, cardRow, isLiveStatus, planApply, recommendedVariant, unfinishedApply } from '../../../../sdk/asa/index.js';
 
 import { applyCommand, dismissCommand } from './commands.js';
 import {
@@ -241,11 +241,11 @@ const hintLines = (detail: AdvisorDetail): string[] => {
         ? [`Apply: ${applyCommand(id, decision.plan.amount, recommendation.refreshed_at, { resume: decision.plan.continues?.action_id })}`]
         : [];
 
-    return [
-        '',
-        ...apply,
-        ...(canDismiss(recommendation.status) ? [`Dismiss: ${dismissCommand(id, '<reason>', recommendation.refreshed_at)}`] : []),
-    ];
+    // A dismissal of a half-done apply ends it for good, so its command names that apply too
+    const abandon = unfinishedApply(detail)?.action.action_id;
+    const dismiss = `Dismiss: ${dismissCommand(id, '<reason>', recommendation.refreshed_at, { abandon })}`;
+
+    return ['', ...apply, ...(canDismiss(recommendation.status) ? [dismiss] : [])];
 };
 
 /** The view of `get`: what the advice changes, why, the campaigns, what else manages them, and what came of it. */

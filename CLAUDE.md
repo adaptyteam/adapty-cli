@@ -92,7 +92,9 @@ src/
                      # budget-advisor/ (summary, list, get, apply, dismiss, journal) is on the new stack: AsaCommand in
                      # src/cli/base/asa, implementation in src/cli/commands/asa/budget-advisor, rules in src/sdk/asa;
                      # apply and dismiss confirm with --yes only together with --refreshed-at (the card's version);
-                     # apply also needs the amount, and --resume <action_id> to finish an unfinished apply
+                     # apply also needs the amount, and --resume <action_id> to finish an unfinished apply;
+                     # dismiss of a half-done move needs --abandon <action_id>; at a terminal both read the card
+                     # again after the y; every answer is checked field by field (src/sdk/asa/budget-advisor/answers.ts)
   lib/
     api-client.ts    # HTTP client (fetch-based, bearer auth)
     config.ts        # ~/.config/adapty/config.json read/write

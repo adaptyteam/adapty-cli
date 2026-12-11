@@ -11,6 +11,7 @@ import type {
     ApplyPlan,
     ApplyRefusal,
     CardVersion,
+    DismissPlan,
     DismissRefusal,
 } from '../../../../sdk/asa/index.js';
 
@@ -94,14 +95,24 @@ const planCommand = (detail: AdvisorDetail, plan: ApplyPlan, asked: ApplyAsked, 
         yes: true,
     });
 
+/**
+ * A key the caller chose goes on with the very same body: the server answers a repeat from its first call, which may
+ * be the call that changed the card. A command with a key of its own needs no key printed: it makes a new one.
+ */
+const REPEAT_NOTE = 'The command keeps your --idempotency-key: if your command repeats a call whose answer was lost and that '
+    + 'call made this change of the card, the server answers from it and sends nothing again; otherwise it does what is '
+    + 'shown above.';
+
+const keyNote = (key: string | undefined): string => (key === undefined ? '' : `\n${REPEAT_NOTE}`);
+
 /** What an apply of the card as it is now would do, after the card turned out not to be in the confirmed state. */
-const nowText = (detail: AdvisorDetail, now: ApplyDecision, asked: ApplyAsked): string => {
+const nowText = (detail: AdvisorDetail, now: ApplyDecision, asked: ApplyAsked, key?: string): string => {
     if ('refusal' in now) {
         return `As it is now: ${describeApplyRefusal(detail, now.refusal, asked)}`;
     }
 
     return `As it is now it would do: ${applySummary(detail.recommendation, now.plan, asked)}\nIf you agree, run:\n  `
-        + planCommand(detail, now.plan, asked);
+        + planCommand(detail, now.plan, asked, key) + keyNote(key);
 };
 
 /** Why an apply stops before anything is sent, in words, with the command that does what can be done. */
@@ -120,8 +131,10 @@ export const describeApplyRefusal = (detail: AdvisorDetail, refusal: ApplyRefusa
             if (refusal.reason === 'resume_gone') {
                 const current = detail.last_action?.action_type === 'apply' ? `; its last apply is ${attemptText(detail.last_action)}` : '';
 
+                const key = refusal.sameBody ? asked.key : undefined;
+
                 return `The apply you confirmed to finish (${refusal.resumed}) is not the unfinished apply of this recommendation `
-                    + `now${current}. Nothing was sent. ${nowText(detail, refusal.now, asked)}`;
+                    + `now${current}. Nothing was sent. ${nowText(detail, refusal.now, asked, key)}`;
             }
 
             return `The recommendation was issued again since the version you confirmed (${asked.refreshedAt ?? 'none'}); `
@@ -134,14 +147,14 @@ export const describeApplyRefusal = (detail: AdvisorDetail, refusal: ApplyRefusa
             const started = `An apply of this recommendation is unfinished, at ${amountText(recommendation, unfinished.amount)}.`;
 
             // The key goes on only with the same body: the server answers a repeat of the call that left it unfinished
-            const key = refusal.reason === 'resume_required' && refusal.keepsBody ? asked.key : undefined;
+            const key = refusal.reason === 'resume_required' && refusal.sameBody ? asked.key : undefined;
 
             const lead = refusal.reason === 'resume_required'
                 ? 'Your command confirms a new apply, and the server would finish that one instead. Nothing was sent.'
                 : 'It is finished only at its own budget, not at the one asked. Nothing was sent.';
 
             return `${started} ${lead}\n${applySummary(recommendation, now, asked)}\n`
-                + `If you agree, run:\n  ${planCommand(detail, now, asked, key)}`;
+                + `If you agree, run:\n  ${planCommand(detail, now, asked, key)}${keyNote(key)}`;
         }
 
         case 'budget_advisor_not_applicable_error': {
@@ -184,6 +197,19 @@ export const applyReport = (result: AdvisorApplyResult, replayed: boolean): stri
     ].join('\n');
 };
 
+/** The raise above +40%, as far as Apple confirmed it: applied, not applied, or not known until an apply checks. */
+const aboveStepMax = (outcome: null | string | undefined): string => {
+    if (outcome === 'applied') {
+        return 'The raise is above +40% of the budget before it: it is applied, and no ladder rule follows it.';
+    }
+
+    const planned = 'The planned raise of the campaign that receives is above +40% of its budget';
+
+    return outcome === 'refused' || outcome === 'not_sent'
+        ? `${planned}; it is not applied.`
+        : `${planned}; whether it is applied is not known until the apply that finishes this one reads its budget at Apple.`;
+};
+
 /**
  * What a person must know after an apply. A half-done move says which half: a receiver Apple refused is sent afresh
  * by the next apply, one whose answer was lost may have landed, and the next apply reads its budget at Apple first.
@@ -210,9 +236,7 @@ export const applyWarnings = (result: AdvisorApplyResult): string[] => {
 
     // The server flags the plan: the raise is applied only when Apple took the leg that receives it
     if (result.warnings.includes('above_step_max')) {
-        warnings.push(receiver?.outcome === 'applied'
-            ? 'The raise is above +40% of the budget before it: it is applied, and no ladder rule follows it.'
-            : 'The planned raise of the campaign that receives is above +40% of its budget; it is not applied.');
+        warnings.push(aboveStepMax(receiver?.outcome ?? (result.outcome === 'applied' ? 'applied' : undefined)));
     }
 
     if (result.rules?.status === 'failed') {
@@ -222,31 +246,83 @@ export const applyWarnings = (result: AdvisorApplyResult): string[] => {
     return warnings;
 };
 
+/** What a dismissal does to a half-done apply: it ends it for good, so the apply is named when the card names it. */
+const halfDoneText = (recommendation: AdvisorRecommendation, abandons: AdvisorAction | undefined): string => {
+    if (abandons !== undefined) {
+        return `; it ends the unfinished apply ${attemptText(abandons)}: the budgets it changed stay as they are, nothing is `
+            + 'reverted, and it can no longer be finished';
+    }
+
+    return recommendation.status === 'partial' ? '; the cut already made stays, nothing is reverted' : '';
+};
+
 /** The change a dismissal makes, in one line. */
-export const dismissSummary = (recommendation: AdvisorRecommendation, reason: string): string => {
+export const dismissSummary = (
+    recommendation: AdvisorRecommendation,
+    reason: string,
+    abandons?: AdvisorAction,
+): string => {
     const campaign = campaignLabel(recommendation.card, recommendation.campaign_external_id);
-    const halfDone = recommendation.status === 'partial' ? '; the cut already made stays, nothing is reverted' : '';
+    const halfDone = halfDoneText(recommendation, abandons);
 
     return `Dismiss the budget advisor ${recommendation.kind} for ${campaign} (${reason}): no budget changes, `
         + `and the same advice is not shown again for 14 days${halfDone}`;
 };
 
+/** What the person asked a dismissal for, as its refusals need it to build the next command. */
+export type DismissAsked = {
+    abandon?: string | undefined;
+    comment?: string | undefined;
+    key?: string | undefined;
+    reason: string;
+    refreshedAt?: CardVersion | undefined;
+};
+
+const dismissPlanCommand = (recommendation: AdvisorRecommendation, plan: DismissPlan, asked: DismissAsked): string =>
+    dismissCommand(recommendation.recommendation_id, asked.reason, plan.body.refreshed_at, {
+        abandon: plan.abandons?.action_id,
+        comment: asked.comment,
+        // The body is the one asked (the apply it leaves is not in it), so a key the caller chose stays
+        key: asked.key,
+        yes: true,
+    });
+
 export const describeDismissRefusal = (
     recommendation: AdvisorRecommendation,
     refusal: DismissRefusal,
-    asked: { comment?: string | undefined; reason: string; refreshedAt?: CardVersion | undefined },
+    asked: DismissAsked,
 ): string => {
     const id = recommendation.recommendation_id;
 
     if (refusal.reason === 'changed') {
-        return `The recommendation was issued again since the version you confirmed (${asked.refreshedAt ?? 'none'}); `
-            + `it is now ${refusal.current ?? 'none'}. Nothing was sent. Read it again with \`adapty asa budget-advisor get ${id}\`, `
-            + `and to dismiss it as it is now, run:\n  ${dismissCommand(id, asked.reason, refusal.current, { comment: asked.comment })}`;
+        const { now } = refusal;
+
+        const lead = `The recommendation was issued again since the version you confirmed (${asked.refreshedAt ?? 'none'}); `
+            + `it is now ${refusal.current ?? 'none'}. Nothing was sent.`;
+
+        if ('refusal' in now) {
+            return `${lead} As it is now: ${describeDismissRefusal(recommendation, now.refusal, asked)}`;
+        }
+
+        // A new version, so a new body: a key the caller chose does not go with it
+        return `${lead} As it is now it would do: ${dismissSummary(recommendation, asked.reason, now.abandons)}\nIf you agree, `
+            + `run:\n  ${dismissPlanCommand(recommendation, now, { ...asked, key: undefined })}`;
+    }
+
+    if (refusal.reason === 'abandon_required' || refusal.reason === 'abandon_gone') {
+        const lead = refusal.reason === 'abandon_required'
+            ? 'An apply of this recommendation is unfinished now, and your command does not name it.'
+            : `The apply you confirmed to leave half done (${refusal.abandoned ?? ''}) is not the unfinished apply of this `
+                + 'recommendation now.';
+
+        return `${lead} Nothing was sent. As it is now it would do: ${dismissSummary(recommendation, asked.reason, refusal.now.abandons)}`
+            + `\nIf you agree, run:\n  ${dismissPlanCommand(recommendation, refusal.now, asked)}${keyNote(asked.key)}`;
     }
 
     if (recommendation.status === 'applying') {
-        return 'An apply of this recommendation is in flight (status applying): it cannot be dismissed now. '
-            + `Read it again in a few minutes: adapty asa budget-advisor get ${id}`;
+        return 'An apply of this recommendation is in flight, or ended with Apple\'s answer lost (status applying): it cannot '
+            + `be dismissed now. Read it again with \`adapty asa budget-advisor get ${id}\`: an apply that ended is finished `
+            + 'with the apply command it shows.';
     }
 
     return `The recommendation is already ${recommendation.status}: there is nothing to dismiss.`;

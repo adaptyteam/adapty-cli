@@ -201,8 +201,13 @@ under the server's own codes. A write names the version of the card it was worke
 `version.ts`, compared to the microsecond); a version that is no longer the card's is refused first, with what the
 write would do now. A confirmed apply must also find the card as it was shown: a new apply where none is unfinished,
 or the unfinished apply it names (`resume`), since the server finishes an unfinished apply with that apply's rules,
-which the service does not show. `answers.ts` checks each answer for the fields its view reads: a success it cannot
-read is `malformed_response`, never a printed success.
+which the service does not show; a confirmed dismissal, the unfinished apply it ends (`abandon`). The adapter reads
+the card again after a person answers the question, so the answer confirms the card as it is when the request goes.
+A refusal whose next command sends the very body asked keeps a key the caller chose (`sameBody`): the server tells a
+repeat from a new call by the key and the body bytes. `answers.ts` checks each answer field by field against the
+service's DTOs, for every field a view reads: a success that does not fit is `malformed_response` in the human view
+and under --json alike, never a printed success or a view broken half way
+(`test/cli/views/budget-advisor-answers.test.ts` changes each field of each answer and holds the two to that).
 
 ## src/cli
 

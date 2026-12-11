@@ -57,21 +57,31 @@ export type ApplyRefusal
     = | { code: 'budget_advisor_apply_unfinished_error'; now: ApplyPlan; reason: 'other_budget'; unfinished: Unfinished }
         /**
          * Confirmed as a new apply, but an unfinished one is on the card now: `now` finishes it, if the person agrees.
-         * `keepsBody`: `now` sends the very body asked, so a repeat of the call that left it unfinished keeps its key.
+         * `sameBody`: `now` sends the very body asked, so the caller's key stays with it: a repeat of the call that
+         * left the apply unfinished is answered from that call.
          */
         | {
             code: 'budget_advisor_apply_unfinished_error';
-            keepsBody: boolean;
             now: ApplyPlan;
             reason: 'resume_required';
+            sameBody: boolean;
             unfinished: Unfinished;
         }
         | { code: 'budget_advisor_campaign_managed_error'; managers: AdvisorManager[] }
         | { code: 'budget_advisor_not_applicable_error'; reason: 'advice_only' | 'cross_currency' }
         | { code: 'budget_advisor_recommendation_not_open_error'; current: CardVersion; now: ApplyDecision; reason: 'changed' }
         | { code: 'budget_advisor_recommendation_not_open_error'; reason: 'closed' }
-        /** The apply the person confirmed to finish is no longer the unfinished one: `now` is the card as it is. */
-        | { code: 'budget_advisor_recommendation_not_open_error'; now: ApplyDecision; reason: 'resume_gone'; resumed: string }
+        /**
+         * The apply the person confirmed to finish is no longer the unfinished one: `now` is the card as it is.
+         * `sameBody` as above: a repeat whose first call went on to an apply of its own keeps its key.
+         */
+        | {
+            code: 'budget_advisor_recommendation_not_open_error';
+            now: ApplyDecision;
+            reason: 'resume_gone';
+            resumed: string;
+            sameBody: boolean;
+        }
         | { code: 'budget_advisor_rules_not_allowed_error'; reason: 'not_a_raise' }
         | { code: 'budget_advisor_variant_not_offered_error'; offered: string[] }
         /** Not the server's: the card names no single variant, so the caller must. */
@@ -231,9 +241,29 @@ const planResume = (
     return { plan: { amount: asked, body: bodyOf(recommendation, input, asked), continues: unfinished.action } };
 };
 
-/** What the card as it is now would do, for the person to confirm afresh: nothing of the earlier confirmation kept. */
-const planAfresh = (detail: AdvisorDetail, input: ApplyInput): ApplyDecision =>
-    planApply(detail, { ...input, confirmed: false, refreshedAt: undefined, repeat: false, resume: undefined });
+/**
+ * What the card as it is now would do, for the person to confirm afresh: nothing of the earlier confirmation kept but
+ * the version as the person wrote it, when it is still the card's (so the body, and a key with it, can stay the same).
+ */
+const planAfresh = (detail: AdvisorDetail, input: ApplyInput, keepVersion: boolean): ApplyDecision =>
+    planApply(detail, {
+        ...input,
+        confirmed: false,
+        refreshedAt: keepVersion ? input.refreshedAt : undefined,
+        repeat: false,
+        resume: undefined,
+    });
+
+/** Whether a decision sends the very bytes a body does: the server tells a repeat from a new call by them. */
+const sendsBody = (decision: ApplyDecision | ApplyPlan, body: ApplyBody | undefined): boolean => {
+    if (body === undefined || 'refusal' in decision) {
+        return false;
+    }
+
+    const plan = 'plan' in decision ? decision.plan : decision;
+
+    return JSON.stringify(plan.body) === JSON.stringify(body);
+};
 
 /**
  * What an apply of this card sends, or why it is not sent. The version comes first, as on the server: a card issued
@@ -260,7 +290,7 @@ export const planApply = (detail: AdvisorDetail, input: ApplyInput): ApplyDecisi
             refusal: {
                 code: 'budget_advisor_recommendation_not_open_error',
                 current: recommendation.refreshed_at,
-                now: planAfresh(detail, input),
+                now: planAfresh(detail, input, false),
                 reason: 'changed',
             },
         };
@@ -290,14 +320,19 @@ export const planApply = (detail: AdvisorDetail, input: ApplyInput): ApplyDecisi
     }
 
     const unfinished = unfinishedApply(detail);
+    // The body this very input sends, when it names its amount: what a repeat under its key must send again
+    const askedBody = amount === undefined ? undefined : bodyOf(recommendation, input, amount);
 
     if (input.resume !== undefined && unfinished?.action.action_id !== input.resume) {
+        const now = planAfresh(detail, input, true);
+
         return {
             refusal: {
                 code: 'budget_advisor_recommendation_not_open_error',
-                now: planAfresh(detail, input),
+                now,
                 reason: 'resume_gone',
                 resumed: input.resume,
+                sameBody: sendsBody(now, askedBody),
             },
         };
     }
@@ -310,10 +345,17 @@ export const planApply = (detail: AdvisorDetail, input: ApplyInput): ApplyDecisi
 
     if (input.resume === undefined && input.confirmed) {
         // Shown at the amount asked when it is the unfinished apply's own, so the body, and the key with it, can stay
-        const keepsBody = amount !== undefined && 'plan' in resumed;
         const now = 'plan' in resumed ? resumed.plan : ownPlan(recommendation, input, unfinished);
 
-        return { refusal: { code: 'budget_advisor_apply_unfinished_error', keepsBody, now, reason: 'resume_required', unfinished } };
+        return {
+            refusal: {
+                code: 'budget_advisor_apply_unfinished_error',
+                now,
+                reason: 'resume_required',
+                sameBody: sendsBody(now, askedBody),
+                unfinished,
+            },
+        };
     }
 
     return resumed;

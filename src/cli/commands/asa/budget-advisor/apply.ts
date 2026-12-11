@@ -19,7 +19,7 @@ import { uuidParser } from '../../../input/uuid.js';
 import { applyCommand } from '../../../views/asa/budget-advisor/commands.js';
 import { applyReport, applySummary, applyWarnings, describeApplyRefusal } from '../../../views/asa/budget-advisor/writes.js';
 
-import type { AdvisorApplyResult, AdvisorDetail, ApplyInput, ApplyRefusal } from '../../../../sdk/asa/index.js';
+import type { AdvisorApplyResult, AdvisorDetail, ApplyInput, ApplyPlan, ApplyRefusal } from '../../../../sdk/asa/index.js';
 import type { ApplyAsked } from '../../../views/asa/budget-advisor/writes.js';
 
 /** What a program reading --json needs to act on a refusal: the version the card has now, the apply to finish. */
@@ -62,8 +62,9 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         + 'no longer unfinished stops the command before anything is sent and shows what it would do now. Closed, '
         + 'advice-only, cross-currency and managed recommendations stop it too (exit 4, the server\'s code).',
         'Each apply is sent with an idempotency key, printed to stderr with the command that repeats it. After a lost '
-        + 'answer (exit 5) repeat that command within ten minutes: the server answers it from the first call. A half-done '
-        + 'move (207) is finished by a new apply, without --idempotency-key.',
+        + 'answer (exit 5) repeat that command within ten minutes: the server answers it from the first call. If the card '
+        + 'changed since (the lost call left an apply unfinished), the command stops and prints the one that goes on, '
+        + 'with the same key and body. A half-done move (207) is finished by the --resume command its warning prints.',
     ].join('\n\n');
 
     static override examples = [
@@ -112,12 +113,18 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         const id = args.recommendation_id;
         const rules = { insurance: flags.insurance, seasonReturn: flags['season-return'] };
         const ownKey = flags['idempotency-key'];
+        const refreshedAt = cardVersion(flags['refreshed-at']);
+
+        // --yes confirms only a command that names the version and the amount, or the unfinished apply that fixes it:
+        // --yes alone would take what the card says when it is read. Anything less is refused below with the preview
+        const amountNamed = [flags['daily-budget'], flags.variant, flags.resume].some(value => value !== undefined);
+        const pinned = refreshedAt !== undefined && amountNamed;
 
         const input: ApplyInput = {
             ...rules,
-            confirmed: flags.yes,
+            confirmed: flags.yes && pinned,
             dailyBudget: flags['daily-budget'],
-            refreshedAt: cardVersion(flags['refreshed-at']),
+            refreshedAt,
             repeat: ownKey !== undefined,
             resume: flags.resume,
             variant: flags.variant,
@@ -137,12 +144,9 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         const key = ownKey ?? randomUUID();
         const named = { ...rules, resume: plan.continues?.action_id, yes: true };
 
-        // The amount is named, or the unfinished apply that fixes it: --yes alone would take what the card says then
-        const amountNamed = [input.dailyBudget, input.variant, input.resume].some(value => value !== undefined);
-
         await confirmAsaWrite({
             interactive: this.interactive,
-            pinned: input.refreshedAt !== undefined && amountNamed,
+            pinned,
             preview: {
                 body: plan.body,
                 // The caller's own key stays: the confirmed call must be the one a later repeat names
@@ -154,6 +158,10 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
             signal: this.signal,
             yes: flags.yes,
         });
+
+        if (!flags.yes) {
+            await this.recheck(id, input, plan, ownKey);
+        }
 
         // Not logToStderr, which oclif silences under --json: a caller that loses the answer needs this command
         process.stderr.write(`Sending with the idempotency key ${key}. If the answer is lost, repeat within ten minutes:\n  `
@@ -181,5 +189,28 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         }
 
         return answer;
+    }
+
+    /**
+     * The person answered a question, maybe minutes after the read: the card must still be the one shown, as when the
+     * confirming command runs. The window left is the one between this read and the request; only the server can close
+     * it, by checking which apply a request finishes when it takes the advice.
+     */
+    private async recheck(id: string, input: ApplyInput, plan: ApplyPlan, ownKey: string | undefined): Promise<void> {
+        const shown: ApplyInput = {
+            ...input,
+            confirmed: true,
+            dailyBudget: 'daily_budget' in plan.amount ? plan.amount.daily_budget : undefined,
+            refreshedAt: plan.body.refreshed_at,
+            resume: plan.continues?.action_id,
+            variant: 'variant_id' in plan.amount ? plan.amount.variant_id : undefined,
+        };
+
+        const again = await this.asa.budgetAdvisor.get(id);
+        const decision = planApply(again, shown);
+
+        if ('refusal' in decision) {
+            throw refusalError(again, decision.refusal, { ...shown, key: ownKey });
+        }
     }
 }

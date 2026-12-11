@@ -3,17 +3,16 @@ import { expect } from 'chai';
 import { createAsa, DEFAULT_ASA_API_URL } from '../../../src/sdk/asa/index.js';
 import { ApiError, ValidationError } from '../../../src/sdk/core/errors.js';
 import { createFakeClock, createScriptedFetch } from '../../../src/sdk/core/testing.js';
+import { ADD, APPLIED, detail } from '../../helpers/budget-advisor.js';
 import { rejection } from '../../helpers/rejection.js';
 
 type Script = Parameters<typeof createScriptedFetch>[0];
 
 const ID = '660e8400-e29b-41d4-a716-446655440001';
 const BODY = { refreshed_at: '2026-12-09T09:31:12.345678Z', variant_id: 'step_20' };
-const REC = { card: { campaigns: [] }, recommendation_id: ID, status: 'open', variants: [] };
-const DETAIL = { managed_by: [], recommendation: REC };
-const APPLIED = { action: { legs: [] }, outcome: 'applied', recommendation: { ...REC, status: 'applied' }, warnings: [] };
+const DETAIL = detail(ADD);
 const PARTIAL = { ...APPLIED, outcome: 'partial' };
-const DISMISSED = { ...REC, status: 'dismissed' };
+const DISMISSED = { ...ADD, status: 'dismissed' };
 
 const setup = (script: Script) => {
     const scripted = createScriptedFetch(script);

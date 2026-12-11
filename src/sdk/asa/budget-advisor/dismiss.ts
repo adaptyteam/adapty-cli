@@ -1,7 +1,8 @@
+import { unfinishedApply } from './apply.js';
 import { isLiveStatus } from './model.js';
 import { sameVersion, validateVersion } from './version.js';
 
-import type { AdvisorRecommendation, AdvisorStatus } from './model.js';
+import type { AdvisorAction, AdvisorDetail, AdvisorStatus } from './model.js';
 import type { CardVersion } from './version.js';
 import type { Issue } from '../../core/errors.js';
 
@@ -19,7 +20,17 @@ export const canDismiss = (status: AdvisorStatus): boolean => DISMISSABLE.includ
 export const commentLength = (comment: string): number => Array.from(comment).length;
 
 export type DismissInput = {
+    /**
+     * The `action_id` of the unfinished apply the person agreed to leave half done: a dismissal closes the advice, the
+     * budgets that apply changed stay, and it can no longer be finished. Undefined: the card had no unfinished apply.
+     */
+    abandon?: string | undefined;
     comment?: string | undefined;
+    /**
+     * The input confirms a dismissal shown earlier (`--yes`), so the card must still be in the state it was shown in:
+     * an unfinished apply is left half done only when `abandon` names it.
+     */
+    confirmed: boolean;
     reason: AdvisorDismissReason;
     /** The version the person confirmed; undefined: the version of the card read now. */
     refreshedAt?: CardVersion | undefined;
@@ -36,11 +47,27 @@ export type DismissBody = {
     refreshed_at: CardVersion;
 };
 
+/** What the server would refuse, or what the person did not confirm, found on the card before anything is sent. */
 export type DismissRefusal
-    = | { code: 'budget_advisor_recommendation_not_open_error'; current: CardVersion; reason: 'changed' }
-        | { code: 'budget_advisor_recommendation_not_open_error'; reason: 'not_dismissable' };
+    /** Issued again since the version confirmed: `now` is the dismissal of the card as it is, to confirm afresh. */
+    = | { code: 'budget_advisor_recommendation_not_open_error'; current: CardVersion; now: DismissDecision; reason: 'changed' }
+        | { code: 'budget_advisor_recommendation_not_open_error'; reason: 'not_dismissable' }
+        /**
+         * The card is not in the state the person confirmed: an apply left unfinished since that the command does not
+         * name, or the named one is no longer the unfinished apply. `now` is the dismissal of the card as it is; it
+         * sends the very body asked (the apply it leaves is not in the body), so the caller's key stays with it.
+         */
+        | {
+            abandoned?: string | undefined;
+            code: 'budget_advisor_recommendation_not_open_error';
+            now: DismissPlan;
+            reason: 'abandon_gone' | 'abandon_required';
+        };
 
-export type DismissDecision = { body: DismissBody } | { refusal: DismissRefusal };
+/** The body, and the unfinished apply the dismissal leaves half done, if any. */
+export type DismissPlan = { abandons?: AdvisorAction | undefined; body: DismissBody };
+
+export type DismissDecision = DismissPlan | { refusal: DismissRefusal };
 
 export const validateDismissInput = (input: DismissInput): Issue[] => {
     const issues: Issue[] = [];
@@ -57,27 +84,62 @@ export const validateDismissInput = (input: DismissInput): Issue[] => {
     return issues;
 };
 
-/** What a dismissal of this card sends, or why it is not sent. */
-export const planDismiss = (recommendation: AdvisorRecommendation, input: DismissInput): DismissDecision => {
+const bodyOf = (detail: AdvisorDetail, input: DismissInput): DismissBody => ({
+    reason: input.reason,
+    refreshed_at: input.refreshedAt === undefined ? detail.recommendation.refreshed_at : input.refreshedAt,
+    ...(input.comment === undefined ? {} : { comment: input.comment }),
+});
+
+/**
+ * What a dismissal of this card sends, or why it is not sent. The version comes first, as on the server. A confirmed
+ * dismissal must also find the card in the state it was shown in: one that closes a half-done apply leaves its budgets
+ * as they are and ends it for good, so the person must have seen that apply, and the command names it (`abandon`).
+ */
+export const planDismiss = (detail: AdvisorDetail, input: DismissInput): DismissDecision => {
+    const { recommendation } = detail;
     const changed = input.refreshedAt !== undefined && !sameVersion(input.refreshedAt, recommendation.refreshed_at);
     // A repeat over a card closed since: the server answers it from the earlier call, or refuses it as closed
     const replayable = input.repeat && !isLiveStatus(recommendation.status);
 
-    if (!replayable && changed) {
+    if (replayable) {
+        return { body: bodyOf(detail, input) };
+    }
+
+    if (changed) {
+        const afresh = { ...input, abandon: undefined, confirmed: false, refreshedAt: undefined, repeat: false };
+
         return {
-            refusal: { code: 'budget_advisor_recommendation_not_open_error', current: recommendation.refreshed_at, reason: 'changed' },
+            refusal: {
+                code: 'budget_advisor_recommendation_not_open_error',
+                current: recommendation.refreshed_at,
+                now: planDismiss(detail, afresh),
+                reason: 'changed',
+            },
         };
     }
 
-    if (!replayable && !canDismiss(recommendation.status)) {
+    if (!canDismiss(recommendation.status)) {
         return { refusal: { code: 'budget_advisor_recommendation_not_open_error', reason: 'not_dismissable' } };
     }
 
-    return {
-        body: {
-            reason: input.reason,
-            refreshed_at: input.refreshedAt === undefined ? recommendation.refreshed_at : input.refreshedAt,
-            ...(input.comment === undefined ? {} : { comment: input.comment }),
-        },
-    };
+    const abandons = unfinishedApply(detail)?.action;
+    const body = bodyOf(detail, input);
+    const now: DismissPlan = { abandons, body };
+
+    if (input.abandon !== undefined && abandons?.action_id !== input.abandon) {
+        return {
+            refusal: {
+                abandoned: input.abandon,
+                code: 'budget_advisor_recommendation_not_open_error',
+                now,
+                reason: 'abandon_gone',
+            },
+        };
+    }
+
+    if (abandons !== undefined && input.abandon === undefined && input.confirmed) {
+        return { refusal: { code: 'budget_advisor_recommendation_not_open_error', now, reason: 'abandon_required' } };
+    }
+
+    return now;
 };
