@@ -1,3 +1,4 @@
+export { expectAnswer } from './answers.js';
 export { advisorVariants, planApply, recommendedVariant, unfinishedApply, validateApplyInput } from './apply.js';
 export { advisorDismissReasons, canDismiss, commentLength, DISMISS_COMMENT_MAX, planDismiss, validateDismissInput } from './dismiss.js';
 export {

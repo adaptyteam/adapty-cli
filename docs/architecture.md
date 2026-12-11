@@ -198,7 +198,11 @@ so the transport repeats it with the same key, and answered with `{ answer, repl
 The advisor rules live next to the operations (`budget-advisor/apply.ts`, `dismiss.ts`): `planApply` and
 `planDismiss` take the card as read and the input, and return the body to send or the refusal the server would give,
 under the server's own codes. A write names the version of the card it was worked out from (`refreshed_at`,
-`version.ts`); a version that is no longer the card's is refused first, with what the write would do now.
+`version.ts`, compared to the microsecond); a version that is no longer the card's is refused first, with what the
+write would do now. A confirmed apply must also find the card as it was shown: a new apply where none is unfinished,
+or the unfinished apply it names (`resume`), since the server finishes an unfinished apply with that apply's rules,
+which the service does not show. `answers.ts` checks each answer for the fields its view reads: a success it cannot
+read is `malformed_response`, never a printed success.
 
 ## src/cli
 

@@ -74,30 +74,32 @@ export default class AsaBudgetAdvisorDismiss extends AsaCommand {
         }
 
         const { body } = decision;
-        const key = flags['idempotency-key'] ?? randomUUID();
-        const comment = { comment: flags.comment };
+        const ownKey = flags['idempotency-key'];
+        const key = ownKey ?? randomUUID();
+        // The caller's own key stays in the confirming command: the confirmed call must be the one a repeat names
+        const named = { comment: flags.comment, key: ownKey };
 
         await confirmAsaWrite({
             interactive: this.interactive,
             preview: {
                 body,
-                confirmCommand: dismissCommand(id, flags.reason, body.refreshed_at, { ...comment, yes: true }),
+                confirmCommand: dismissCommand(id, flags.reason, body.refreshed_at, { ...named, yes: true }),
                 method: 'POST',
                 path: `/budget-advisor/recommendations/${id}/dismiss/`,
                 summary: dismissSummary(recommendation, flags.reason),
             },
+            pinned: input.refreshedAt !== undefined,
             signal: this.signal,
-            versionNamed: input.refreshedAt !== undefined,
             yes: flags.yes,
         });
 
         // Not logToStderr, which oclif silences under --json: a caller that loses the answer needs this command
         process.stderr.write(`Sending with the idempotency key ${key}. If the answer is lost, repeat within ten minutes:\n  `
-            + `${dismissCommand(id, flags.reason, body.refreshed_at, { ...comment, key, yes: true })}\n`);
+            + `${dismissCommand(id, flags.reason, body.refreshed_at, { ...named, key, yes: true })}\n`);
 
         const { answer, replayed } = await this.asa.budgetAdvisor.dismiss(id, body, key);
 
-        this.render(answer, () => dismissReport(recommendation, flags.reason, replayed));
+        this.render(answer, result => dismissReport(result, flags.reason, replayed));
 
         return answer;
     }

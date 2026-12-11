@@ -1,3 +1,4 @@
+import { isLiveStatus } from './model.js';
 import { sameVersion, validateVersion } from './version.js';
 
 import type { AdvisorRecommendation, AdvisorStatus } from './model.js';
@@ -23,8 +24,8 @@ export type DismissInput = {
     /** The version the person confirmed; undefined: the version of the card read now. */
     refreshedAt?: CardVersion | undefined;
     /**
-     * A repeat under the key of an earlier call: the server answers it from that call, so the version and the state
-     * are left to the server, which checks them itself when it holds no answer under the key.
+     * Sent under a key the caller chose, maybe the key of an earlier call whose answer was lost: a card closed since
+     * is sent anyway, for the server to answer from that call or to refuse it.
      */
     repeat: boolean;
 };
@@ -56,17 +57,19 @@ export const validateDismissInput = (input: DismissInput): Issue[] => {
     return issues;
 };
 
-/** What a dismissal of this card sends, or why the server would refuse it. */
+/** What a dismissal of this card sends, or why it is not sent. */
 export const planDismiss = (recommendation: AdvisorRecommendation, input: DismissInput): DismissDecision => {
     const changed = input.refreshedAt !== undefined && !sameVersion(input.refreshedAt, recommendation.refreshed_at);
+    // A repeat over a card closed since: the server answers it from the earlier call, or refuses it as closed
+    const replayable = input.repeat && !isLiveStatus(recommendation.status);
 
-    if (!input.repeat && changed) {
+    if (!replayable && changed) {
         return {
             refusal: { code: 'budget_advisor_recommendation_not_open_error', current: recommendation.refreshed_at, reason: 'changed' },
         };
     }
 
-    if (!input.repeat && !canDismiss(recommendation.status)) {
+    if (!replayable && !canDismiss(recommendation.status)) {
         return { refusal: { code: 'budget_advisor_recommendation_not_open_error', reason: 'not_dismissable' } };
     }
 

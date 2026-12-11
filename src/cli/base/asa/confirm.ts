@@ -17,19 +17,22 @@ export const renderAsaPreview = (preview: AsaWritePreview): string =>
 export type ConfirmAsaWriteOptions = {
     interactive: boolean;
     preview: AsaWritePreview;
+    /**
+     * The command names the whole change it confirms, as `confirmCommand` does (for apply: the version of the card, and
+     * the amount or the unfinished apply it finishes): only then is --yes a confirmation of what the person saw.
+     */
+    pinned: boolean;
     signal: AbortSignal;
-    /** The version of the card the person confirms was named (--refreshed-at): what makes --yes a confirmation. */
-    versionNamed: boolean;
     yes: boolean;
 };
 
 /**
  * The confirmation of every asa write: the change in words and the exact request body, then `Apply? [y/N]`. With
- * nobody to answer (--json, a pipe), or --yes without the version of the card it confirms, the asa refusal: the
+ * nobody to answer (--json, a pipe), or --yes on a command that does not name the whole change, the asa refusal: the
  * preview on stderr, exit 2 `confirm_required`, and the command that confirms this change.
  */
 export const confirmAsaWrite = async (options: ConfirmAsaWriteOptions): Promise<void> => {
-    const { interactive, preview, signal, versionNamed, yes } = options;
+    const { interactive, pinned, preview, signal, yes } = options;
 
     const refuse = (output: NodeJS.WritableStream): Error => {
         output.write(`${renderAsaPreview(preview)}\n`);
@@ -42,7 +45,7 @@ export const confirmAsaWrite = async (options: ConfirmAsaWriteOptions): Promise<
     };
 
     // --yes alone confirms whatever the card says when it is read, which may not be what the person saw
-    if (yes && !versionNamed) {
+    if (yes && !pinned) {
         throw refuse(process.stderr);
     }
 

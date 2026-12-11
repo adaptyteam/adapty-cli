@@ -15,25 +15,36 @@ import {
 } from '../../../base/asa/index.js';
 import { CliError, exitCode } from '../../../errors.js';
 import { yesFlag } from '../../../input/confirm.js';
+import { uuidParser } from '../../../input/uuid.js';
 import { applyCommand } from '../../../views/asa/budget-advisor/commands.js';
 import { applyReport, applySummary, applyWarnings, describeApplyRefusal } from '../../../views/asa/budget-advisor/writes.js';
 
 import type { AdvisorApplyResult, AdvisorDetail, ApplyInput, ApplyRefusal } from '../../../../sdk/asa/index.js';
+import type { ApplyAsked } from '../../../views/asa/budget-advisor/writes.js';
+
+/** What a program reading --json needs to act on a refusal: the version the card has now, the apply to finish. */
+const refusalData = (refusal: ApplyRefusal): Record<string, unknown> | undefined => {
+    if ('current' in refusal) {
+        return { refreshed_at: refusal.current };
+    }
+
+    return 'unfinished' in refusal ? { unfinished_action_id: refusal.unfinished.action.action_id } : undefined;
+};
 
 /**
- * A refusal found on the card: the server's code and exit 4, as if the server had answered it. A missing variant is
- * input, exit 2.
+ * A refusal found on the card: the server's code and exit 4, as if the server had answered it, also for a card that
+ * is not in the state confirmed. A missing variant is input, exit 2.
  */
-const refusalError = (detail: AdvisorDetail, refusal: ApplyRefusal, input: ApplyInput): CliError => {
-    const message = describeApplyRefusal(detail, refusal, input);
+const refusalError = (detail: AdvisorDetail, refusal: ApplyRefusal, asked: ApplyAsked): CliError => {
+    const message = describeApplyRefusal(detail, refusal, asked);
 
     if (refusal.code === 'variant_required') {
         return new CliError(message, exitCode.usage);
     }
 
-    const changed = 'current' in refusal ? { data: { refreshed_at: refusal.current } } : undefined;
+    const data = refusalData(refusal);
 
-    return new CliError(message, exitCode.api, refusal.code, { json: changed });
+    return new CliError(message, exitCode.api, refusal.code, { json: data === undefined ? undefined : { data } });
 };
 
 export default class AsaBudgetAdvisorApply extends AsaCommand {
@@ -44,10 +55,12 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         + 'default the recommended variant; --variant picks another offered one, --daily-budget sets your own amount (for '
         + 'a move, the new budget of the campaign that gives); --insurance or --season-return also creates the advisor '
         + 'rules for a raise.',
-        'The command reads the recommendation, prints the change and the request body, and asks. --yes confirms only with '
-        + '--refreshed-at, the version of the card the person saw (get and the preview print the whole command): a '
-        + 'recommendation issued again since stops the command before anything is sent and shows what it would do now. '
-        + 'Closed, advice-only, cross-currency and managed recommendations stop it too (exit 4, the server\'s code).',
+        'The command reads the recommendation, prints the change and the request body, and asks. --yes confirms only a '
+        + 'command that names the whole change, as the preview prints it: --refreshed-at (the version of the card the '
+        + 'person saw), the amount (--variant or --daily-budget), and --resume when it finishes an unfinished apply. A '
+        + 'recommendation issued again since, an unfinished apply that the command does not name, or a named one that is '
+        + 'no longer unfinished stops the command before anything is sent and shows what it would do now. Closed, '
+        + 'advice-only, cross-currency and managed recommendations stop it too (exit 4, the server\'s code).',
         'Each apply is sent with an idempotency key, printed to stderr with the command that repeats it. After a lost '
         + 'answer (exit 5) repeat that command within ten minutes: the server answers it from the first call. A half-done '
         + 'move (207) is finished by a new apply, without --idempotency-key.',
@@ -58,6 +71,7 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         '<%= config.bin %> asa budget-advisor apply UUID --variant step_40 --insurance',
         '<%= config.bin %> asa budget-advisor apply UUID --variant step_20 --refreshed-at 2026-12-09T09:31:12.345678Z --yes',
         '<%= config.bin %> asa budget-advisor apply UUID --daily-budget 135.50',
+        '<%= config.bin %> asa budget-advisor apply UUID --variant step_20 --refreshed-at 2026-12-09T09:31:12.345678Z --resume ACTION_UUID --yes',
     ];
 
     static override flags = {
@@ -76,6 +90,11 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
                 + 'of +40% or more)',
             exclusive: ['season-return'],
         }),
+        'resume': Flags.string({
+            description: 'Finish this unfinished apply (its action_id, as the preview prints it) at its own budget. The '
+                + 'server finishes it with the rule set that apply asked for, which the service does not show',
+            parse: uuidParser('Invalid action ID format. Run `adapty asa budget-advisor get` to see the unfinished apply.'),
+        }),
         'season-return': Flags.boolean({
             description: 'With a raise issued in a season window only: also create a rule that sets the budget back on '
                 + 'the last day of that window',
@@ -92,12 +111,15 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         const { args, flags } = await this.parse(AsaBudgetAdvisorApply);
         const id = args.recommendation_id;
         const rules = { insurance: flags.insurance, seasonReturn: flags['season-return'] };
+        const ownKey = flags['idempotency-key'];
 
         const input: ApplyInput = {
             ...rules,
+            confirmed: flags.yes,
             dailyBudget: flags['daily-budget'],
             refreshedAt: cardVersion(flags['refreshed-at']),
-            repeat: flags['idempotency-key'] !== undefined,
+            repeat: ownKey !== undefined,
+            resume: flags.resume,
             variant: flags.variant,
         };
 
@@ -107,30 +129,35 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         const decision = planApply(detail, input);
 
         if ('refusal' in decision) {
-            throw refusalError(detail, decision.refusal, input);
+            throw refusalError(detail, decision.refusal, { ...input, key: ownKey });
         }
 
         const { plan } = decision;
         const version = plan.body.refreshed_at;
-        const key = flags['idempotency-key'] ?? randomUUID();
+        const key = ownKey ?? randomUUID();
+        const named = { ...rules, resume: plan.continues?.action_id, yes: true };
+
+        // The amount is named, or the unfinished apply that fixes it: --yes alone would take what the card says then
+        const amountNamed = [input.dailyBudget, input.variant, input.resume].some(value => value !== undefined);
 
         await confirmAsaWrite({
             interactive: this.interactive,
+            pinned: input.refreshedAt !== undefined && amountNamed,
             preview: {
                 body: plan.body,
-                confirmCommand: applyCommand(id, plan.amount, version, { ...rules, yes: true }),
+                // The caller's own key stays: the confirmed call must be the one a later repeat names
+                confirmCommand: applyCommand(id, plan.amount, version, { ...named, key: ownKey }),
                 method: 'POST',
                 path: `/budget-advisor/recommendations/${id}/apply/`,
                 summary: applySummary(detail.recommendation, plan, rules),
             },
             signal: this.signal,
-            versionNamed: input.refreshedAt !== undefined,
             yes: flags.yes,
         });
 
         // Not logToStderr, which oclif silences under --json: a caller that loses the answer needs this command
         process.stderr.write(`Sending with the idempotency key ${key}. If the answer is lost, repeat within ten minutes:\n  `
-            + `${applyCommand(id, plan.amount, version, { ...rules, key, yes: true })}\n`);
+            + `${applyCommand(id, plan.amount, version, { ...named, key })}\n`);
 
         const { answer, replayed } = await this.asa.budgetAdvisor.apply(id, plan.body, key).catch((error: unknown) => {
             // 400 is Apple's refusal of the first write (or a campaign without a budget yet): nothing was changed

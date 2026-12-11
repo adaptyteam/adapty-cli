@@ -91,7 +91,8 @@ src/
                      # competitors, change-history, keyword-autopilot, budget-autopilot;
                      # budget-advisor/ (summary, list, get, apply, dismiss, journal) is on the new stack: AsaCommand in
                      # src/cli/base/asa, implementation in src/cli/commands/asa/budget-advisor, rules in src/sdk/asa;
-                     # apply and dismiss confirm with --yes only together with --refreshed-at (the card's version)
+                     # apply and dismiss confirm with --yes only together with --refreshed-at (the card's version);
+                     # apply also needs the amount, and --resume <action_id> to finish an unfinished apply
   lib/
     api-client.ts    # HTTP client (fetch-based, bearer auth)
     config.ts        # ~/.config/adapty/config.json read/write

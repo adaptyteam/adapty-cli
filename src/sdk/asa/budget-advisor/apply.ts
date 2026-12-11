@@ -12,17 +12,23 @@ export const advisorVariants = ['step_20', 'step_40', 'move'] as const;
 const DAILY_BUDGET = /^\d+(\.\d{1,2})?$/;
 
 export type ApplyInput = {
+    /**
+     * The input confirms a change shown earlier (`--yes`), so the card must still be in the state it was shown in:
+     * an unfinished apply is finished only when `resume` names it, and a new apply is not sent over one.
+     */
+    confirmed: boolean;
     /** An own daily budget: the campaign's new one, for a move the donor's. */
     dailyBudget?: string | undefined;
     insurance: boolean;
     /** The version the person confirmed; undefined: the version of the card read now. */
     refreshedAt?: CardVersion | undefined;
     /**
-     * A repeat under the key of an earlier call: the server answers it from that call, so the checks of the state
-     * the card is in now (version, closed, managed, unfinished) are left to the server, which makes them itself when
-     * it holds no answer under the key.
+     * Sent under a key the caller chose, maybe the key of an earlier call whose answer was lost: a card closed since
+     * is sent anyway, for the server to answer from that call or to refuse it.
      */
     repeat: boolean;
+    /** The `action_id` of the unfinished apply the person confirmed to finish; undefined: a new apply. */
+    resume?: string | undefined;
     seasonReturn: boolean;
     variant?: string | undefined;
 };
@@ -40,27 +46,46 @@ export type ApplyPlan = {
     body: ApplyBody;
     /**
      * The unfinished apply this one finishes. The server finishes it at its own budget and with the rule set it asked
-     * for, if any, whatever this body asks.
+     * for, which the service does not show; when it asked for none, with the one this body asks.
      */
     continues?: AdvisorAction | undefined;
 };
 
-/** What the server would refuse anyway, found on the card before anything is sent; its codes are the server's. */
+/** What the server would refuse, or what the person did not confirm, found on the card before anything is sent. */
 export type ApplyRefusal
-    = | { code: 'budget_advisor_apply_unfinished_error'; reason: 'other_budget' | 'rules'; unfinished: Unfinished }
+    /** An amount other than the unfinished apply's, which the server refuses; `now` finishes it at its own. */
+    = | { code: 'budget_advisor_apply_unfinished_error'; now: ApplyPlan; reason: 'other_budget'; unfinished: Unfinished }
+        /**
+         * Confirmed as a new apply, but an unfinished one is on the card now: `now` finishes it, if the person agrees.
+         * `keepsBody`: `now` sends the very body asked, so a repeat of the call that left it unfinished keeps its key.
+         */
+        | {
+            code: 'budget_advisor_apply_unfinished_error';
+            keepsBody: boolean;
+            now: ApplyPlan;
+            reason: 'resume_required';
+            unfinished: Unfinished;
+        }
         | { code: 'budget_advisor_campaign_managed_error'; managers: AdvisorManager[] }
-        | { code: 'budget_advisor_not_applicable_error'; offered: string[]; reason: 'variant_not_offered' }
         | { code: 'budget_advisor_not_applicable_error'; reason: 'advice_only' | 'cross_currency' }
         | { code: 'budget_advisor_recommendation_not_open_error'; current: CardVersion; now: ApplyDecision; reason: 'changed' }
         | { code: 'budget_advisor_recommendation_not_open_error'; reason: 'closed' }
+        /** The apply the person confirmed to finish is no longer the unfinished one: `now` is the card as it is. */
+        | { code: 'budget_advisor_recommendation_not_open_error'; now: ApplyDecision; reason: 'resume_gone'; resumed: string }
         | { code: 'budget_advisor_rules_not_allowed_error'; reason: 'not_a_raise' }
+        | { code: 'budget_advisor_variant_not_offered_error'; offered: string[] }
         /** Not the server's: the card names no single variant, so the caller must. */
         | { code: 'variant_required'; offered: string[] };
 
 export type ApplyDecision = { plan: ApplyPlan } | { refusal: ApplyRefusal };
 
 /** The last apply of the advice, left with a leg applied or unknown, and the budget it is finished at. */
-export type Unfinished = { action: AdvisorAction; amount: ApplyAmount };
+export type Unfinished = {
+    action: AdvisorAction;
+    amount: ApplyAmount;
+    /** The new daily budget of the campaign of the advice: what the server compares a continuation with. */
+    dailyBudget: string;
+};
 
 export const validateApplyInput = (input: ApplyInput): Issue[] => {
     const issues: Issue[] = [];
@@ -98,29 +123,36 @@ export const recommendedVariant = (recommendation: AdvisorRecommendation): Advis
     return recommendation.variants.length === 1 ? recommendation.variants[0] : undefined;
 };
 
-/** An unfinished apply is finished only at its own budget: the same variant, or the same own amount. */
+/** An unfinished apply is finished only at its own budget: the new budget of the campaign of the advice. */
 export const unfinishedApply = (detail: AdvisorDetail): Unfinished | undefined => {
     const { last_action: action, recommendation } = detail;
 
-    if (!['applying', 'partial'].includes(recommendation.status) || action?.action_type !== 'apply' || action.variant === null) {
+    if (!['applying', 'partial'].includes(recommendation.status) || action?.action_type !== 'apply') {
         return undefined;
-    }
-
-    if (action.variant !== 'custom') {
-        return { action, amount: { variant_id: action.variant } };
     }
 
     const leg = action.legs.find(item => item.campaign_internal_id === recommendation.campaign_internal_id);
 
-    return leg === undefined ? undefined : { action, amount: { daily_budget: leg.daily_budget_after } };
-};
-
-const sameAmount = (one: ApplyAmount, other: ApplyAmount): boolean => {
-    if ('variant_id' in one || 'variant_id' in other) {
-        return 'variant_id' in one && 'variant_id' in other && one.variant_id === other.variant_id;
+    if (leg === undefined) {
+        return undefined;
     }
 
-    return Number(one.daily_budget) === Number(other.daily_budget);
+    const offered = recommendation.variants.find(item => item.variant_id === action.variant);
+    const sameAsOffered = offered !== undefined && Number(offered.daily_budget) === Number(leg.daily_budget_after);
+    const amount = sameAsOffered ? { variant_id: offered.variant_id } : { daily_budget: leg.daily_budget_after };
+
+    return { action, amount, dailyBudget: leg.daily_budget_after };
+};
+
+/** The new daily budget of the campaign an amount sets, as the server compares a continuation: by value. */
+const budgetOf = (recommendation: AdvisorRecommendation, amount: ApplyAmount): number | undefined => {
+    if ('daily_budget' in amount) {
+        return Number(amount.daily_budget);
+    }
+
+    const variant = recommendation.variants.find(item => item.variant_id === amount.variant_id);
+
+    return variant === undefined ? undefined : Number(variant.daily_budget);
 };
 
 /** The amount the caller named, if any; a variant the advice does not offer is a refusal. */
@@ -137,75 +169,104 @@ const askedAmount = (
     }
 
     if (!recommendation.variants.some(variant => variant.variant_id === input.variant)) {
-        return {
-            code: 'budget_advisor_not_applicable_error',
-            offered: recommendation.variants.map(variant => variant.variant_id),
-            reason: 'variant_not_offered',
-        };
+        return { code: 'budget_advisor_variant_not_offered_error', offered: recommendation.variants.map(variant => variant.variant_id) };
     }
 
     return { variant_id: input.variant };
 };
 
-/** The amount to send: the one asked, else the budget of an unfinished apply, else the recommended variant. */
-const chooseAmount = (
-    detail: AdvisorDetail,
+const bodyOf = (recommendation: AdvisorRecommendation, input: ApplyInput, amount: ApplyAmount): ApplyBody => ({
+    refreshed_at: input.refreshedAt === undefined ? recommendation.refreshed_at : input.refreshedAt,
+    ...amount,
+    ...(input.insurance ? { insurance: true } : {}),
+    ...(input.seasonReturn ? { season_return: true } : {}),
+});
+
+/** A new apply: the amount asked, else the recommended variant. */
+const planNew = (
+    recommendation: AdvisorRecommendation,
     input: ApplyInput,
     asked: ApplyAmount | undefined,
-): { amount: ApplyAmount; continues?: AdvisorAction | undefined } | ApplyRefusal => {
-    const { recommendation } = detail;
-    const unfinished = unfinishedApply(detail);
+): ApplyDecision => {
+    const amount = asked ?? (() => {
+        const recommended = recommendedVariant(recommendation);
 
-    if (unfinished !== undefined) {
-        const same = asked === undefined || sameAmount(asked, unfinished.amount);
+        return recommended === undefined ? undefined : { variant_id: recommended.variant_id };
+    })();
 
-        if (!input.repeat && (input.insurance || input.seasonReturn)) {
-            return { code: 'budget_advisor_apply_unfinished_error', reason: 'rules', unfinished };
-        }
-
-        if (!input.repeat && !same) {
-            return { code: 'budget_advisor_apply_unfinished_error', reason: 'other_budget', unfinished };
-        }
-
-        // A repeat is sent as asked; it still says what the server does with it when it finishes that apply
-        return { amount: asked ?? unfinished.amount, continues: same ? unfinished.action : undefined };
+    if (amount === undefined) {
+        return { refusal: { code: 'variant_required', offered: recommendation.variants.map(variant => variant.variant_id) } };
     }
 
-    if (asked !== undefined) {
-        return { amount: asked };
-    }
-
-    const recommended = recommendedVariant(recommendation);
-
-    if (recommended === undefined) {
-        return { code: 'variant_required', offered: recommendation.variants.map(variant => variant.variant_id) };
-    }
-
-    return { amount: { variant_id: recommended.variant_id } };
+    return { plan: { amount, body: bodyOf(recommendation, input, amount) } };
 };
 
+/** The unfinished apply finished at its own amount. */
+const ownPlan = (recommendation: AdvisorRecommendation, input: ApplyInput, unfinished: Unfinished): ApplyPlan => ({
+    amount: unfinished.amount,
+    body: bodyOf(recommendation, input, unfinished.amount),
+    continues: unfinished.action,
+});
+
 /**
- * What an apply of this card sends, or why the server would refuse it. The version comes first, as on the server: a
- * card issued again since the person confirmed it is refused whatever else holds, and the refusal carries what an
- * apply of the card as it is now would do, for the person to confirm afresh.
+ * The apply that finishes an unfinished one: at its budget, which an amount asked must equal (the server compares the
+ * campaign's new budget, so `--daily-budget 120` finishes a `step_20` to 120).
+ */
+const planResume = (
+    recommendation: AdvisorRecommendation,
+    input: ApplyInput,
+    asked: ApplyAmount | undefined,
+    unfinished: Unfinished,
+): ApplyDecision => {
+    const own = ownPlan(recommendation, input, unfinished);
+
+    if (asked === undefined) {
+        return { plan: own };
+    }
+
+    if (budgetOf(recommendation, asked) !== Number(unfinished.dailyBudget)) {
+        return { refusal: { code: 'budget_advisor_apply_unfinished_error', now: own, reason: 'other_budget', unfinished } };
+    }
+
+    return { plan: { amount: asked, body: bodyOf(recommendation, input, asked), continues: unfinished.action } };
+};
+
+/** What the card as it is now would do, for the person to confirm afresh: nothing of the earlier confirmation kept. */
+const planAfresh = (detail: AdvisorDetail, input: ApplyInput): ApplyDecision =>
+    planApply(detail, { ...input, confirmed: false, refreshedAt: undefined, repeat: false, resume: undefined });
+
+/**
+ * What an apply of this card sends, or why it is not sent. The version comes first, as on the server: a card issued
+ * again since the person confirmed it is refused whatever else holds. A confirmed apply must also find the card in the
+ * state it was shown in: a new apply where no apply is unfinished, or the very unfinished apply it names, since the
+ * server finishes an unfinished apply with that apply's rules (which the service does not show) and its budget.
  */
 export const planApply = (detail: AdvisorDetail, input: ApplyInput): ApplyDecision => {
     const { recommendation } = detail;
+    const closed = !isLiveStatus(recommendation.status);
+    const asked = askedAmount(recommendation, input);
+    const offered = asked !== undefined && 'code' in asked ? { refusal: asked } : undefined;
+    const amount = asked !== undefined && 'code' in asked ? undefined : asked;
+
+    // A repeat over a card closed since: the server answers it from the earlier call, or refuses it as closed
+    if (input.repeat && closed) {
+        return offered ?? planNew(recommendation, input, amount);
+    }
 
     const changed = input.refreshedAt !== undefined && !sameVersion(input.refreshedAt, recommendation.refreshed_at);
 
-    if (!input.repeat && changed) {
+    if (changed) {
         return {
             refusal: {
                 code: 'budget_advisor_recommendation_not_open_error',
                 current: recommendation.refreshed_at,
-                now: planApply(detail, { ...input, refreshedAt: undefined }),
+                now: planAfresh(detail, input),
                 reason: 'changed',
             },
         };
     }
 
-    if (!input.repeat && !isLiveStatus(recommendation.status)) {
+    if (closed) {
         return { refusal: { code: 'budget_advisor_recommendation_not_open_error', reason: 'closed' } };
     }
 
@@ -215,32 +276,45 @@ export const planApply = (detail: AdvisorDetail, input: ApplyInput): ApplyDecisi
         return { refusal: { code: 'budget_advisor_not_applicable_error', reason } };
     }
 
+    // In the server's order: the amount, then what else manages the budget, then the rules
+    if (offered !== undefined) {
+        return offered;
+    }
+
+    if (detail.managed_by.length > 0) {
+        return { refusal: { code: 'budget_advisor_campaign_managed_error', managers: detail.managed_by } };
+    }
+
     if ((input.insurance || input.seasonReturn) && recommendation.kind !== 'add') {
         return { refusal: { code: 'budget_advisor_rules_not_allowed_error', reason: 'not_a_raise' } };
     }
 
-    if (!input.repeat && detail.managed_by.length > 0) {
-        return { refusal: { code: 'budget_advisor_campaign_managed_error', managers: detail.managed_by } };
+    const unfinished = unfinishedApply(detail);
+
+    if (input.resume !== undefined && unfinished?.action.action_id !== input.resume) {
+        return {
+            refusal: {
+                code: 'budget_advisor_recommendation_not_open_error',
+                now: planAfresh(detail, input),
+                reason: 'resume_gone',
+                resumed: input.resume,
+            },
+        };
     }
 
-    const asked = askedAmount(recommendation, input);
-
-    if (asked !== undefined && 'code' in asked) {
-        return { refusal: asked };
+    if (unfinished === undefined) {
+        return planNew(recommendation, input, amount);
     }
 
-    const chosen = chooseAmount(detail, input, asked);
+    const resumed = planResume(recommendation, input, amount, unfinished);
 
-    if ('code' in chosen) {
-        return { refusal: chosen };
+    if (input.resume === undefined && input.confirmed) {
+        // Shown at the amount asked when it is the unfinished apply's own, so the body, and the key with it, can stay
+        const keepsBody = amount !== undefined && 'plan' in resumed;
+        const now = 'plan' in resumed ? resumed.plan : ownPlan(recommendation, input, unfinished);
+
+        return { refusal: { code: 'budget_advisor_apply_unfinished_error', keepsBody, now, reason: 'resume_required', unfinished } };
     }
 
-    const body: ApplyBody = {
-        refreshed_at: input.refreshedAt === undefined ? recommendation.refreshed_at : input.refreshedAt,
-        ...chosen.amount,
-        ...(input.insurance ? { insurance: true } : {}),
-        ...(input.seasonReturn ? { season_return: true } : {}),
-    };
-
-    return { plan: { amount: chosen.amount, body, continues: chosen.continues } };
+    return resumed;
 };

@@ -1,6 +1,7 @@
 import { assertValid } from '../../core/validation.js';
 import { idempotentPost } from '../writes.js';
 
+import { expectAnswer } from './answers.js';
 import { journalBody, validateJournal } from './journal.js';
 import { listBody } from './list.js';
 
@@ -21,23 +22,34 @@ const recommendationPath = (id: string): string => `/budget-advisor/recommendati
  * nothing, so they are retried like a GET. Apply and dismiss write under the caller's idempotency key; their body
  * comes from `planApply` and `planDismiss`, which read the card first.
  */
-export const budgetAdvisor = (http: Http) => ({
-    get: (id: string) => http.post<AdvisorDetail>(recommendationPath(id), undefined, READ),
-    list: (input: ListInput = {}) => http.post<AdvisorRecommendations>('/budget-advisor/recommendations', listBody(input), READ),
-    summary: () => http.post<AdvisorSummary>('/budget-advisor/summary', undefined, READ),
+export const budgetAdvisor = (http: Http) => {
+    const write = async <T>(kind: 'apply' | 'dismiss', path: string, body: unknown, key: string): Promise<WriteResult<T>> => {
+        const { answer, replayed } = await idempotentPost<unknown>(http, path, body, key);
 
-    journal: async (input: JournalInput): Promise<JournalPage> => {
-        assertValid(validateJournal(input));
+        return { answer: await expectAnswer<T>(kind, Promise.resolve(answer)), replayed };
+    };
 
-        return http.post<JournalPage>('/budget-advisor/journal', journalBody(input), READ);
-    },
+    return {
+        get: (id: string) => expectAnswer<AdvisorDetail>('detail', http.post(recommendationPath(id), undefined, READ)),
+        summary: () => expectAnswer<AdvisorSummary>('summary', http.post('/budget-advisor/summary', undefined, READ)),
 
-    /** 200 applied, 207 partial (a move half done); Apple's refusal of the first write is a 400 ApiError. */
-    apply: (id: string, body: ApplyBody, key: string): Promise<WriteResult<AdvisorApplyResult>> =>
-        idempotentPost<AdvisorApplyResult>(http, `${recommendationPath(id)}/apply`, body, key),
+        list: (input: ListInput = {}) =>
+            expectAnswer<AdvisorRecommendations>('list', http.post('/budget-advisor/recommendations', listBody(input), READ)),
 
-    dismiss: (id: string, body: DismissBody, key: string): Promise<WriteResult<AdvisorRecommendation>> =>
-        idempotentPost<AdvisorRecommendation>(http, `${recommendationPath(id)}/dismiss`, body, key),
-});
+        journal: async (input: JournalInput): Promise<JournalPage> => {
+            assertValid(validateJournal(input));
+
+            return expectAnswer<JournalPage>('journal', http.post('/budget-advisor/journal', journalBody(input), READ));
+        },
+
+        /** 200 applied, 207 partial (a move half done); Apple's refusal of the first write is a 400 ApiError. */
+        apply: (id: string, body: ApplyBody, key: string) =>
+            write<AdvisorApplyResult>('apply', `${recommendationPath(id)}/apply`, body, key),
+
+        /** The answer is the recommendation as the dismissal left it. */
+        dismiss: (id: string, body: DismissBody, key: string) =>
+            write<AdvisorRecommendation>('dismiss', `${recommendationPath(id)}/dismiss`, body, key),
+    };
+};
 
 export type BudgetAdvisorApi = ReturnType<typeof budgetAdvisor>;

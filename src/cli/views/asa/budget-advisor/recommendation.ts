@@ -30,9 +30,6 @@ const EARLY_MIN_SPEND_USD = 100;
 const yardstickOf = (recommendation: AdvisorRecommendation): AdvisorYardstick['metric'] =>
     cardRow(recommendation.card, recommendation.campaign_external_id)?.yardstick?.metric ?? 'average';
 
-/** What a payback gap is measured against: the average of the campaign's side, or the client's target. */
-const gapAgainst = (metric: AdvisorYardstick['metric']): string => (metric === 'average' ? 'the average' : 'the client target');
-
 /** The lines of one recommendation in a list: what it changes and what it is expected to bring. */
 export const recommendationLines = (recommendation: AdvisorRecommendation): string[] => {
     const { card, currency } = recommendation;
@@ -110,7 +107,11 @@ const weakCountries = (why: AdvisorWhyWeak): string[] => why.countries.map((coun
     return `  - ${country.country}: ${usd(country.spend_usd)} spent, ROAS ${ratio(country.roas_predicted)}${gap}`;
 });
 
-/** The gap of a weak campaign in words: a payback shortfall, or under a `cpa` target spend above its installs. */
+/**
+ * The gap of a weak campaign in words. Under a `cpa` target it is the spend above what its installs are worth at the
+ * target. Otherwise, under a `cpp` or `roas` target too, it is the payback below the average ROAS of the app or the
+ * company the campaign is compared with: the server measures it against that average, not against the target.
+ */
 const gapText = (gap: null | number, metric: AdvisorYardstick['metric']): string | undefined => {
     if (gap === null) {
         return undefined;
@@ -118,7 +119,7 @@ const gapText = (gap: null | number, metric: AdvisorYardstick['metric']): string
 
     return metric === 'cpa'
         ? `it spent ${usd(gap)} a month more than its installs are worth at the target cost per install`
-        : `${usd(gap)} a month below ${gapAgainst(metric)}`;
+        : `${usd(gap)} a month below the average`;
 };
 
 /** Why an early campaign is early: under a `cpa` target, too few installs or too little spend. */
@@ -233,11 +234,16 @@ const hintLines = (detail: AdvisorDetail): string[] => {
     }
 
     const id = recommendation.recommendation_id;
-    const decision = planApply(detail, { insurance: false, repeat: false, seasonReturn: false });
+    const decision = planApply(detail, { confirmed: false, insurance: false, repeat: false, seasonReturn: false });
+
+    // Without --yes: run, it shows the change and asks. An unfinished apply is named: the server finishes that one
+    const apply = 'plan' in decision
+        ? [`Apply: ${applyCommand(id, decision.plan.amount, recommendation.refreshed_at, { resume: decision.plan.continues?.action_id })}`]
+        : [];
 
     return [
         '',
-        ...('plan' in decision ? [`Apply: ${applyCommand(id, decision.plan.amount, recommendation.refreshed_at)}`] : []),
+        ...apply,
         ...(canDismiss(recommendation.status) ? [`Dismiss: ${dismissCommand(id, '<reason>', recommendation.refreshed_at)}`] : []),
     ];
 };

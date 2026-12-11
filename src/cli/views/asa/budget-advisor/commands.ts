@@ -2,33 +2,47 @@ import { versionArg } from '../../../base/asa/index.js';
 
 import type { ApplyAmount, CardVersion } from '../../../../sdk/asa/index.js';
 
-/** The command lines the views hand to a person or an agent: each one names the version of the card it confirms. */
+/**
+ * The command lines the views hand to a person or an agent. Each one names everything it confirms (the version of the
+ * card, the amount, the unfinished apply it finishes, the key), and every value goes through `shellArg`, so a copy
+ * pasted into a shell runs as printed.
+ */
 
 type WriteOptions = {
     key?: string | undefined;
     yes?: boolean | undefined;
 };
 
-const shellQuote = (value: string): string => `'${value.replaceAll('\'', '\'\\\'\'')}'`;
+/** A value as one shell word: bare when nothing in it is special to a POSIX shell, single-quoted otherwise. */
+export const shellArg = (value: string): string =>
+    (/^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll('\'', '\'\\\'\'')}'`);
 
 const tail = ({ key, yes }: WriteOptions): string[] => [
-    ...(key === undefined ? [] : [`--idempotency-key ${key}`]),
+    ...(key === undefined ? [] : [`--idempotency-key ${shellArg(key)}`]),
     ...(yes === true ? ['--yes'] : []),
 ];
 
 export const amountFlag = (amount: ApplyAmount): string =>
-    ('variant_id' in amount ? `--variant ${amount.variant_id}` : `--daily-budget ${amount.daily_budget}`);
+    ('variant_id' in amount ? `--variant ${shellArg(amount.variant_id)}` : `--daily-budget ${shellArg(amount.daily_budget)}`);
+
+export type ApplyCommandOptions = WriteOptions & {
+    insurance?: boolean | undefined;
+    /** The `action_id` of the unfinished apply the command finishes. */
+    resume?: string | undefined;
+    seasonReturn?: boolean | undefined;
+};
 
 export const applyCommand = (
     id: string,
     amount: ApplyAmount,
     version: CardVersion,
-    options: WriteOptions & { insurance?: boolean | undefined; seasonReturn?: boolean | undefined } = {},
+    options: ApplyCommandOptions = {},
 ): string => [
     'adapty asa budget-advisor apply',
-    id,
+    shellArg(id),
     amountFlag(amount),
-    `--refreshed-at ${versionArg(version)}`,
+    `--refreshed-at ${shellArg(versionArg(version))}`,
+    ...(options.resume === undefined ? [] : [`--resume ${shellArg(options.resume)}`]),
     ...(options.insurance === true ? ['--insurance'] : []),
     ...(options.seasonReturn === true ? ['--season-return'] : []),
     ...tail(options),
@@ -41,9 +55,10 @@ export const dismissCommand = (
     options: WriteOptions & { comment?: string | undefined } = {},
 ): string => [
     'adapty asa budget-advisor dismiss',
-    id,
+    shellArg(id),
+    // One of the fixed reasons, or the `<reason>` placeholder of a hint, which must not be quoted
     `--reason ${reason}`,
-    `--refreshed-at ${versionArg(version)}`,
-    ...(options.comment === undefined ? [] : [`--comment ${shellQuote(options.comment)}`]),
+    `--refreshed-at ${shellArg(versionArg(version))}`,
+    ...(options.comment === undefined ? [] : [`--comment ${shellArg(options.comment)}`]),
     ...tail(options),
 ].join(' ');
