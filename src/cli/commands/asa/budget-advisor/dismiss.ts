@@ -17,7 +17,14 @@ import { CliError, exitCode } from '../../../errors.js';
 import { yesFlag } from '../../../input/confirm.js';
 import { canonicalUuidParser } from '../../../input/uuid.js';
 import { dismissCommand } from '../../../views/asa/budget-advisor/commands.js';
-import { describeDismissRefusal, dismissReport, dismissSummary, withServerFailureNote } from '../../../views/asa/budget-advisor/writes.js';
+import {
+    describeDismissRefusal,
+    dismissReport,
+    dismissSummary,
+    UNFINISHED_CHANGED,
+    withChangedNote,
+    withServerFailureNote,
+} from '../../../views/asa/budget-advisor/writes.js';
 
 import type { AdvisorDetail, AdvisorRecommendation, DismissInput, DismissRefusal } from '../../../../sdk/asa/index.js';
 import type { DismissAsked } from '../../../views/asa/budget-advisor/writes.js';
@@ -152,6 +159,10 @@ export default class AsaBudgetAdvisorDismiss extends AsaCommand {
             + `${dismissCommand(id, flags.reason, body.refreshed_at, { ...named, key, yes: true })}\n`);
 
         const { answer, replayed } = await this.asa.budgetAdvisor.dismiss(id, body, key).catch((error: unknown) => {
+            if (error instanceof ApiError && error.code === UNFINISHED_CHANGED) {
+                throw withChangedNote(error, id);
+            }
+
             throw error instanceof ApiError && error.status >= 500 ? withServerFailureNote(error, id, 'dismissal') : error;
         });
 

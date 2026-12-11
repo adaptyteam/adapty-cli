@@ -153,33 +153,26 @@ export const applySummary = (recommendation: AdvisorRecommendation, plan: ApplyP
 };
 
 /** The command that confirms a plan of this card, as it is now. */
-const planCommand = (detail: AdvisorDetail, plan: ApplyPlan, asked: ApplyAsked, key?: string) =>
+const planCommand = (detail: AdvisorDetail, plan: ApplyPlan, asked: ApplyAsked) =>
     applyCommand(detail.recommendation.recommendation_id, plan.amount, plan.body.refreshed_at, {
         insurance: asked.insurance,
-        key,
         resume: plan.continues?.action_id,
         seasonReturn: asked.seasonReturn,
         yes: true,
     });
 
 /**
- * A key the caller chose goes on with the very same body: the server answers a repeat from its first call, which may
- * be the call that changed the card. A command with a key of its own needs no key printed: it makes a new one.
+ * What an apply of the card as it is now would do, after the card turned out not to be in the confirmed state. Its
+ * body names the unfinished apply as it is now, so it is never the body a key the caller chose was sent with: the
+ * command makes a new key, and the server's check of that apply keeps it from going on with any other.
  */
-const REPEAT_NOTE = 'The command keeps your --idempotency-key: if your command repeats a call whose answer was lost and that '
-    + 'call made this change of the card, the server answers from it and sends nothing again; otherwise it does what is '
-    + 'shown above.';
-
-const keyNote = (key: string | undefined): string => (key === undefined ? '' : `\n${REPEAT_NOTE}`);
-
-/** What an apply of the card as it is now would do, after the card turned out not to be in the confirmed state. */
-const nowText = (detail: AdvisorDetail, now: ApplyDecision, asked: ApplyAsked, key?: string): string => {
+const nowText = (detail: AdvisorDetail, now: ApplyDecision, asked: ApplyAsked): string => {
     if ('refusal' in now) {
         return `As it is now: ${describeApplyRefusal(detail, now.refusal, asked)}`;
     }
 
     return `As it is now it would do: ${applySummary(detail.recommendation, now.plan, asked)}\nIf you agree, run:\n  `
-        + planCommand(detail, now.plan, asked, key) + keyNote(key);
+        + planCommand(detail, now.plan, asked);
 };
 
 /** A card that says an apply is unfinished without naming it: no apply or dismissal can show what it would do. */
@@ -212,10 +205,8 @@ export const describeApplyRefusal = (detail: AdvisorDetail, refusal: ApplyRefusa
             if (refusal.reason === 'resume_gone') {
                 const current = detail.last_action?.action_type === 'apply' ? `; its last apply is ${attemptText(detail.last_action)}` : '';
 
-                const key = refusal.sameBody ? asked.key : undefined;
-
                 return `The apply you confirmed to finish (${refusal.resumed}) is not the unfinished apply of this recommendation `
-                    + `now${current}. Nothing was sent. ${nowText(detail, refusal.now, asked, key)}`;
+                    + `now${current}. Nothing was sent. ${nowText(detail, refusal.now, asked)}`;
             }
 
             return `The recommendation was issued again since the version you confirmed (${asked.refreshedAt ?? 'none'}); `
@@ -227,15 +218,12 @@ export const describeApplyRefusal = (detail: AdvisorDetail, refusal: ApplyRefusa
 
             const started = `An apply of this recommendation is unfinished, at ${amountText(recommendation, unfinished.amount)}.`;
 
-            // The key goes on only with the same body: the server answers a repeat of the call that left it unfinished
-            const key = refusal.reason === 'resume_required' && refusal.sameBody ? asked.key : undefined;
-
             const lead = refusal.reason === 'resume_required'
                 ? 'Your command confirms a new apply, and the server would finish that one instead. Nothing was sent.'
                 : 'It is finished only at its own budget, not at the one asked. Nothing was sent.';
 
             return `${started} ${lead}\n${applySummary(recommendation, now, asked)}\n`
-                + `If you agree, run:\n  ${planCommand(detail, now, asked, key)}${keyNote(key)}`;
+                + `If you agree, run:\n  ${planCommand(detail, now, asked)}`;
         }
 
         case 'budget_advisor_not_applicable_error': {
@@ -283,15 +271,30 @@ export const serverFailureNote = (recommendationId: string, write: 'apply' | 'di
         + 'finishes it.';
 };
 
+/** The server's refusal of a write whose unfinished apply is not the one the body names: the card moved on. */
+export const UNFINISHED_CHANGED = 'budget_advisor_unfinished_apply_changed_error';
+
+const rewritten = (error: ApiError, message: string): ApiError => new ApiError({
+    code: error.code,
+    details: error.details,
+    message,
+    retryAfterMs: error.retryAfterMs,
+    status: error.status,
+});
+
+/**
+ * A write refused because its unfinished apply changed after the read (another call, operator or agent): the server
+ * checked it in the write's own transaction, so nothing reached Apple and an unfinished move can still be finished.
+ */
+export const withChangedNote = (error: ApiError, recommendationId: string): ApiError => rewritten(
+    error,
+    `${error.message}. The card changed after it was read: nothing was sent to Apple. Read it again and confirm what it `
+    + `shows now: adapty asa budget-advisor get ${recommendationId}`,
+);
+
 /** The service's 5xx with the note above: the same code and status, so callers still tell it by them. */
 export const withServerFailureNote = (error: ApiError, recommendationId: string, write: 'apply' | 'dismissal'): ApiError =>
-    new ApiError({
-        code: error.code,
-        details: error.details,
-        message: `${error.message}. ${serverFailureNote(recommendationId, write)}`,
-        retryAfterMs: error.retryAfterMs,
-        status: error.status,
-    });
+    rewritten(error, `${error.message}. ${serverFailureNote(recommendationId, write)}`);
 
 /** The lines of an apply's answer. */
 export const applyReport = (result: AdvisorApplyResult, replayed: boolean): string => {
@@ -392,7 +395,7 @@ const dismissPlanCommand = (recommendation: AdvisorRecommendation, plan: Dismiss
     dismissCommand(recommendation.recommendation_id, asked.reason, plan.body.refreshed_at, {
         abandon: plan.abandons?.action_id,
         comment: asked.comment,
-        // The body is the one asked (the apply it leaves is not in it), so a key the caller chose stays
+        // A key the caller chose goes only with the body it was first sent with
         key: asked.key,
         yes: true,
     });
@@ -430,7 +433,8 @@ export const describeDismissRefusal = (
                 + 'recommendation now.';
 
         return `${lead} Nothing was sent. As it is now it would do: ${dismissSummary(recommendation, asked.reason, refusal.now.abandons)}`
-            + `\nIf you agree, run:\n  ${dismissPlanCommand(recommendation, refusal.now, asked)}${keyNote(asked.key)}`;
+            // The body names the apply it ends, so it is not the body asked: a key the caller chose does not go with it
+            + `\nIf you agree, run:\n  ${dismissPlanCommand(recommendation, refusal.now, { ...asked, key: undefined })}`;
     }
 
     if (recommendation.status === 'applying') {

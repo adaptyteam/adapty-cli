@@ -44,6 +44,11 @@ export type DismissInput = {
 
 export type DismissBody = {
     comment?: string;
+    /**
+     * The unfinished apply this dismissal ends, or null when the card had none: the server checks it in the same UPDATE
+     * and answers 409 `budget_advisor_unfinished_apply_changed_error` when an apply went half done since the read.
+     */
+    expected_unfinished_action_id: null | string;
     reason: AdvisorDismissReason;
     refreshed_at: CardVersion;
 };
@@ -57,7 +62,7 @@ export type DismissRefusal
         /**
          * The card is not in the state the person confirmed: an apply left unfinished since that the command does not
          * name, or the named one is no longer the unfinished apply. `now` is the dismissal of the card as it is; it
-         * sends the very body asked (the apply it leaves is not in the body), so the caller's key stays with it.
+         * names the apply it ends, so it is not the body asked, and a key the caller chose does not go with it.
          */
         | {
             abandoned?: string | undefined;
@@ -86,7 +91,8 @@ export const validateDismissInput = (input: DismissInput): Issue[] => {
     return issues;
 };
 
-const bodyOf = (detail: AdvisorDetail, input: DismissInput): DismissBody => ({
+const bodyOf = (detail: AdvisorDetail, input: DismissInput, expected: null | string): DismissBody => ({
+    expected_unfinished_action_id: expected,
     reason: input.reason,
     refreshed_at: input.refreshedAt === undefined ? detail.recommendation.refreshed_at : input.refreshedAt,
     ...(input.comment === undefined ? {} : { comment: input.comment }),
@@ -104,7 +110,7 @@ export const planDismiss = (detail: AdvisorDetail, input: DismissInput): Dismiss
     const replayable = input.repeat && !isLiveStatus(recommendation.status);
 
     if (replayable) {
-        return { body: bodyOf(detail, input) };
+        return { body: bodyOf(detail, input, input.abandon ?? null) };
     }
 
     if (changed) {
@@ -130,7 +136,7 @@ export const planDismiss = (detail: AdvisorDetail, input: DismissInput): Dismiss
     }
 
     const abandons = unfinishedApply(detail)?.action;
-    const body = bodyOf(detail, input);
+    const body = bodyOf(detail, input, abandons?.action_id ?? null);
     const now: DismissPlan = { abandons, body };
 
     if (input.abandon !== undefined && abandons?.action_id !== input.abandon) {

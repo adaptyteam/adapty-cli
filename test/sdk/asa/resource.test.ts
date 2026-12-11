@@ -9,7 +9,7 @@ import { rejection } from '../../helpers/rejection.js';
 type Script = Parameters<typeof createScriptedFetch>[0];
 
 const ID = '660e8400-e29b-41d4-a716-446655440001';
-const BODY = { refreshed_at: '2026-12-09T09:31:12.345678Z', variant_id: 'step_20' };
+const BODY = { expected_unfinished_action_id: null, refreshed_at: '2026-12-09T09:31:12.345678Z', variant_id: 'step_20' };
 const DETAIL = detail(ADD);
 const PARTIAL = { ...APPLIED, outcome: 'partial' };
 const DISMISSED = { ...ADD, status: 'dismissed' };
@@ -64,7 +64,7 @@ describe('createAsa: budget advisor', () => {
     it('sends a write once more with the same key after a network failure', async () => {
         const { asa, calls } = setup([new TypeError('fetch failed'), { body: DISMISSED }]);
 
-        await asa.budgetAdvisor.dismiss(ID, { reason: 'other', refreshed_at: null }, 'k-2');
+        await asa.budgetAdvisor.dismiss(ID, { expected_unfinished_action_id: null, reason: 'other', refreshed_at: null }, 'k-2');
 
         expect(calls).to.have.length(2);
         expect(calls.map(call => call.headers.get('idempotency-key'))).to.deep.equal(['k-2', 'k-2']);
@@ -97,7 +97,7 @@ describe('createAsa: budget advisor', () => {
             { body: { outcome: 'applied' } },
         ]);
 
-        const dismissed = await rejection(asa.budgetAdvisor.dismiss(ID, { reason: 'other', refreshed_at: null }, 'k-5'));
+        const dismissed = await rejection(asa.budgetAdvisor.dismiss(ID, { expected_unfinished_action_id: null, reason: 'other', refreshed_at: null }, 'k-5'));
         const listed = await rejection(asa.budgetAdvisor.list());
         const applied = await rejection(asa.budgetAdvisor.apply(ID, BODY, 'k-6'));
 

@@ -588,18 +588,20 @@ refuses a body whose version is not the card's (409), so nothing is applied that
 - Recommendation and action IDs are sent in lower case however they are typed, so a repeat goes to the same path with
   the same body as the first call.
 - At a terminal the command asks `Apply? [y/N]`, and after a `y` reads the card once more: an apply left unfinished,
-  or a card issued again, while the question waited stops it as above (exit 4, nothing sent). The window that stays
-  is the one between that read and the request; the service has no field for the apply a request means to finish, so
-  only a server-side check could close it.
+  or a card issued again, while the question waited stops it as above (exit 4, nothing sent).
+- The body names the unfinished apply the person confirmed: `expected_unfinished_action_id`, the `--resume` /
+  `--abandon` action, or null for a new apply or a card with none. The server checks it in the write's own
+  transaction, so another operator or agent who starts or finishes an apply between the read and the request gets
+  the request refused: exit 4, 409 `budget_advisor_unfinished_apply_changed_error`, nothing sent to Apple, the move
+  can still be finished. Read the card again with `get` and confirm what it shows.
 - Before the request the command prints to stderr the idempotency key it sends and the command that repeats this very
   request (`--idempotency-key <key> --yes`; every value quoted for the shell). After a lost answer (exit 5) run that
   command within ten minutes: the server answers it from the first call ("Already applied earlier — showing the
   stored result.") and writes nothing again. With `--idempotency-key`, a card closed since (`applied`, `dismissed`)
   does not stop the command, so the server can answer from that call. A live card is checked as above: when the lost
   call itself changed it (it left an apply unfinished, or went on to an apply of its own), the refusal prints the
-  command that goes on with the same key and the same body. Show it to the user: run, it gets the stored answer of
-  that call if the call reached the server, and otherwise does what the preview shows. The CLI cannot tell the two
-  apart, so it does not send such a repeat unasked.
+  command that finishes the apply on the card now, under a new key (its body names that apply, so it is not the body
+  the key was sent with). Show it to the user before running it.
 - An answer the command cannot read (cut short, from a proxy, or without a field the service always sends) exits 4
   with `malformed_response` in both the human view and `--json`, naming the first field that does not fit; for apply
   and dismiss it says that whether the change was made is unknown: read the recommendation with `get` before anything

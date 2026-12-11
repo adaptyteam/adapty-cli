@@ -82,18 +82,20 @@ const bodyOf = (decision: ReturnType<typeof planApply>) => ('plan' in decision ?
 
 describe('budget advisor: planApply', () => {
     it('sends the recommended variant with the version of the card read now, or the one the person confirmed', () => {
-        expect(bodyOf(planApply(detail({}), input()))).to.deep.equal({ refreshed_at: V1, variant_id: 'step_20' });
-        expect(bodyOf(planApply(detail({}), input({ refreshedAt: V1 })))).to.deep.equal({ refreshed_at: V1, variant_id: 'step_20' });
+        expect(bodyOf(planApply(detail({}), input()))).to.deep.equal({ expected_unfinished_action_id: null, refreshed_at: V1, variant_id: 'step_20' });
+        expect(bodyOf(planApply(detail({}), input({ refreshedAt: V1 })))).to.deep.equal({ expected_unfinished_action_id: null, refreshed_at: V1, variant_id: 'step_20' });
     });
 
     it('sends the amount and the rules asked for', () => {
         expect(bodyOf(planApply(detail({}), input({ dailyBudget: '135.50', insurance: true })))).to.deep.equal({
             daily_budget: '135.50',
+            expected_unfinished_action_id: null,
             insurance: true,
             refreshed_at: V1,
         });
 
         expect(bodyOf(planApply(detail({}), input({ seasonReturn: true, variant: 'step_40' })))).to.deep.equal({
+            expected_unfinished_action_id: null,
             refreshed_at: V1,
             season_return: true,
             variant_id: 'step_40',
@@ -112,7 +114,7 @@ describe('budget advisor: planApply', () => {
         const open = detail({ card: { add: [{ recommended_step: 0.4 }], campaigns: [] }, refreshed_at: V2 } as never);
         const now = refusalOf(planApply(open, input({ refreshedAt: V1 })));
 
-        expect(now !== undefined && 'now' in now && 'plan' in now.now && now.now.plan.body).to.deep.equal({ refreshed_at: V2, variant_id: 'step_40' });
+        expect(now !== undefined && 'now' in now && 'plan' in now.now && now.now.plan.body).to.deep.equal({ expected_unfinished_action_id: null, refreshed_at: V2, variant_id: 'step_40' });
     });
 
     it('matches a version written differently but naming the same instant, and a card without a version', () => {
@@ -159,18 +161,18 @@ describe('budget advisor: planApply', () => {
 
         const finished = planApply(custom, input());
 
-        expect('plan' in finished && finished.plan.body).to.deep.equal({ daily_budget: '133.00', refreshed_at: V1 });
+        expect('plan' in finished && finished.plan.body).to.deep.equal({ expected_unfinished_action_id: ATTEMPT, daily_budget: '133.00', refreshed_at: V1 });
         expect('plan' in finished && finished.plan.continues?.action_id).to.equal(ATTEMPT);
-        expect(bodyOf(planApply(step, input()))).to.deep.equal({ refreshed_at: V1, variant_id: 'step_40' });
-        expect(bodyOf(planApply(step, input({ variant: 'step_40' })))).to.deep.equal({ refreshed_at: V1, variant_id: 'step_40' });
-        expect(bodyOf(planApply(step, input({ dailyBudget: '140.00' })))).to.deep.equal({ daily_budget: '140.00', refreshed_at: V1 });
+        expect(bodyOf(planApply(step, input()))).to.deep.equal({ expected_unfinished_action_id: ATTEMPT, refreshed_at: V1, variant_id: 'step_40' });
+        expect(bodyOf(planApply(step, input({ variant: 'step_40' })))).to.deep.equal({ expected_unfinished_action_id: ATTEMPT, refreshed_at: V1, variant_id: 'step_40' });
+        expect(bodyOf(planApply(step, input({ dailyBudget: '140.00' })))).to.deep.equal({ expected_unfinished_action_id: ATTEMPT, daily_budget: '140.00', refreshed_at: V1 });
         expect(bodyOf(planApply(custom, input({ dailyBudget: '133' })))).to.include({ daily_budget: '133' });
         expect(bodyOf(planApply(step, input({ insurance: true })))).to.include({ insurance: true });
 
         const other = refusalOf(planApply(step, input({ variant: 'step_20' })));
 
         expect(other).to.include({ code: 'budget_advisor_apply_unfinished_error', reason: 'other_budget' });
-        expect(other !== undefined && 'now' in other && 'body' in other.now && other.now.body).to.deep.equal({ refreshed_at: V1, variant_id: 'step_40' });
+        expect(other !== undefined && 'now' in other && 'body' in other.now && other.now.body).to.deep.equal({ expected_unfinished_action_id: ATTEMPT, refreshed_at: V1, variant_id: 'step_40' });
         expect(refusalOf(planApply(custom, input({ dailyBudget: '140' })))).to.include({ reason: 'other_budget' });
     });
 
@@ -179,22 +181,22 @@ describe('budget advisor: planApply', () => {
 
         const unnamed = refusalOf(planApply(unfinished, input({ confirmed: true, refreshedAt: V1, variant: 'step_20' })));
 
-        expect(unnamed).to.include({ code: 'budget_advisor_apply_unfinished_error', reason: 'resume_required', sameBody: true });
+        expect(unnamed).to.include({ code: 'budget_advisor_apply_unfinished_error', reason: 'resume_required' });
         expect(unnamed !== undefined && 'now' in unnamed && 'continues' in unnamed.now && unnamed.now.continues?.action_id).to.equal(ATTEMPT);
 
         const otherAmount = refusalOf(planApply(unfinished, input({ confirmed: true, dailyBudget: '180.00', refreshedAt: V1 })));
 
-        expect(otherAmount).to.include({ reason: 'resume_required', sameBody: false });
+        expect(otherAmount).to.include({ reason: 'resume_required' });
 
         expect(otherAmount !== undefined && 'now' in otherAmount && 'body' in otherAmount.now && otherAmount.now.body)
-            .to.deep.equal({ refreshed_at: V1, variant_id: 'step_20' });
+            .to.deep.equal({ expected_unfinished_action_id: ATTEMPT, refreshed_at: V1, variant_id: 'step_20' });
 
         const named = planApply(unfinished, input({ confirmed: true, refreshedAt: V1, resume: ATTEMPT, variant: 'step_20' }));
 
         expect('plan' in named && named.plan.continues?.action_id).to.equal(ATTEMPT);
 
         expect(bodyOf(planApply(unfinished, input({ confirmed: true, dailyBudget: '120.00', refreshedAt: V1, resume: ATTEMPT }))))
-            .to.deep.equal({ daily_budget: '120.00', refreshed_at: V1 });
+            .to.deep.equal({ expected_unfinished_action_id: ATTEMPT, daily_budget: '120.00', refreshed_at: V1 });
     });
 
     it('refuses a confirmed resume of an apply that is no longer the unfinished one, with what it would do now', () => {
@@ -202,36 +204,29 @@ describe('budget advisor: planApply', () => {
         const open = refusalOf(planApply(detail({}), input({ confirmed: true, refreshedAt: V1, resume: ATTEMPT, variant: 'step_20' })));
 
         expect(open).to.include({ code: 'budget_advisor_recommendation_not_open_error', reason: 'resume_gone', resumed: ATTEMPT });
-        expect(open !== undefined && 'now' in open && 'plan' in open.now && open.now.plan.body).to.deep.equal({ refreshed_at: V1, variant_id: 'step_20' });
+        expect(open !== undefined && 'now' in open && 'plan' in open.now && open.now.plan.body).to.deep.equal({ expected_unfinished_action_id: null, refreshed_at: V1, variant_id: 'step_20' });
 
         const another = detail({ status: 'partial' }, { last_action: { ...lastApply('step_20'), action_id: other } });
 
         expect(refusalOf(planApply(another, input({ confirmed: true, refreshedAt: V1, resume: ATTEMPT })))).to.include({ reason: 'resume_gone' });
     });
 
-    it('tells whether the apply a card goes on with now sends the very body asked, as a repeat under its key must', () => {
+    it('names in the body the unfinished apply it finishes, as the card has it now, and the version as written', () => {
         // The lost answer of a resume of ATTEMPT: that call went on to an apply of its own, unfinished at that amount
         const next = detail({ status: 'partial' }, { last_action: { ...lastApply('step_20', 'partial', '120.00'), action_id: 'b' } });
-        const repeat = { confirmed: true, repeat: true, resume: ATTEMPT };
-
-        expect(refusalOf(planApply(next, input({ ...repeat, refreshedAt: V1, variant: 'step_20' })))).to.include({ sameBody: true });
-
-        // The version as the person wrote it stays in the body: the bytes are what the server compares
         const written = '2026-12-09T09:31:12.345678+00:00';
-        const sameInstant = refusalOf(planApply(next, input({ ...repeat, refreshedAt: written, variant: 'step_20' })));
+        const gone = refusalOf(planApply(next, input({ confirmed: true, refreshedAt: written, repeat: true, resume: ATTEMPT, variant: 'step_20' })));
 
-        expect(sameInstant).to.include({ sameBody: true });
-
-        expect(sameInstant !== undefined && 'now' in sameInstant && bodyOf(sameInstant.now as ReturnType<typeof planApply>))
-            .to.deep.equal({ refreshed_at: written, variant_id: 'step_20' });
-
-        expect(refusalOf(planApply(next, input({ ...repeat, dailyBudget: '125.00', refreshedAt: V1 })))).to.include({ sameBody: false });
+        // The server checks the apply the body names, so the finish of 'b' is a new call: its body is not the one asked
+        expect(gone !== undefined && 'now' in gone && bodyOf(gone.now as ReturnType<typeof planApply>))
+            .to.deep.equal({ expected_unfinished_action_id: 'b', refreshed_at: written, variant_id: 'step_20' });
     });
 
     it('sends a repeat under a key over a card closed since, for the server to replay or refuse', () => {
         const applied = detail({ refreshed_at: V2, status: 'applied' }, { managed_by: [{ kind: 'rule' }] as AdvisorDetail['managed_by'] });
 
         expect(bodyOf(planApply(applied, input({ confirmed: true, refreshedAt: V1, repeat: true, variant: 'step_20' })))).to.deep.equal({
+            expected_unfinished_action_id: null,
             refreshed_at: V1,
             variant_id: 'step_20',
         });
@@ -240,7 +235,7 @@ describe('budget advisor: planApply', () => {
         const unfinished = detail({ status: 'partial' }, { last_action: lastApply('step_40', 'partial', '140.00') });
 
         expect(refusalOf(planApply(unfinished, input({ confirmed: true, refreshedAt: V1, repeat: true, variant: 'step_40' }))))
-            .to.include({ reason: 'resume_required', sameBody: true });
+            .to.include({ reason: 'resume_required' });
 
         expect(refusalOf(planApply(detail({ refreshed_at: V2 }), input({ refreshedAt: V1, repeat: true, variant: 'step_20' }))))
             .to.include({ reason: 'changed' });
@@ -361,7 +356,7 @@ describe('budget advisor: planDismiss', () => {
 
         expect(planDismiss(detail({}), dismiss({ comment: 'Not now', reason: 'no_budget' }))).to.deep.equal({
             abandons: undefined,
-            body: { comment: 'Not now', reason: 'no_budget', refreshed_at: V1 },
+            body: { expected_unfinished_action_id: null, comment: 'Not now', reason: 'no_budget', refreshed_at: V1 },
         });
 
         expect(planDismiss(detail({ status: 'applying' }), dismiss())).to.deep.equal({
@@ -377,11 +372,11 @@ describe('budget advisor: planDismiss', () => {
 
         expect(changed !== undefined && 'now' in changed && changed.now).to.deep.equal({
             abandons: undefined,
-            body: { reason: 'other', refreshed_at: V2 },
+            body: { expected_unfinished_action_id: null, reason: 'other', refreshed_at: V2 },
         });
 
         expect(planDismiss(detail({ refreshed_at: V2, status: 'dismissed' }), dismiss({ refreshedAt: V1, repeat: true })))
-            .to.deep.equal({ body: { reason: 'other', refreshed_at: V1 } });
+            .to.deep.equal({ body: { expected_unfinished_action_id: null, reason: 'other', refreshed_at: V1 } });
     });
 
     it('names the unfinished apply a dismissal ends, and confirms it only when the command names it too', () => {
@@ -393,14 +388,14 @@ describe('budget advisor: planDismiss', () => {
         expect(planDismiss(halfDone, dismiss({ confirmed: true, refreshedAt: V1 }))).to.deep.include({
             refusal: {
                 code: 'budget_advisor_recommendation_not_open_error',
-                now: { abandons: halfDone.last_action, body: { reason: 'other', refreshed_at: V1 } },
+                now: { abandons: halfDone.last_action, body: { expected_unfinished_action_id: ATTEMPT, reason: 'other', refreshed_at: V1 } },
                 reason: 'abandon_required',
             },
         });
 
         expect(planDismiss(halfDone, dismiss({ abandon: ATTEMPT, confirmed: true, refreshedAt: V1 }))).to.deep.equal({
             abandons: halfDone.last_action,
-            body: { reason: 'other', refreshed_at: V1 },
+            body: { expected_unfinished_action_id: ATTEMPT, reason: 'other', refreshed_at: V1 },
         });
 
         const other = 'aaaaaaaa-e29b-41d4-a716-446655440009';

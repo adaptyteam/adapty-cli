@@ -37,6 +37,11 @@ export type ApplyInput = {
 export type ApplyAmount = { daily_budget: string } | { variant_id: string };
 
 export type ApplyBody = ApplyAmount & {
+    /**
+     * The unfinished apply this call finishes, or null for a new apply: the server checks it in the transaction of the
+     * claim and answers 409 `budget_advisor_unfinished_apply_changed_error` when the card has moved on since the read.
+     */
+    expected_unfinished_action_id: null | string;
     insurance?: true;
     refreshed_at: CardVersion;
     season_return?: true;
@@ -75,31 +80,15 @@ export type ApplyRefusal
     = | { code: 'budget_advisor_apply_unfinished_error'; now: ApplyPlan; reason: 'other_budget'; unfinished: Unfinished }
         /**
          * Confirmed as a new apply, but an unfinished one is on the card now: `now` finishes it, if the person agrees.
-         * `sameBody`: `now` sends the very body asked, so the caller's key stays with it: a repeat of the call that
-         * left the apply unfinished is answered from that call.
+         * Its body names that apply, so it is not the body asked, and a key the caller chose does not go with it.
          */
-        | {
-            code: 'budget_advisor_apply_unfinished_error';
-            now: ApplyPlan;
-            reason: 'resume_required';
-            sameBody: boolean;
-            unfinished: Unfinished;
-        }
+        | { code: 'budget_advisor_apply_unfinished_error'; now: ApplyPlan; reason: 'resume_required'; unfinished: Unfinished }
         | { code: 'budget_advisor_campaign_managed_error'; managers: AdvisorManager[] }
         | { code: 'budget_advisor_not_applicable_error'; reason: 'advice_only' | 'cross_currency' }
         | { code: 'budget_advisor_recommendation_not_open_error'; current: CardVersion; now: ApplyDecision; reason: 'changed' }
         | { code: 'budget_advisor_recommendation_not_open_error'; reason: 'closed' }
-        /**
-         * The apply the person confirmed to finish is no longer the unfinished one: `now` is the card as it is.
-         * `sameBody` as above: a repeat whose first call went on to an apply of its own keeps its key.
-         */
-        | {
-            code: 'budget_advisor_recommendation_not_open_error';
-            now: ApplyDecision;
-            reason: 'resume_gone';
-            resumed: string;
-            sameBody: boolean;
-        }
+        /** The apply the person confirmed to finish is no longer the unfinished one: `now` is the card as it is. */
+        | { code: 'budget_advisor_recommendation_not_open_error'; now: ApplyDecision; reason: 'resume_gone'; resumed: string }
         | { code: 'budget_advisor_rules_not_allowed_error'; reason: 'not_a_raise' }
         | { code: 'budget_advisor_variant_not_offered_error'; offered: string[] }
         | AttemptUnknown
@@ -214,9 +203,16 @@ const askedAmount = (
     return { variant_id: input.variant };
 };
 
-const bodyOf = (recommendation: AdvisorRecommendation, input: ApplyInput, amount: ApplyAmount): ApplyBody => ({
+/** The body: `expected` is the unfinished apply it finishes, else the one the command names, else none. */
+const bodyOf = (
+    recommendation: AdvisorRecommendation,
+    input: ApplyInput,
+    amount: ApplyAmount,
+    expected: null | string = input.resume ?? null,
+): ApplyBody => ({
     refreshed_at: input.refreshedAt === undefined ? recommendation.refreshed_at : input.refreshedAt,
     ...amount,
+    expected_unfinished_action_id: expected,
     ...(input.insurance ? { insurance: true } : {}),
     ...(input.seasonReturn ? { season_return: true } : {}),
 });
@@ -287,7 +283,7 @@ const planOf = (
     continues?: AdvisorAction,
 ): ApplyPlan => ({
     amount,
-    body: bodyOf(recommendation, input, amount),
+    body: bodyOf(recommendation, input, amount, continues?.action_id ?? input.resume ?? null),
     ...(continues === undefined ? {} : { continues }),
     legs: plannedLegs(recommendation, amount, continues),
 });
@@ -351,17 +347,6 @@ const planAfresh = (detail: AdvisorDetail, input: ApplyInput, keepVersion: boole
         resume: undefined,
     });
 
-/** Whether a decision sends the very bytes a body does: the server tells a repeat from a new call by them. */
-const sendsBody = (decision: ApplyDecision | ApplyPlan, body: ApplyBody | undefined): boolean => {
-    if (body === undefined || 'refusal' in decision) {
-        return false;
-    }
-
-    const plan = 'plan' in decision ? decision.plan : decision;
-
-    return JSON.stringify(plan.body) === JSON.stringify(body);
-};
-
 /**
  * What an apply of this card sends, or why it is not sent. The version comes first, as on the server: a card issued
  * again since the person confirmed it is refused whatever else holds. A confirmed apply must also find the card in the
@@ -421,8 +406,6 @@ export const planApply = (detail: AdvisorDetail, input: ApplyInput): ApplyDecisi
     }
 
     const unfinished = unfinishedApply(detail);
-    // The body this very input sends, when it names its amount: what a repeat under its key must send again
-    const askedBody = amount === undefined ? undefined : bodyOf(recommendation, input, amount);
 
     if (input.resume !== undefined && unfinished?.action.action_id !== input.resume) {
         const now = planAfresh(detail, input, true);
@@ -433,7 +416,6 @@ export const planApply = (detail: AdvisorDetail, input: ApplyInput): ApplyDecisi
                 now,
                 reason: 'resume_gone',
                 resumed: input.resume,
-                sameBody: sendsBody(now, askedBody),
             },
         };
     }
@@ -445,18 +427,10 @@ export const planApply = (detail: AdvisorDetail, input: ApplyInput): ApplyDecisi
     const resumed = planResume(recommendation, input, amount, unfinished);
 
     if (input.resume === undefined && input.confirmed) {
-        // Shown at the amount asked when it is the unfinished apply's own, so the body, and the key with it, can stay
+        // Shown at the amount asked when it is the unfinished apply's own
         const now = 'plan' in resumed ? resumed.plan : ownPlan(recommendation, input, unfinished);
 
-        return {
-            refusal: {
-                code: 'budget_advisor_apply_unfinished_error',
-                now,
-                reason: 'resume_required',
-                sameBody: sendsBody(now, askedBody),
-                unfinished,
-            },
-        };
+        return { refusal: { code: 'budget_advisor_apply_unfinished_error', now, reason: 'resume_required', unfinished } };
     }
 
     return resumed;

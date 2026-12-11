@@ -417,7 +417,7 @@ describe('asa budget-advisor', () => {
             const { stderr, stdout } = await runCommand(`asa budget-advisor apply ${REC_ID} ${STEP_20} --yes`);
 
             expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, APPLY_PATH]);
-            expect(sentBody(fetchStub, 1)).to.deep.equal({ refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
+            expect(sentBody(fetchStub, 1)).to.deep.equal({ expected_unfinished_action_id: null, refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
 
             const key = keyOf(fetchStub, 1);
 
@@ -483,8 +483,8 @@ describe('asa budget-advisor', () => {
             await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget 135.50 --insurance ${PIN} --yes`);
             await runCommand(`asa budget-advisor apply ${REC_ID} --variant step_40 --season-return ${PIN} --yes --idempotency-key k-1`);
 
-            expect(sentBody(fetchStub, 1)).to.deep.equal({ daily_budget: '135.50', insurance: true, refreshed_at: REFRESHED_AT });
-            expect(sentBody(fetchStub, 3)).to.deep.equal({ refreshed_at: REFRESHED_AT, season_return: true, variant_id: 'step_40' });
+            expect(sentBody(fetchStub, 1)).to.deep.equal({ expected_unfinished_action_id: null, daily_budget: '135.50', insurance: true, refreshed_at: REFRESHED_AT });
+            expect(sentBody(fetchStub, 3)).to.deep.equal({ expected_unfinished_action_id: null, refreshed_at: REFRESHED_AT, season_return: true, variant_id: 'step_40' });
             expect(keyOf(fetchStub, 3)).to.equal('k-1');
         });
 
@@ -652,7 +652,7 @@ describe('asa budget-advisor', () => {
             const resumed = await runCommand(`asa budget-advisor apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id} --yes`);
 
             expect(resumed.error).to.equal(undefined);
-            expect(sentBody(fetchStub, 3)).to.deep.equal({ refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
+            expect(sentBody(fetchStub, 3)).to.deep.equal({ expected_unfinished_action_id: ACTION.action_id, refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
         });
 
         it('previews the finish of an unfinished apply with the apply it finishes, and the same amount given another way', async () => {
@@ -668,7 +668,7 @@ describe('asa budget-advisor', () => {
             expect(unwrap(preview.error?.message ?? '')).to.contain('which the service does not show; only if it asked for none does it create no rules');
             expect(preview.error?.message).to.contain(`--daily-budget 120.00 ${PIN} --resume ${ACTION.action_id} --yes`);
             expect(sameValue.error).to.equal(undefined);
-            expect(sentBody(fetchStub, 2)).to.deep.equal({ daily_budget: '120.00', refreshed_at: REFRESHED_AT });
+            expect(sentBody(fetchStub, 2)).to.deep.equal({ expected_unfinished_action_id: ACTION.action_id, daily_budget: '120.00', refreshed_at: REFRESHED_AT });
         });
 
         it('refuses another budget for an unfinished apply, and a resume of an apply that is no longer unfinished', async () => {
@@ -713,31 +713,54 @@ describe('asa budget-advisor', () => {
 
             expect(intime.error).to.equal(undefined);
             expect(pathsOf(fetchStub).slice(2)).to.deep.equal([READ_PATH, READ_PATH, APPLY_PATH]);
-            expect(sentBody(fetchStub, 4)).to.deep.equal({ refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
+            expect(sentBody(fetchStub, 4)).to.deep.equal({ expected_unfinished_action_id: null, refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
         });
 
-        it('keeps the key and the body of a repeat whose lost call went on to an apply of its own, and sends it once confirmed', async () => {
+        it('finishes, under a new key, the apply a lost resume went on to, and names it in the body for the server to check', async () => {
             // The lost answer of a resume of ACTION: that call made an apply of its own, unfinished at the same amount
             const next = { ...ACTION, action_id: '220e8400-e29b-41d4-a716-446655440006', created_at: '2026-12-11T10:00:00Z', status: 'partial' };
             const card = detail({ ...ADD, status: 'partial' }, { last_action: next });
             const repeat = `asa budget-advisor apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id} --idempotency-key k-7 --yes`;
 
-            fetchStub = mockFetchSteps([{ body: card }, { body: card }, { body: APPLIED, headers: { 'Idempotency-Replayed': 'true' } }]);
+            fetchStub = mockFetchSteps([{ body: card }, { body: card }, { body: APPLIED }]);
 
             const stopped = await runCommand(repeat);
-            const goOn = `adapty asa budget-advisor apply ${REC_ID} ${STEP_20} --resume ${next.action_id} --idempotency-key k-7 --yes`;
+            const goOn = `adapty asa budget-advisor apply ${REC_ID} ${STEP_20} --resume ${next.action_id} --yes`;
 
             expect(stopped.error?.oclif?.exit).to.equal(4);
             expect(stopped.error?.message).to.contain(`The apply you confirmed to finish (${ACTION.action_id}) is not the unfinished apply`);
             expect(stopped.error?.message).to.contain(goOn);
-            expect(unwrap(stopped.error?.message ?? '')).to.contain('the server answers from it and sends nothing again');
+            expect(stopped.error?.message).to.not.contain('k-7');
             expect(wrote(fetchStub)).to.equal(false);
 
-            const replayed = await runCommand(goOn.replace('adapty ', ''));
+            await runCommand(goOn.replace('adapty ', ''));
 
-            expect(keyOf(fetchStub, 2)).to.equal('k-7');
-            expect(sentBody(fetchStub, 2)).to.deep.equal({ refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
-            expect(replayed.stdout).to.contain('Already applied earlier — showing the stored result.');
+            expect(keyOf(fetchStub, 2)).to.not.equal('k-7');
+            expect(sentBody(fetchStub, 2)).to.deep.equal({ expected_unfinished_action_id: next.action_id, refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
+        });
+
+        it('says the card changed after the read when the server finds another unfinished apply than the body names', async () => {
+            const changed = 'The unfinished apply of this advice is not the one confirmed (unfinished now: '
+                + `${ACTION.action_id}); nothing was changed, read the advice again`;
+
+            fetchStub = mockFetchSteps([
+                { body: detail(MOVE) },
+                { body: { errors: [{ error_code: 'budget_advisor_unfinished_apply_changed_error', message: changed }] }, status: 409 },
+                { body: detail(MOVE) },
+                { body: { errors: [{ error_code: 'budget_advisor_unfinished_apply_changed_error', message: changed }] }, status: 409 },
+            ]);
+
+            const apply = await runCommand(`asa budget-advisor apply ${REC_ID} --variant move ${PIN} --yes`);
+            const dismiss = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other ${PIN} --yes --json`);
+
+            expect(sentBody(fetchStub, 1)).to.include({ expected_unfinished_action_id: null });
+            expect(apply.error?.oclif?.exit).to.equal(4);
+
+            expect(unwrap(apply.error?.message ?? '')).to.contain('The card changed after it was read: nothing was sent to Apple. Read it '
+                + `again and confirm what it shows now: adapty asa budget-advisor get ${REC_ID}`);
+
+            expect((JSON.parse(dismiss.stdout) as { error: { code: string } }).error.code).to.equal('budget_advisor_unfinished_apply_changed_error');
+            expect(sentBody(fetchStub, 3)).to.include({ expected_unfinished_action_id: null });
         });
 
         it('writes the ids one way however they were typed, so a repeat goes to the path and body of the first call', async () => {
@@ -754,10 +777,10 @@ describe('asa budget-advisor', () => {
             expect(unwrap(resumed.stderr)).to.contain(`apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id} --idempotency-key k-9 --yes`);
             expect(resumed.stderr).to.not.contain(upper);
 
-            // A refusal that carries the key prints the same path the first call went to
+            // A refusal prints the ids as the first call sent them
             const stopped = await runCommand(`asa budget-advisor apply ${upper} ${STEP_20} --idempotency-key k-9 --yes`);
 
-            expect(stopped.error?.message).to.contain(`apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id} --idempotency-key k-9 --yes`);
+            expect(stopped.error?.message).to.contain(`apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id} --yes`);
             expect(pathsOf(fetchStub)[2]).to.equal(READ_PATH);
         });
 
@@ -932,7 +955,7 @@ describe('asa budget-advisor', () => {
             expect(error).to.equal(undefined);
             expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, APPLY_PATH]);
             expect(keyOf(fetchStub, 1)).to.equal('k-1');
-            expect(sentBody(fetchStub, 1)).to.deep.equal({ refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
+            expect(sentBody(fetchStub, 1)).to.deep.equal({ expected_unfinished_action_id: null, refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
             expect(stdout).to.contain('Already applied earlier — showing the stored result.');
         });
 
@@ -1019,7 +1042,7 @@ describe('asa budget-advisor', () => {
 
             expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, DISMISS_PATH]);
             expect(keyOf(fetchStub, 1)).to.equal('k-2');
-            expect(sentBody(fetchStub, 1)).to.deep.equal({ comment: 'Not this month', reason: 'no_budget', refreshed_at: REFRESHED_AT });
+            expect(sentBody(fetchStub, 1)).to.deep.equal({ expected_unfinished_action_id: null, comment: 'Not this month', reason: 'no_budget', refreshed_at: REFRESHED_AT });
             expect(stdout).to.contain('Dismissed (no_budget). The same advice is not shown again for 14 days.');
             expect(stdout).to.contain(`on day 3 and day 7: adapty asa budget-advisor get ${REC_ID}`);
         });
@@ -1078,7 +1101,7 @@ describe('asa budget-advisor', () => {
             const named = await runCommand(`asa budget-advisor ${confirm}`);
 
             expect(named.error).to.equal(undefined);
-            expect(sentBody(fetchStub, 3)).to.deep.equal({ reason: 'other', refreshed_at: REFRESHED_AT });
+            expect(sentBody(fetchStub, 3)).to.deep.equal({ expected_unfinished_action_id: ACTION.action_id, reason: 'other', refreshed_at: REFRESHED_AT });
         });
 
         it('does not close a half-done move whose apply the card does not name, nor take an id in capitals for another', async () => {

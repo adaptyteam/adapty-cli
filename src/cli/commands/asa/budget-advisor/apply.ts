@@ -22,6 +22,8 @@ import {
     applySummary,
     applyWarnings,
     describeApplyRefusal,
+    UNFINISHED_CHANGED,
+    withChangedNote,
     withServerFailureNote,
 } from '../../../views/asa/budget-advisor/writes.js';
 
@@ -183,6 +185,10 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
                     retryAfterMs: error.retryAfterMs,
                     status: error.status,
                 });
+            }
+
+            if (error instanceof ApiError && error.code === UNFINISHED_CHANGED) {
+                throw withChangedNote(error, id);
             }
 
             throw error instanceof ApiError && error.status >= 500 ? withServerFailureNote(error, id, 'apply') : error;
