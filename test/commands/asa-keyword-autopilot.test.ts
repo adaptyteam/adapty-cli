@@ -639,6 +639,7 @@ describe('asa keyword-autopilot', () => {
 
     describe('status and update', () => {
         const SETTINGS = {
+            apps: [{ adam_id: 42, mode: 'dry_run', updated_at: null, updated_by: null }],
             dry_run: true,
             effective_enabled: true,
             enabled: true,
@@ -651,8 +652,6 @@ describe('asa keyword-autopilot', () => {
         const methods = (): (string | undefined)[] =>
             fetchStub.getCalls().map((_, i) => requestOf(fetchStub, i).method);
 
-        const sent = (i: number): unknown => JSON.parse(requestOf(fetchStub, i).body ?? '{}');
-
         it('status reads the settings and returns them unchanged for --json', async () => {
             fetchStub = mockFetch([SETTINGS]);
 
@@ -660,26 +659,27 @@ describe('asa keyword-autopilot', () => {
 
             assertFetch({ base: ASA_API_BASE, callIndex: 0, method: 'GET', path: '/keyword-autopilot/status/', stub: fetchStub });
             expect(human.stdout).to.contain('Mode: dry_run');
+            expect(human.stdout).to.contain('Adam ID: 42');
 
             const json = await runCommand('asa keyword-autopilot status --json');
 
             expect(JSON.parse(json.stdout)).to.deep.equal(SETTINGS);
         });
 
-        it('--mode live from a dry run sends the PUT with both fields and warns on stderr', async () => {
+        it('--mode live --adam-id sends the PUT of that app with dry_run only and warns on stderr', async () => {
             fetchStub = mockFetch([SETTINGS, { ...SETTINGS, dry_run: false, mode: 'live' }]);
 
-            const { stderr, stdout } = await runCommand('asa keyword-autopilot update --mode live --yes --idempotency-key k-1');
+            const { stderr, stdout } = await runCommand('asa keyword-autopilot update --mode live --adam-id 42 --yes --idempotency-key k-1');
 
             expect(methods()).to.deep.equal(['GET', 'PUT']);
 
             assertFetch({
                 base: ASA_API_BASE,
-                body: { dry_run: false, enabled: true },
+                body: { dry_run: false },
                 callIndex: 1,
                 headers: { 'Idempotency-Key': 'k-1' },
                 method: 'PUT',
-                path: '/keyword-autopilot/settings/',
+                path: '/keyword-autopilot/apps/42/settings/',
                 stub: fetchStub,
             });
 
@@ -687,26 +687,28 @@ describe('asa keyword-autopilot', () => {
             expect(stdout).to.contain('Keyword autopilot updated.');
         });
 
-        it('--disable keeps the stored mode; --mode dry_run from Live sends no Live warning', async () => {
-            fetchStub = mockFetch([{ ...SETTINGS, dry_run: false, mode: 'live' }, SETTINGS]);
+        it('--disable sends the stored dry_run back; --mode dry_run --all-apps from Live sends no Live warning', async () => {
+            const live = { ...SETTINGS, apps: [{ ...SETTINGS.apps[0], mode: 'live' }], dry_run: false, mode: 'live' };
+
+            fetchStub = mockFetch([live, SETTINGS]);
 
             await runCommand('asa keyword-autopilot update --disable --yes');
 
-            expect(sent(1)).to.deep.equal({ dry_run: false, enabled: false });
+            assertFetch({ base: ASA_API_BASE, body: { dry_run: false, enabled: false }, callIndex: 1, method: 'PUT', path: '/keyword-autopilot/settings/', stub: fetchStub });
 
             restoreFetch(fetchStub);
-            fetchStub = mockFetch([{ ...SETTINGS, dry_run: false, mode: 'live' }, SETTINGS]);
+            fetchStub = mockFetch([live, SETTINGS]);
 
-            const { stderr } = await runCommand('asa keyword-autopilot update --mode dry_run --yes');
+            const { stderr } = await runCommand('asa keyword-autopilot update --mode dry_run --all-apps --yes');
 
-            expect(sent(1)).to.deep.equal({ dry_run: true, enabled: true });
+            assertFetch({ base: ASA_API_BASE, body: { dry_run: true }, callIndex: 1, method: 'PUT', path: '/keyword-autopilot/apps/settings/', stub: fetchStub });
             expect(stderr).to.not.contain('writes to Apple Ads');
         });
 
-        it('sends no PUT when the state already matches', async () => {
-            fetchStub = mockFetch([SETTINGS]);
+        it('sends no PUT when every app is already Live', async () => {
+            fetchStub = mockFetch([{ ...SETTINGS, apps: [{ ...SETTINGS.apps[0], mode: 'live' }], dry_run: false, mode: 'live' }]);
 
-            const { stdout } = await runCommand('asa keyword-autopilot update --mode dry_run --yes');
+            const { stdout } = await runCommand('asa keyword-autopilot update --mode live --all-apps --yes');
 
             expect(stdout).to.contain('Nothing to change: the keyword autopilot is already set this way.');
             expect(methods()).to.deep.equal(['GET']);
@@ -715,31 +717,32 @@ describe('asa keyword-autopilot', () => {
         it('refuses Live when it is not available, before any write', async () => {
             fetchStub = mockFetch([{ ...SETTINGS, live_available: false }]);
 
-            const { error } = await runCommand('asa keyword-autopilot update --mode live --yes');
+            const { error } = await runCommand('asa keyword-autopilot update --mode live --all-apps --yes');
 
             expect(error?.message).to.contain('Live mode is not available for this company right now.');
             expect(error?.oclif?.exit).to.equal(1);
             expect(methods()).to.deep.equal(['GET']);
         });
 
-        it('on a stopped company --mode only stores the mode and skips the live check', async () => {
-            fetchStub = mockFetch([{ ...SETTINGS, enabled: false, live_available: false }, SETTINGS]);
+        it('on a stopped company --mode still sets the mode of the app and says it takes effect once on', async () => {
+            fetchStub = mockFetch([{ ...SETTINGS, enabled: false }, SETTINGS]);
 
-            await runCommand('asa keyword-autopilot update --mode live --yes');
+            const { stderr } = await runCommand('asa keyword-autopilot update --mode live --adam-id 42 --json');
 
-            expect(sent(1)).to.deep.equal({ dry_run: false, enabled: false });
+            expect(stderr).to.contain('once the keyword autopilot is turned on');
+            expect(methods()).to.deep.equal(['GET']);
         });
 
-        it('refuses no flag, --enable with --disable and a bad mode before any request', async () => {
+        it('refuses no flag, --enable with --disable, a bad mode and a mode with no app or with --enable before any request', async () => {
             fetchStub = mockFetch([SETTINGS]);
 
-            const none = await runCommand('asa keyword-autopilot update');
-            const both = await runCommand('asa keyword-autopilot update --enable --disable');
-            const mode = await runCommand('asa keyword-autopilot update --mode preview');
+            const refusals: (number | undefined)[] = [];
 
-            expect(none.error?.oclif?.exit).to.equal(2);
-            expect(both.error?.oclif?.exit).to.equal(2);
-            expect(mode.error?.oclif?.exit).to.equal(2);
+            for (const flags of ['', '--enable --disable', '--mode preview --all-apps', '--mode live', '--enable --mode live --adam-id 42', '--adam-id 42']) {
+                refusals.push((await runCommand(`asa keyword-autopilot update ${flags}`)).error?.oclif?.exit);
+            }
+
+            expect(refusals).to.deep.equal([2, 2, 2, 2, 2, 2]);
             expect(fetchStub.called).to.equal(false);
         });
 

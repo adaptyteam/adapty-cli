@@ -249,7 +249,7 @@ to come from a flag. A dashboard edit made between the read and the write is ove
 **Beta.** Both autopilots, keyword and budget, are in beta, and the CLI prints a short notice about it on stderr
 once a day after an ordinary `asa` command (silence it with `ADAPTY_NO_AUTOPILOT_NOTICE=1`). When the notice
 appears, or the user asks about the autopilot, tell them it is a beta they can try, that both start in Preview
-(`dry_run`) and they switch each to Live themselves, and that they connect the budget autopilot themselves with
+(`dry_run`) for every app and they switch apps to Live themselves, one app or all at once, and that they connect the budget autopilot themselves with
 `asa budget-autopilot enroll`. The notice links the setup guide, https://adapty.io/docs/ads-autopilot-skill, and
 says the agent needs the latest Adapty skills and playbooks: when you have no autopilot playbook among your skills,
 ask the user to install or update the plugin as the guide shows, and to restart the agent, before you set the
@@ -267,8 +267,8 @@ state, enroll one keyword, connect a whole ad group or campaign in one backgroun
 | `asa keyword-autopilot bulk-enroll` | exactly one of `--ad-group` and `--campaign` (UUID), `--target-cpp`; optional `--country`, `--aggressiveness`, `--no-wait`, `--poll-interval` (default `5`), `--timeout` (default `900`) | Connects every eligible keyword of the ad group or campaign as one background operation, then waits and prints the summary. There is no `--cap`: the cap is computed as for a single enroll. See "Enrolling an ad group or a campaign". |
 | `asa keyword-autopilot bulk-status <operation-id>` | positional operation id | Reads one enrollment operation: status, `considered`, `enrolled`, `ranked_without_spend`, `company_limit`, `connected_total` and one line per skip reason. `--json` is the server answer unchanged. |
 | `asa keyword-autopilot unenroll <keyword-id>` | positional autopilot keyword id | Takes the keyword off the autopilot. |
-| `asa keyword-autopilot status` | none | Whether the keyword autopilot is on and in which mode: `enabled`, `dry_run` (the stored choice), `mode` (`dry_run` / `live`, the effective mode), `effective_enabled`, `live_available`, `settings_updated_at`, `settings_updated_by`. |
-| `asa keyword-autopilot update` | at least one of `--enable` / `--disable` (mutually exclusive), `--mode` (`dry_run` / `live`) | Turns the keyword autopilot on or off and sets the mode. See below. |
+| `asa keyword-autopilot status` | none | Whether the keyword autopilot is on and the mode of each app: `enabled`, `apps` (`adam_id`, `mode` `dry_run` / `live`, `updated_at`, `updated_by`), `dry_run` and `mode` of the company (`live` when any app is Live), `effective_enabled`, `live_available`, `settings_updated_at`, `settings_updated_by`. |
+| `asa keyword-autopilot update` | `--enable` or `--disable`; or `--mode` (`dry_run` / `live`) with `--adam-id` (one app) or `--all-apps` | Turns the keyword autopilot on or off, or sets the mode of one app or of every app. See below. |
 | `asa keyword-autopilot decisions` | optional `--date-from`, `--date-to`, `--keyword`, `--severity` (`action` / `alert`, repeatable), `--limit` (default `100`, max `500`), `--offset` (max `10000`) | The decisions the autopilot made (bid changes, pauses, alerts), newest first. Each carries `text.title`, `text.saw`, `text.why` and `text.decision`, plus `bid_from` / `bid_to` or `status_from` / `status_to` where they apply. `--keyword` takes an autopilot keyword id. |
 | `asa keyword-autopilot report` | optional `--date-from`, `--date-to` (`YYYY-MM-DD`) | Per keyword for a date window: the Apple text, status, tier and the outcome numbers. The table view is a summary; `--json` carries the whole report with the daily rows. Heavy, see below and [Request budgets](#request-budgets). |
 
@@ -323,8 +323,8 @@ Operations of one company may run at the same time; the limit holds across them.
 budgets or ad group bids. A bid or pause done by hand in Apple Ads is noticed at the next daily run: a new bid is
 adopted and the autopilot continues from it; a keyword you paused leaves the autopilot (`enabled: false`,
 `disabled_reason: external_pause`) and stays out after you resume it. The autopilot skips ad groups under a custom
-product page A/B test. Read whether the keyword autopilot runs live or in dry run with `asa keyword-autopilot status`, switch it with
-`asa keyword-autopilot update`. A company starts in dry run and switches to Live on its own. When it is live, bid
+product page A/B test. The mode is per app: read it in `apps` of `asa keyword-autopilot status`, switch it with
+`asa keyword-autopilot update --mode`. Every app starts in dry run, also an app connected later, and the client switches it to Live. When it is live, bid
 changes can start at the next run after enrolling. Decisions of a dry run end with "(dry run: not sent to Apple)".
 
 **Dry run and Live.** In dry run nothing is sent to Apple Ads. A pause decided in dry run is only logged: the keyword
@@ -333,16 +333,19 @@ test window still advance in dry run, and the test window counts from enrollment
 send their decisions to Apple Ads, and nothing from dry run is replayed. The keyword and the budget autopilot are
 separate switches: setting one does not change the other.
 
-**`update` (keyword).** Passing no flag exits 2. The settings are `enabled` and the mode; `status` shows `dry_run`
-(the stored choice, `false` means stored Live) and `mode` (effective: it reads `dry_run` while the autopilot is off or
-`live_available` is `false`). A company that never changed its settings has `enabled: true`, `dry_run: true`.
-`--enable` / `--disable` keep the stored mode, `--mode` alone keeps the stored on or off. The command reads `status`,
-fills in the half you did not pass and works out the requested state. There is no "not connected" state for keywords.
+**`update` (keyword).** Passing no flag exits 2. The settings are `enabled` for the company and a mode for each app;
+`status` lists the apps in `apps` (an app the autopilot drives with no stored mode is in `dry_run`), and the company
+`dry_run` / `mode` read Live when any app is Live. A company that never changed its settings has `enabled: true`.
+`--enable` / `--disable` turn the whole autopilot on or off and keep the mode of each app. `--mode` sets the mode of one
+app with `--adam-id` (the Apple App Store ID from `asa apps list`) or of every app the autopilot drives with
+`--all-apps`; `--mode` without one of them, or together with `--enable` / `--disable`, exits 2. An app of another
+company is a 404 from the server. There is no "not connected" state for keywords.
 
-- the requested state equals the current one: "Nothing to change: the keyword autopilot is already set this way." (exit 0), nothing sent;
-- the result would be Live (on and `live`) and `live_available` is `false`: error, exit 1, nothing sent;
-- the result is Live: a warning on stderr that Live changes keyword bids and can pause keywords and never resumes one it
-  paused; then, like every write, the request is printed and confirmed.
+- `--mode live` for an app (or every app) that already reads `live`, or the autopilot already on or off: "Nothing to change: the keyword autopilot is already set this way." (exit 0), nothing sent. `--mode dry_run` is always sent: while the autopilot is off every app reads `dry_run` in `status`, also one with Live stored;
+- `--mode live` while `live_available` is `false`: error, exit 1, nothing sent;
+- Live: a warning on stderr that Live changes keyword bids and can pause keywords and never resumes one it
+  paused; then, like every write, the request is printed and confirmed. On a company that is off the app's mode is
+  stored and takes effect once the autopilot is turned on.
 
 **Status** (`status`, the keyword's stage):
 
@@ -403,9 +406,9 @@ switch it.
 
 | Command | Flags | Notes |
 |---|---|---|
-| `asa budget-autopilot status` | none | State of the company: `enrolled`, `enabled`, `dry_run` (the stored choice), `mode` (`dry_run` / `live`, the effective mode), `live_available`, last weekly run, next run and guard check, managed campaigns, open decisions and spend guard alerts of the last 7 days. |
+| `asa budget-autopilot status` | none | State of the company: `enrolled`, `enabled`, `apps` (`adam_id`, `mode` `dry_run` / `live`, `updated_at`, `updated_by`), `dry_run` and `mode` of the company (`live` when any app is Live), `live_available`, last weekly run, next run and guard check, managed campaigns, open decisions and spend guard alerts of the last 7 days. |
 | `asa budget-autopilot enroll` | none | Connects the company to the budget autopilot: on, in dry run. If the company is already connected it says so and sends nothing, whatever its state (off or Live). |
-| `asa budget-autopilot update` | at least one of `--enable` / `--disable` (mutually exclusive), `--mode` (`dry_run` / `live`) | Turns it on or off and sets the mode. See below. |
+| `asa budget-autopilot update` | `--enable` or `--disable`; or `--mode` (`dry_run` / `live`) with `--adam-id` (one app) or `--all-apps` | Turns it on or off, or sets the mode of one app or of every app. See below. |
 | `asa budget-autopilot fronts` | optional `--campaign-group`, `--adam-id` | The campaigns the autopilot manages or has excluded, with budgets, pending changes and exclusions. Not paginated. |
 | `asa budget-autopilot candidates` | optional `--adam-id`, `--country` (two-letter code), `--no-campaigns` (rows only, an empty `campaigns`; a company with hundreds of campaigns answers ~128 KB otherwise) | Per app and country: `target_cpp` (the estimated target cost per paying user, or `null` with `target_cpp_reason`), `client_target_cpp` (the target the client set, or `null`), the observed `cpp`, `spend`, `payers` and the counts of eligible campaigns and keywords, all in the row's `currency` (`null` means USD); then the campaigns, each with its own `currency`, `skip_kind` and a mixed roles hint. Slow, up to 45 seconds; see [Request budgets](#request-budgets). Works before the company is connected and writes nothing. |
 | `asa budget-autopilot decisions` | optional `--date-from`, `--date-to`, `--campaign`, `--campaign-group`, `--adam-id`, `--severity`, `--decision-kind`, `--execution-status` (the last three repeatable), `--limit` (default `20`, max `200`), `--offset` (max `10000`) | Budget transfers, skips and spend guard pauses, newest first, for a time window. |
@@ -418,8 +421,8 @@ switch it.
 the line "The company is not connected to the budget autopilot."), with `enabled: false`, `mode: dry_run` and
 `live_available: false`. `update` then has nothing to update: it stops with an error (exit 1) and sends nothing.
 Connect it with `asa budget-autopilot enroll`: it always connects in dry run (on, nothing written to Apple Ads), asks
-for confirmation like every write and prints the status; campaigns are picked at the next weekly run. Go Live later with
-`update --mode live`. The keyword autopilot is a separate switch.
+for confirmation like every write and prints the status; campaigns are picked at the next weekly run. Go Live later, app by app
+(`update --mode live --adam-id <id>`) or for every app (`update --mode live --all-apps`). The keyword autopilot is a separate switch.
 
 **Targets.** `asa budget-autopilot candidates` gives, per app and country, two targets in `target_cpp` and
 `client_target_cpp`, both a cost per paying user. `target_cpp` is Adapty's estimate: what a paying user brings in over
@@ -458,26 +461,27 @@ it off, or going back to `dry_run`, stops further writes but restores nothing: b
 it paused stay paused. A managed campaign whose daily budget or status you change in Apple Ads while Live is excluded
 (`excluded.reason: external_change`); budget amounts are in the campaign's own currency.
 
-**`update`.** Passing no flag exits 2. The settings are two values, on or off (`enabled`) and the mode. In the `status`
-answer `mode` is the effective mode: it reads `dry_run` while the autopilot is off or `live_available` is `false`,
-whatever is stored. The stored choice is the boolean `dry_run` field (`dry_run: false` means the stored mode is
-`live`). `--enable` and `--disable` keep the stored mode, and `--mode` alone keeps the stored on or off, so `--mode` is
-what switches between `dry_run` and `live`. Before `--enable`, read `dry_run`: if it is `false`, set `--mode dry_run`
-first unless Live is what the user wants. The command reads `status`, fills in the half you did not pass from `enabled`
-and `dry_run`, and works out the requested state:
+**`update`.** Passing no flag exits 2. The settings are on or off (`enabled`) for the company and a mode for each app.
+`status` lists the apps in `apps` (an app with no stored mode is in `dry_run`, so a newly connected app starts in
+Preview), and the company `dry_run` / `mode` read Live when any app is Live. `--enable` and `--disable` turn the whole
+autopilot on or off and keep the mode of each app: `--enable` makes the apps already in Live write again. `--mode` sets
+the mode of one app with `--adam-id` (the Apple App Store ID from `asa apps list`) or of every app the autopilot drives
+with `--all-apps`; `--mode` without one of them, or together with `--enable` / `--disable`, exits 2. An app of another
+company is a 404 from the server. The command reads `status` first:
 
 - the company is not connected: error, exit 1, nothing sent, pointing at `asa budget-autopilot enroll`;
-- the requested state equals the current one: it says "Nothing to change: the budget autopilot is already set this way."
-  and sends nothing (exit 0);
-- the result would be Live (on and `live`) and `live_available` is `false`: error, exit 1, nothing sent;
-- the result is Live: it first lists on stderr the campaigns that go live (up to 20, then "and N more") with a warning
-  of what Live writes; then, like every write, it prints the request and asks for confirmation.
+- `--mode live` for an app (or every app) that already reads `live`, or the autopilot already on or off: it says
+  "Nothing to change: the budget autopilot is already set this way." and sends nothing (exit 0). `--mode dry_run` is
+  always sent: while the autopilot is off every app reads `dry_run` in `status`, also one with Live stored;
+- `--mode live` while `live_available` is `false`: error, exit 1, nothing sent;
+- writes start in Live: it first lists on stderr the campaigns that go live — of that app or of every app (up to 20,
+  then "and N more") — with a warning of what Live writes; then, like every write, it prints the request and asks for
+  confirmation. `--enable` on a company with an app in Live (`dry_run: false`) lists every managed campaign under
+  "Campaigns that go live if their app is in Live:": while the autopilot is off, `status` and `fronts` show no app in
+  Live, so the list cannot be narrowed to those apps.
 
-On a company that is off, `--mode` only changes the stored mode (the `dry_run` field): the confirmation reads "Set the stored mode to
-`dry_run` / `live`: the budget autopilot stays off and writes nothing to Apple Ads", and neither the Live preview nor
-the `live_available` check happens. A later `--enable` on a company whose stored mode is `live` (`dry_run: false`, even
-though `mode` showed `dry_run`) goes Live, and that is
-when the preview and the Live confirmation appear.
+On a company that is off, `--mode live` stores the app's mode without the campaign list: the confirmation ends with
+"once the budget autopilot is turned on", and the list appears at the later `--enable`.
 
 **Exclude and include.** `exclude` stops the autopilot managing the campaign: its budget stays as it is, changes
 already applied are not reverted and its open changes that are not yet being sent are cancelled; the spend guard skips

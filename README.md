@@ -1107,13 +1107,13 @@ adapty asa keyword-autopilot enroll --targeting-keyword KEYWORD_UUID --target-cp
 adapty asa keyword-autopilot unenroll AUTOPILOT_KEYWORD_ID
 adapty asa keyword-autopilot eligibility --targeting-keyword KEYWORD_UUID [--targeting-keyword KEYWORD_UUID] [--target-cpp 12.50] [--country US]
 adapty asa keyword-autopilot status
-adapty asa keyword-autopilot update --mode live | --mode dry_run | --enable | --disable
+adapty asa keyword-autopilot update --mode live|dry_run --adam-id 123456 | --mode live|dry_run --all-apps | --enable | --disable
 adapty asa keyword-autopilot decisions [--date-from 2026-09-01 --date-to 2026-09-07] [--keyword AUTOPILOT_KEYWORD_ID] [--severity alert]
 adapty asa keyword-autopilot report [--date-from 2026-09-01 --date-to 2026-09-14] --json
 
 adapty asa budget-autopilot enroll
 adapty asa budget-autopilot status
-adapty asa budget-autopilot update --mode live | --mode dry_run | --enable | --disable
+adapty asa budget-autopilot update --mode live|dry_run --adam-id 123456 | --mode live|dry_run --all-apps | --enable | --disable
 adapty asa budget-autopilot fronts [--campaign-group UUID] [--adam-id 123456]
 adapty asa budget-autopilot candidates
 adapty asa budget-autopilot decisions [--date-from 2026-09-01] [--severity critical] [--execution-status failed]
@@ -1126,20 +1126,20 @@ adapty asa budget-autopilot include CAMPAIGN_UUID
 per paying user in the currency of your Apple Ads account (the keyword's bid currency, nothing converted), not a custom
 product page. `--cap` is used as given instead of the computed cap and limits the autopilot's raises only while the
 keyword ramps and is tested; a `working` or `provisional` keyword may be bid above it. `--aggressiveness` multiplies the
-computed cap and has no effect with `--cap`. `keyword-autopilot status` reads whether it runs live or in dry run and `update` switches it; a company starts in dry run, where a pause is only logged and the keyword stays under review. `enroll` takes one keyword per call; `unenroll` leaves the bid and the Apple status as they are, and enrolling again starts the test over.
+computed cap and has no effect with `--cap`. The mode is set per app: `keyword-autopilot status` lists each app with its mode in `apps`, and `update --mode` switches one app (`--adam-id`) or every app (`--all-apps`); a new app starts in dry run, where a pause is only logged and the keyword stays under review. `enroll` takes one keyword per call; `unenroll` leaves the bid and the Apple status as they are, and enrolling again starts the test over.
 The decision feeds take a date or a datetime for `--date-from` / `--date-to` (default the last 7 days). Feeds are newest first and the
 default end is "now" at every call, so page with a fixed `--date-to` and `--offset` (the "More decisions follow" hint
 prints the `--date-to` to reuse). The report covers at most 60 days and is refused, not trimmed, above 500 keywords or
 50000 journal entries.
 
 The budget autopilot runs in `dry_run` (the dashboard's Preview: it plans and writes nothing to Apple Ads) or `live`
-(it changes campaign daily budgets and can pause campaigns). `update` stops with an error (exit 1) and sends nothing
-when the company is not connected (`enroll` connects it, always in dry run) or when the result would be Live while Live is not available, and says so (exit 0)
-without sending when the requested state is already the current one; a Live result lists the campaigns that go live
-before it asks. On a company that is off, `--mode` only changes the stored mode, and a later `--enable` with stored
-mode `live` goes Live, with that preview. In the `status` answer `mode` is the effective mode (`dry_run` while the
-autopilot is off or Live is unavailable) and the stored choice is the `dry_run` field, so read `dry_run` before
-`--enable` and set `--mode dry_run` first if it is `false` and Live is not what you want. `exclude` keeps a
+(it changes campaign daily budgets and can pause campaigns). The mode is set per app: `status` lists each app with its
+mode in `apps`, a new app starts in dry run, and `update --mode` switches one app (`--adam-id`) or every app
+(`--all-apps`); `--mode` without either exits 2. `--enable` and `--disable` turn the whole autopilot on or off and keep
+the mode of each app. `update` stops with an error (exit 1) and sends nothing when the company is not connected
+(`enroll` connects it, always in dry run) or when it would switch to Live while Live is not available, and says so
+(exit 0) without sending when `--mode live` names apps that are already Live; before Live it lists the campaigns that go
+live and asks. `exclude` keeps a
 campaign out of the autopilot; `include` lifts the exclusion, and the next weekly run decides whether the campaign is
 managed again.
 
