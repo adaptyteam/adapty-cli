@@ -780,6 +780,10 @@ takes field flags and a change file with only what changes (`localizations` by `
 message and sends it back whole. A conflict in the input, or an object that the message does not have, exits 2 with nothing
 sent. Images are checked before anything is sent: a PNG with no transparency, of the size Apple requires. A create or an
 update is never sent twice: when its answer is lost (exit 5, or 4 on a 5xx) the result is unknown; read before you act.
+A `locale` is an App Store Connect locale code, exact case. Most languages are the language code alone (`ru`, `ja`,
+`it`, `ko`, `pl`, `sv`); a region or a script is part of the code only when App Store Connect lists it (`de-DE`, `pt-BR`,
+`en-GB`, `zh-Hant`). The server refuses any other code (exit 4), and its error lists the supported codes. The full list
+is Apple's [App Store Connect locale shortcode table](https://developer.apple.com/documentation/appstoreconnectapi/managing-metadata-in-your-app-by-using-locale-shortcodes).
 
 ### Virtual currencies
 

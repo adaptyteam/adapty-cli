@@ -67,6 +67,7 @@
         "!**/lib/**"
       ]
     },
+    "helpClass": "./dist/cli/help",
     "hooks": {
       "postrun": "./dist/cli/hooks/postrun/autopilot-beta-notice"
     },
