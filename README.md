@@ -855,7 +855,7 @@ adapty virtual-currencies profiles transactions create --app UUID (--profile UUI
 not stopped for each interval. `rules` is the full list of the mapping: keep the `id` of a rule from `get --json` to
 change or stop that rule, a rule with no `id` is new, and a stored rule that the list leaves out is deleted. The server
 refuses a rule with 400 (exit 4) and its message at the path of the field, for example
-`upsert.0.subscription.rules.1.expires`; `grant_rules_not_enabled` when the app cannot take these rules yet, and
+`upsert.0.subscription.rules.1.expires`. Its `error_code` names the refusal: `mapping_requires_rules`, `trigger_not_allowed`, `duplicate_rule_id`, `duplicate_schedule_interval`, `rule_expires_conflict`, `invalid_mapping_shape`, `invalid_rule_shape`, `expires_type_not_allowed`, `invalid_expires_value` or `reserved_key` (with several refused fields the code is the first one, and every field is listed); a wrong type, an unknown key or trigger or a missing key is `base_error`. Also `grant_rules_not_enabled` when the app cannot take these rules yet, and
 `schedule_interval_longer_than_billing_period`. The old fields
 `{product_id, product_type: "one-time", credit_per_purchase}` and
 `{product_id, product_type: "subscription", credit_per_cycle, expiring, credit_on_trial_start}` are still accepted;
