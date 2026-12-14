@@ -140,10 +140,10 @@ export const applySummary = (recommendation: AdvisorRecommendation, plan: ApplyP
     if (recommendation.kind === 'move') {
         const receiver = campaignLabel(recommendation.card, recommendation.receiver_campaign_external_id);
         const currency = second?.currency ?? receiverCurrency(recommendation);
-        const receiverAfter = second?.after === undefined ? 'its budget plus what the first one frees' : `${second.after} ${currency}`;
 
+        // A plan of a new move always has both budgets: without them the apply is refused before it is shown
         return `Apply the budget advisor move in Apple Ads: ${campaign} ${recommendation.daily_budget} -> ${after} `
-            + `${recommendation.currency}, then ${receiver} ${second?.before ?? '?'} ${currency} -> ${receiverAfter}`;
+            + `${recommendation.currency}, then ${receiver} ${second?.before ?? '?'} ${currency} -> ${second?.after ?? '?'} ${currency}`;
     }
 
     const asked = rules.insurance ? insuranceText(recommendation, first?.after) : rulesText(rules);
@@ -248,6 +248,14 @@ export const describeApplyRefusal = (detail: AdvisorDetail, refusal: ApplyRefusa
 
         case 'unfinished_apply_unknown': {
             return attemptUnknownText(recommendation, 'apply');
+        }
+
+        case 'move_budgets_unknown': {
+            const receiver = campaignLabel(recommendation.card, recommendation.receiver_campaign_external_id);
+
+            return `The recommendation does not show the new daily budget of ${receiver}, the campaign that receives: its `
+                + 'budget now or the move\'s target is missing, so the change cannot be shown as it would be made. Nothing '
+                + `was sent. Read it again a minute later: adapty asa budget-advisor get ${recommendation.recommendation_id}`;
         }
 
         case 'variant_required': {

@@ -92,6 +92,11 @@ export type ApplyRefusal
         | { code: 'budget_advisor_rules_not_allowed_error'; reason: 'not_a_raise' }
         | { code: 'budget_advisor_variant_not_offered_error'; offered: string[] }
         | AttemptUnknown
+        /**
+         * Not the server's: a move whose receiver's new budget the card does not let the CLI work out (no budget of
+         * the receiver, or no move target): the person would confirm a change without its amount. Nothing is sent.
+         */
+        | { code: 'move_budgets_unknown'; reason: 'receiver_unknown' }
         /** Not the server's: the card names no single variant, so the caller must. */
         | { code: 'variant_required'; offered: string[] };
 
@@ -304,7 +309,13 @@ const planNew = (
         return { refusal: { code: 'variant_required', offered: recommendation.variants.map(variant => variant.variant_id) } };
     }
 
-    return { plan: planOf(recommendation, input, amount) };
+    const plan = planOf(recommendation, input, amount);
+
+    if (plan.legs.some(leg => leg.after === undefined)) {
+        return { refusal: { code: 'move_budgets_unknown', reason: 'receiver_unknown' } };
+    }
+
+    return { plan };
 };
 
 /** The unfinished apply finished at its own amount. */
