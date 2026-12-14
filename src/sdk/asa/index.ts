@@ -57,6 +57,14 @@ const shouldRetry: ShouldRetry = (error) => {
     return false;
 };
 
+/**
+ * A write of the budget advisor: its 503 may come after Apple took a budget (an answer lost, a deadline), and the 5xx
+ * releases the key, so a repeat would run the write again unseen. It is never repeated on its own, whatever wait a
+ * proxy names; the person reads the card first. A network failure and a 429 are repeated as above.
+ */
+const shouldRetryAdvisorWrite: ShouldRetry = (error, attempt) =>
+    error instanceof ApiError && error.status === 503 ? false : shouldRetry(error, attempt);
+
 /** The assembly point of the Apple Search Ads service: one transport, the resources on top of it. */
 export const createAsa = (options: AsaOptions = {}) => {
     const http = createHttp({
@@ -72,7 +80,7 @@ export const createAsa = (options: AsaOptions = {}) => {
         token: options.token,
     });
 
-    return { budgetAdvisor: budgetAdvisor(http) };
+    return { budgetAdvisor: budgetAdvisor(http, shouldRetryAdvisorWrite) };
 };
 
 export type Asa = ReturnType<typeof createAsa>;

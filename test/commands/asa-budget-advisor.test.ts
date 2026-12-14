@@ -528,7 +528,7 @@ describe('asa budget-advisor', () => {
 
             const legs = [
                 { ...ACTION.legs[0], currency: 'EUR', daily_budget_after: '72.00', daily_budget_before: '80.00', role: 'donor' },
-                { ...ACTION.legs[0], campaign_internal_id: RECEIVER_UUID, currency: 'EUR', daily_budget_after: '58.00', daily_budget_before: '50.00', outcome: null, role: 'receiver' },
+                { ...ACTION.legs[0], campaign_internal_id: RECEIVER_UUID, currency: 'EUR', daily_budget_after: '58.00', daily_budget_before: '50.00', outcome: 'refused', role: 'receiver' },
             ];
 
             const half = detail({ ...move, status: 'partial' }, {
@@ -555,6 +555,39 @@ describe('asa budget-advisor', () => {
             expect(unwrap(preview.stderr)).to.not.contain('66.00 EUR');
             expect(wrote(fetchStub)).to.equal(false);
         });
+
+        for (const [outcome, state] of [
+            [null, 'no answer recorded (that apply stopped or is still running), so it may have changed; the apply reads it at Apple'],
+            ['unknown', 'Apple\'s answer was lost, so it may have changed; the apply reads it at Apple'],
+            ['refused', 'still to do'],
+            ['not_sent', 'still to do'],
+            ['applied', 'already changed; the apply checks it is still there'],
+        ] as const) {
+            it(`shows a leg of an apply that stopped with outcome ${outcome}: the same in get and the preview`, async () => {
+                const move = { ...MOVE, receiver_daily_budget: '50.00', status: 'applying', variants: [{ ...MOVE.variants[0], receiver_daily_budget: '66.00' }] };
+
+                const legs = [
+                    { ...ACTION.legs[0], currency: 'EUR', daily_budget_after: '64.00', daily_budget_before: '80.00', outcome, role: 'donor' },
+                    { ...ACTION.legs[0], campaign_internal_id: RECEIVER_UUID, currency: 'EUR', daily_budget_after: '66.00', daily_budget_before: '50.00', outcome: 'not_sent', role: 'receiver' },
+                ];
+
+                const stopped = detail(move, {
+                    last_action: { ...ACTION, finished_at: null, kind: 'move', legs, receiver_campaign_internal_id: RECEIVER_UUID, status: 'applying', variant: 'move' },
+                });
+
+                fetchStub = mockFetch([stopped, stopped]);
+
+                const { stdout } = await runCommand(`asa budget-advisor get ${REC_ID}`);
+                const preview = await runCommand(`asa budget-advisor apply ${REC_ID} --variant move ${PIN} --resume ${ACTION.action_id} --json`);
+
+                for (const view of [stdout, unwrap(preview.stderr)]) {
+                    expect(unwrap(view)).to.contain(`Weak DE (222), donor: 80.00 -> 64.00 EUR: ${state}`);
+                    expect(unwrap(view)).to.contain('Strong DE (333), receiver: 50.00 -> 66.00 EUR: still to do');
+                }
+
+                expect(wrote(fetchStub)).to.equal(false);
+            });
+        }
 
         it('does not apply a move whose card does not let it show the receiver\'s new budget', async () => {
             const noReceiver = detail({ ...MOVE, receiver_daily_budget: null });
@@ -755,6 +788,43 @@ describe('asa budget-advisor', () => {
             expect(sentBody(fetchStub, 2)).to.deep.equal({ expected_unfinished_action_id: next.action_id, refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
         });
 
+        for (const [write, closed, run] of [
+            ['apply', 'applied', `apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id} --idempotency-key k-8 --yes`],
+            ['dismiss', 'dismissed', `dismiss ${REC_ID} --reason other ${PIN} --abandon ${ACTION.action_id} --idempotency-key k-8 --yes`],
+        ] as const) {
+            it(`prints, for a lost ${write} on a closed card, the repeat that sends the same body under the key`, async () => {
+                // The first call finished and closed the card, its answer lost; each repeat's answer is lost again
+                const card = detail({ ...ADD, status: closed }, { last_action: { ...ACTION, status: closed } });
+                const lost = new TypeError('fetch failed');
+                const steps = [card, lost, lost, card, lost, lost];
+                let call = 0;
+
+                fetchStub = sinon.stub(globalThis, 'fetch').callsFake(() => {
+                    const step = steps[call++];
+
+                    return step instanceof Error
+                        ? Promise.reject(step)
+                        : Promise.resolve(new Response(JSON.stringify(step), { headers: { 'content-type': 'application/json' } }));
+                });
+
+                const first = await runCommand(`asa budget-advisor ${run}`);
+                const printed = /repeat within ten minutes:\s+adapty (asa budget-advisor [^\n]+)/.exec(first.stderr)?.[1] ?? '';
+                const second = await runCommand(printed);
+
+                expect(first.error?.oclif?.exit).to.equal(5);
+                expect(printed).to.contain(`--${write === 'apply' ? 'resume' : 'abandon'} ${ACTION.action_id}`);
+                expect(second.error?.oclif?.exit).to.equal(5);
+
+                // Calls 1, 2 and 4, 5 are the writes (the transport sends a lost one once more): one path, key and body
+                const writes = [1, 2, 4, 5].map(index => requestOf(fetchStub, index));
+
+                expect(new Set(writes.map(request => request.url))).to.have.length(1);
+                expect(new Set(writes.map(request => request.headers.get('idempotency-key')))).to.deep.equal(new Set(['k-8']));
+                expect(new Set(writes.map(request => request.body))).to.have.length(1);
+                expect(sentBody(fetchStub, 1)).to.include({ expected_unfinished_action_id: ACTION.action_id });
+            });
+        }
+
         it('says the card changed after the read when the server finds another unfinished apply than the body names', async () => {
             const changed = 'The unfinished apply of this advice is not the one confirmed (unfinished now: '
                 + `${ACTION.action_id}); nothing was changed, read the advice again`;
@@ -887,9 +957,17 @@ describe('asa budget-advisor', () => {
         });
 
         it('does not offer a repeat after a 5xx of the write, and sends to the card and the journal first', async () => {
+            // The service's 503 as it was before it told a lost answer apart: "nothing was changed" even after a write.
+            const unavailable = {
+                errors: [{
+                    error_code: 'budget_advisor_apple_unavailable_error',
+                    message: 'Apple did not accept the budget change for now; nothing was changed, try again',
+                }],
+            };
+
             fetchStub = mockFetchSteps([
                 { body: detail(MOVE) },
-                { body: { errors: [{ error_code: 'apple_unavailable_error', message: 'Apple did not answer' }] }, status: 503 },
+                { body: unavailable, headers: { 'Retry-After': '1' }, status: 503 },
                 { body: detail(ADD) },
                 { body: { errors: [{ error_code: 'internal_error', message: 'Gateway timeout' }] }, status: 504 },
             ]);
@@ -899,12 +977,22 @@ describe('asa budget-advisor', () => {
 
             expect(apply.error?.oclif?.exit).to.equal(4);
 
-            expect(unwrap(apply.error?.message ?? '')).to.contain('The apply may have changed a budget in Apple Ads before it failed, '
-                + 'and the service keeps no record of this call, so do not repeat the command: a repeat runs it again. Read the '
-                + `recommendation first: adapty asa budget-advisor get ${REC_ID}`);
+            const applyMessage = unwrap(apply.error?.message ?? '');
+
+            expect(applyMessage).to.contain('Apple did not take the budget change, or its answer was lost, so a budget may '
+                + 'already have changed. The service keeps no record of a call that failed, so a repeat runs the apply again. '
+                + `Before any repeat, read the recommendation, which tells whether a budget changed: adapty asa budget-advisor get ${REC_ID}`);
+
+            expect(applyMessage).to.contain('a recommendation still open with no unfinished apply changed nothing');
+            expect(applyMessage).not.to.contain('nothing was changed');
+            expect(applyMessage).not.to.contain('try again');
 
             expect(dismiss.error?.oclif?.exit).to.equal(4);
-            expect(unwrap(dismiss.error?.message ?? '')).to.contain('The dismissal may have been made');
+
+            expect(unwrap(dismiss.error?.message ?? '')).to.contain('Gateway timeout. The service keeps no record of a call that '
+                + `failed, so a repeat runs the dismissal again. Before any repeat, read the recommendation: adapty asa budget-advisor get ${REC_ID}`);
+
+            // The 503 named a one-second wait: the write was still sent once, never repeated on its own
             expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, APPLY_PATH, READ_PATH, DISMISS_PATH]);
         });
 
@@ -1281,6 +1369,34 @@ describe('asa budget-advisor', () => {
             expect(stdout).to.contain('the advisor rules of the apply ended');
             expect(stdout.match(/Day 3 \(applied, counted from 2026-12-01\)/g)).to.have.length(1);
             expect(stdout).to.contain('Day 7: not written yet');
+        });
+
+        it('promises no day-3 and day-7 results for a move between currencies: the dismissal, get and the journal', async () => {
+            const crossCurrency = {
+                ...MOVE,
+                card: { ...MOVE.card, campaigns: [DONOR_ROW, { ...RECEIVER_ROW, currency: 'USD' }] },
+                is_applicable: false,
+                not_applicable_reason: 'cross_currency',
+            };
+
+            const dismissed = { ...crossCurrency, resolved_at: '2026-12-10T10:00:00Z', status: 'dismissed' };
+            const row = { ...DISMISS_ROW, kind: 'move', recommendation_id: REC_ID };
+
+            const after = detail(dismissed);
+
+            fetchStub = mockFetch([detail(crossCurrency), dismissed, after, JOURNAL_PAGE([row]), after]);
+
+            const dismissal = await runCommand(`asa budget-advisor dismiss ${REC_ID} --reason other ${PIN} --yes`);
+            const card = await runCommand(`asa budget-advisor get ${REC_ID}`);
+            const journal = await runCommand('asa budget-advisor journal --followups');
+
+            expect(dismissal.stdout).to.contain('Dismissed (other).');
+            expect(dismissal.stdout).to.not.contain('day 3 and day 7');
+
+            for (const view of [card.stdout, journal.stdout]) {
+                expect(view).to.contain('Day 3 and day 7: not counted for a move between campaigns in different currencies');
+                expect(view).to.not.contain('not written yet');
+            }
         });
 
         it('adds the follow-ups to each row under --json and keeps rows whose recommendation is gone', async () => {

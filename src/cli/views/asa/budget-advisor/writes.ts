@@ -1,7 +1,7 @@
 import { ApiError } from '../../../../sdk/core/errors.js';
 
 import { applyCommand, dismissCommand } from './commands.js';
-import { budgetChange, campaignLabel, describeLeg, describeManagers, legLabel, receiverCurrency } from './format.js';
+import { budgetChange, campaignLabel, describeLeg, describeManagers, hasResults, legLabel, receiverCurrency } from './format.js';
 
 import type {
     AdvisorAction,
@@ -107,6 +107,8 @@ const resumedRulesText = (rules: RuleFlags): string =>
 const LEG_STATES: Record<PlannedLeg['state'], string> = {
     applied: 'already changed; the apply checks it is still there',
     to_do: 'still to do',
+    unanswered: 'no answer recorded (that apply stopped or is still running), so it may have changed; the apply reads it '
+        + 'at Apple',
     unknown: 'Apple\'s answer was lost, so it may have changed; the apply reads it at Apple',
 };
 
@@ -266,17 +268,21 @@ export const describeApplyRefusal = (detail: AdvisorDetail, refusal: ApplyRefusa
 
 /**
  * A server failure (5xx) of a write is not a refusal: Apple may already have a new budget, and the service keeps no
- * record of the call's key after it, so a repeat under the key runs the write again. The card says what happened.
+ * record of the call's key after it, so a repeat under the key runs the write again. The card says what happened, so
+ * the note sends there before any repeat, and claims nothing the card has not shown.
  */
 export const serverFailureNote = (recommendationId: string, write: 'apply' | 'dismissal'): string => {
-    const done = write === 'apply'
-        ? 'The apply may have changed a budget in Apple Ads before it failed'
-        : 'The dismissal may have been made';
+    const read = `adapty asa budget-advisor get ${recommendationId}`;
 
-    return `${done}, and the service keeps no record of this call, so do not repeat the command: a repeat runs it again. `
-        + `Read the recommendation first: adapty asa budget-advisor get ${recommendationId} (and adapty asa budget-advisor `
-        + 'journal); if it shows an unfinished apply, it names what changed and what did not, and the apply command that '
-        + 'finishes it.';
+    if (write === 'dismissal') {
+        return 'The service keeps no record of a call that failed, so a repeat runs the dismissal again. Before any '
+            + `repeat, read the recommendation: ${read}; if it is dismissed, the dismissal was made.`;
+    }
+
+    return 'The service keeps no record of a call that failed, so a repeat runs the apply again. Before any repeat, read '
+        + `the recommendation, which tells whether a budget changed: ${read} (and adapty asa budget-advisor journal). An `
+        + 'unfinished apply there names what changed and what did not, and the apply command that finishes it; a '
+        + 'recommendation still open with no unfinished apply changed nothing, and a new apply starts from it.';
 };
 
 /** The server's refusal of a write whose unfinished apply is not the one the body names: the card moved on. */
@@ -300,9 +306,18 @@ export const withChangedNote = (error: ApiError, recommendationId: string): ApiE
     + `shows now: adapty asa budget-advisor get ${recommendationId}`,
 );
 
+/**
+ * What the service's 5xx says, as far as it holds. Its 503 for Apple's failure said "nothing was changed" even when
+ * Apple's answer to a write was lost, which a service not yet updated still does: the apply's own words stand there.
+ */
+const serverFailureText = (error: ApiError, write: 'apply' | 'dismissal'): string =>
+    write === 'apply' && error.code === 'budget_advisor_apple_unavailable_error'
+        ? 'Apple did not take the budget change, or its answer was lost, so a budget may already have changed'
+        : error.message;
+
 /** The service's 5xx with the note above: the same code and status, so callers still tell it by them. */
 export const withServerFailureNote = (error: ApiError, recommendationId: string, write: 'apply' | 'dismissal'): ApiError =>
-    rewritten(error, `${error.message}. ${serverFailureNote(recommendationId, write)}`);
+    rewritten(error, `${serverFailureText(error, write)}. ${serverFailureNote(recommendationId, write)}`);
 
 /** The lines of an apply's answer. */
 export const applyReport = (result: AdvisorApplyResult, replayed: boolean): string => {
@@ -463,7 +478,7 @@ export const dismissReport = (answer: AdvisorRecommendation, reason: string, rep
         dismissed
             ? `Dismissed (${reason}). The same advice is not shown again for 14 days.`
             : `The recommendation is ${answer.status}.`,
-        ...(dismissed && (answer.kind === 'add' || answer.kind === 'move')
+        ...(dismissed && hasResults(answer)
             ? [`What the campaigns did without it, on day 3 and day 7: adapty asa budget-advisor get ${answer.recommendation_id}`]
             : []),
     ].join('\n');

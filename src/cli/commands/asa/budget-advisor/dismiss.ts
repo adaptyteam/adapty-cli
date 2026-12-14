@@ -115,7 +115,8 @@ export default class AsaBudgetAdvisorDismiss extends AsaCommand {
         const { abandons, body } = decision;
         const key = ownKey ?? randomUUID();
         // The caller's own key stays in the confirming command: the confirmed call must be the one a repeat names
-        const named = { abandon: abandons?.action_id, comment: flags.comment };
+        // The apply the body names, as for apply: a repeat on a closed card prints the --abandon it sends
+        const named = { abandon: body.expected_unfinished_action_id ?? undefined, comment: flags.comment };
 
         await confirmAsaWrite({
             interactive: this.interactive,

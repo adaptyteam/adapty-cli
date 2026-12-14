@@ -150,7 +150,9 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         const { plan } = decision;
         const version = plan.body.refreshed_at;
         const key = ownKey ?? randomUUID();
-        const named = { ...rules, resume: plan.continues?.action_id, yes: true };
+        // The apply the body names, not the one the card shows: a repeat on a closed card still sends the first call's,
+        // and the command it prints must send the same body again under the key
+        const named = { ...rules, resume: plan.body.expected_unfinished_action_id ?? undefined, yes: true };
 
         await confirmAsaWrite({
             interactive: this.interactive,

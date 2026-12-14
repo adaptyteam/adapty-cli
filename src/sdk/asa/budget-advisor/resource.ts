@@ -10,7 +10,7 @@ import type { DismissBody } from './dismiss.js';
 import type { JournalInput, JournalPage } from './journal.js';
 import type { ListInput } from './list.js';
 import type { AdvisorApplyResult, AdvisorDetail, AdvisorRecommendation, AdvisorRecommendations, AdvisorSummary } from './model.js';
-import type { Http } from '../../core/http/index.js';
+import type { Http, ShouldRetry } from '../../core/http/index.js';
 import type { WriteResult } from '../writes.js';
 
 const READ = { idempotent: true } as const;
@@ -20,11 +20,11 @@ const recommendationPath = (id: string): string => `/budget-advisor/recommendati
 /**
  * Every path of the budget advisor. The reads are POSTs (the service takes their filters as a body) that change
  * nothing, so they are retried like a GET. Apply and dismiss write under the caller's idempotency key; their body
- * comes from `planApply` and `planDismiss`, which read the card first.
+ * comes from `planApply` and `planDismiss`, which read the card first. `writeRetry` is when a write is sent again.
  */
-export const budgetAdvisor = (http: Http) => {
+export const budgetAdvisor = (http: Http, writeRetry?: ShouldRetry) => {
     const write = async <T>(kind: 'apply' | 'dismiss', path: string, body: unknown, key: string): Promise<WriteResult<T>> => {
-        const { answer, replayed } = await idempotentPost<unknown>(http, path, body, key);
+        const { answer, replayed } = await idempotentPost<unknown>(http, path, body, key, writeRetry);
 
         return { answer: await expectAnswer<T>(kind, Promise.resolve(answer)), replayed };
     };

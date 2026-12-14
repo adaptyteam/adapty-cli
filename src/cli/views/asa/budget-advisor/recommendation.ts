@@ -6,10 +6,10 @@ import {
     campaignLabel,
     countFork,
     describeManagers,
-    followupLines,
     fork,
     ratio,
     receiverCurrency,
+    resultLines,
     usd,
 } from './format.js';
 import { attemptText, finishLines } from './writes.js';
@@ -284,9 +284,7 @@ export const renderDetail = (detail: AdvisorDetail): string => {
         ...card.campaigns.map(row => factsLine(row)),
         `Managed by: ${detail.managed_by.length === 0 ? 'nothing else' : describeManagers(detail.managed_by)}`,
         ...(detail.last_action ? [`Last action: ${actionLine(detail.last_action)}`] : []),
-        ...(recommendation.kind === 'add' || recommendation.kind === 'move'
-            ? [...followupLines('Day 3', detail.followup_3d, card), ...followupLines('Day 7', detail.followup_7d, card)]
-            : []),
+        ...resultLines(detail),
         `Refreshed at: ${recommendation.refreshed_at ?? 'n/a'}; expires at: ${recommendation.expires_at ?? 'n/a'}`,
         ...(closed ? [`Closed: ${recommendation.resolved_at ?? 'n/a'}${reason}`] : []),
         ...hintLines(detail),
