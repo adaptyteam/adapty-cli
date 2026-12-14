@@ -819,9 +819,11 @@ export type AsaKeywordAutopilotUnenrolledDTO = {
 
 export type AsaBudgetAutopilotMode = 'dry_run' | 'live';
 
+export type AsaAutopilotAppMode = 'dry_run' | 'live' | 'off';
+
 export type AsaAutopilotAppModeDTO = {
     adam_id: number;
-    mode: AsaBudgetAutopilotMode;
+    mode: AsaAutopilotAppMode;
     updated_at: null | string;
     updated_by: null | string;
 };
