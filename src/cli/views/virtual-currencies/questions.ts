@@ -27,8 +27,8 @@ const AFTER_A_LOST_ANSWER = 'After a network error or a 5xx, read the currency b
 /** What a mapping is, in the help of the writes that set mappings. */
 export const MAPPING_HELP = 'A mapping is the coins that a product gives: on each purchase of a one-time product, on '
     + 'each period of a subscription. An item with `rules` sets them as grant rules instead (`purchase`, '
-    + '`purchase_or_renewal`, `free_period_start` or `schedule` with `credit_schedule`, each with an optional `expires`); '
-    + 'a write of the old fields to a mapping whose rules they cannot hold fails with 409 mapping_rules_not_expressible.';
+    + '`purchase_or_renewal`, `free_period_start` or `schedule` with `credit_schedule`, each with an optional `expires`), '
+    + 'the full list of the mapping: a rule with no `id` is new and a stored rule left out is deleted; a write of the old fields to a mapping whose rules they cannot hold fails with 409 mapping_rules_not_expressible.';
 
 /** A value of a mapping item as a person reads it: null is none, anything that is not a word is its JSON. */
 const text = (value: unknown): string => {
