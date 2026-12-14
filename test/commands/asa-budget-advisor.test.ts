@@ -556,6 +556,22 @@ describe('asa budget-advisor', () => {
             expect(wrote(fetchStub)).to.equal(false);
         });
 
+        it('does not apply a move whose card does not let it show the receiver\'s new budget', async () => {
+            const noReceiver = detail({ ...MOVE, receiver_daily_budget: null });
+            const noTarget = detail({ ...MOVE, variants: [{ ...MOVE.variants[0], receiver_daily_budget: null }] });
+
+            fetchStub = mockFetch([noReceiver, noTarget]);
+
+            const own = await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget 72.00 ${PIN} --yes --json`);
+            const offered = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
+
+            expect((JSON.parse(own.stdout) as { error: { code: string } }).error.code).to.equal('move_budgets_unknown');
+            expect(offered.error?.oclif?.exit).to.equal(4);
+            expect(unwrap(offered.error?.message ?? '')).to.contain('does not show the new daily budget of Strong DE (333)');
+            expect(unwrap(offered.error?.message ?? '')).to.contain('Nothing was sent');
+            expect(wrote(fetchStub)).to.equal(false);
+        });
+
         it('previews a move with both campaigns, each in its own currency', async () => {
             const crossDetail = detail({ ...MOVE, card: { ...MOVE.card, campaigns: [DONOR_ROW, { ...RECEIVER_ROW, currency: 'USD' }] } });
 

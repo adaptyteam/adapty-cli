@@ -585,6 +585,8 @@ refuses a body whose version is not the card's (409), so nothing is applied that
   exits 4 (`budget_advisor_apply_unfinished_error`). A card that is `partial` or `applying` but names no apply of its
   campaign in `last_action` is not applied at all: exit 4, `unfinished_apply_unknown`, nothing sent, since the server
   would go on with an apply the user never saw. Read it again with `get` a minute later; `journal` lists the applies.
+  A move whose card does not carry the receiver's budget or the move's target is not applied either (exit 4,
+  `move_budgets_unknown`, nothing sent): the preview could not show the receiver's new budget.
 - Recommendation and action IDs are sent in lower case however they are typed, so a repeat goes to the same path with
   the same body as the first call.
 - At a terminal the command asks `Apply? [y/N]`, and after a `y` reads the card once more: an apply left unfinished,
