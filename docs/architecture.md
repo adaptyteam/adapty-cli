@@ -208,8 +208,10 @@ The advisor rules live next to the operations (`budget-advisor/apply.ts`, `dismi
 under the server's own codes. A write names the version of the card it was worked out from (`refreshed_at`,
 `version.ts`, compared to the microsecond); a version that is no longer the card's is refused first, with what the
 write would do now. A confirmed apply must also find the card as it was shown: a new apply where none is unfinished,
-or the unfinished apply it names (`resume`), since the server finishes an unfinished apply with that apply's rules,
-which the service does not show; a confirmed dismissal, the unfinished apply it ends (`abandon`). The adapter reads
+or the unfinished apply it names (`resume`), since the server finishes an unfinished apply with that apply's rules;
+a confirmed dismissal, the unfinished apply it ends (`abandon`). What an apply sets is the server's to work out: the
+plan is the request only, and the budgets and rules a person confirms come from the apply preview
+(`budgetAdvisor.preview`, a read of the same body); the sdk repeats no formula of the service. The adapter reads
 the card again after a person answers the question, so the answer confirms the card as it is when the request goes.
 A refusal whose next command sends the very body asked keeps a key the caller chose (`sameBody`): the server tells a
 repeat from a new call by the key and the body bytes. `answers.ts` checks each answer field by field against the

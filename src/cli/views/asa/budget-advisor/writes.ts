@@ -5,8 +5,11 @@ import { budgetChange, campaignLabel, describeLeg, describeManagers, hasResults,
 
 import type {
     AdvisorAction,
+    AdvisorApplyPreview,
     AdvisorApplyResult,
     AdvisorDetail,
+    AdvisorLeg,
+    AdvisorPreviewRule,
     AdvisorRecommendation,
     ApplyAmount,
     ApplyDecision,
@@ -15,7 +18,6 @@ import type {
     CardVersion,
     DismissPlan,
     DismissRefusal,
-    PlannedLeg,
 } from '../../../../sdk/asa/index.js';
 
 export type RuleFlags = { insurance: boolean; seasonReturn: boolean };
@@ -39,72 +41,42 @@ export const amountText = (recommendation: AdvisorRecommendation, amount: ApplyA
     return variant === undefined ? amount.variant_id : `${amount.variant_id} (${variant.daily_budget} ${recommendation.currency})`;
 };
 
-/** Cents times 1.4, rounded half to even as the server's quantize does: the ladder's ceiling. */
-const ladderCeiling = (before: string): string | undefined => {
-    const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(before);
-
-    if (match === null) {
-        return undefined;
-    }
-
-    const tenths = ((BigInt(match[1] ?? '0') * 100n) + BigInt((match[2] ?? '').padEnd(2, '0'))) * 14n;
-    const remainder = tenths % 10n;
-    const cents = (tenths / 10n) + (remainder > 5n || (remainder === 5n && (tenths / 10n) % 2n === 1n) ? 1n : 0n);
-
-    return `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`;
-};
-
-/**
- * The insurance rules of a raise, as the server builds them for this campaign (repeated here: the API has no preview):
- * under a client CPA target (the first campaign row's yardstick) the budget goes back on day 7 when the cost per
- * install is above the target / 0.6 or there is no install; otherwise when the ROAS is below 0.6 of the company's
- * (for advice judged against the app, the app's) 7-day ROAS; either with at least $100 spent. The ladder stops at 1.4
- * times the budget before, so a raise that reaches it gets none.
- */
-const insuranceText = (recommendation: AdvisorRecommendation, after: string | undefined): string => {
-    const [first] = recommendation.card.campaigns;
-    const yardstick = first?.yardstick;
-    const before = recommendation.daily_budget;
-    const currency = recommendation.currency;
-    const converted = currency === 'USD' ? '' : `, in ${currency} at the day's rate`;
-
-    const trigger = yardstick?.metric === 'cpa' && yardstick.value !== null
-        ? `its 7-day cost per install is above the CPA target / 0.6 (${(yardstick.value / 0.6).toFixed(2)} USD${converted}) `
-        + 'or it has no install'
-        : `its 7-day ROAS is below 0.6 of the ${first?.benchmark_source === 'app' ? 'app\'s' : 'company\'s'} 7-day ROAS`;
-
-    const ceiling = ladderCeiling(before);
-
-    const ladder = ceiling !== undefined && after !== undefined && Number(after) < Number(ceiling)
-        ? `a ladder raises it 20% while it spends 90% of it three days running, up to ${ceiling} ${currency}`
-        : 'no ladder, since the raise reaches 1.4 times the budget';
-
-    return `the insurance rules: on day 7 the budget goes back to ${before} ${currency} if ${trigger}, with at least $100 `
-        + `spent; ${ladder}`;
-};
-
-const rulesText = ({ insurance, seasonReturn }: RuleFlags): string => {
+/** The rule set a command asks for, in words: the server's preview says which rules it makes. */
+const askedRulesText = ({ insurance, seasonReturn }: RuleFlags): string => {
     if (insurance) {
-        return 'the insurance rules';
+        return ' with the insurance rules';
     }
 
-    return seasonReturn ? 'the season return rule' : 'no rules';
+    return seasonReturn ? ' with the season return rule' : '';
+};
+
+/** Why the preview leaves an asked rule set out, as the apply's answer would give it in `rules.reason`. */
+const RULES_SKIPPED: Record<string, string> = {
+    not_the_author: 'rules run as the account that asked for them, and that is not you',
+    run_denied: 'the account that asked for them would run them with no organization',
+    run_time_passed: 'their run time has passed',
+};
+
+const ruleText = (rule: AdvisorPreviewRule): string => `"${rule.name}" (${rule.role}, until ${rule.ends_on})`;
+
+/** The rules the server's preview says the apply creates, or why it creates none. */
+const rulesText = (preview: AdvisorApplyPreview): string => {
+    if (preview.rules.length > 0) {
+        return `with the rules ${preview.rules.map(rule => ruleText(rule)).join('; ')}`;
+    }
+
+    if (preview.rules_skipped !== null) {
+        return `with no rules: the rules asked for are not created, since ${RULES_SKIPPED[preview.rules_skipped] ?? preview.rules_skipped}`;
+    }
+
+    return 'with no rules';
 };
 
 /** An unfinished apply by its id, when and how it was started. */
 export const attemptText = (action: AdvisorAction): string =>
     `${action.action_id} (started ${action.created_at ?? 'at an unknown time'} via ${action.via}, status ${action.status})`;
 
-/**
- * What finishing an unfinished raise does to the rules. The server creates the rule set that apply asked for, and the
- * service does not show which one it was; only an apply that asked for none takes the set this one asks for.
- */
-const resumedRulesText = (rules: RuleFlags): string =>
-    'The server finishes it at that budget and creates the rule set that apply asked for (insurance, season return or '
-    + 'none), which the service does not show; only if it asked for none does it create '
-    + `${rulesText(rules)}, as asked here. The answer lists the rules created.`;
-
-const LEG_STATES: Record<PlannedLeg['state'], string> = {
+const LEG_STATES = {
     applied: 'already changed; the apply checks it is still there',
     to_do: 'still to do',
     unanswered: 'no answer recorded (that apply stopped or is still running), so it may have changed; the apply reads it '
@@ -112,56 +84,100 @@ const LEG_STATES: Record<PlannedLeg['state'], string> = {
     unknown: 'Apple\'s answer was lost, so it may have changed; the apply reads it at Apple',
 };
 
+/**
+ * What is done of a leg: applied, or unknown at Apple, as recorded. A leg with no outcome is still to do in the
+ * server's preview, which settles the legs of a dead apply first; in the journal it has no answer yet (`unanswered`).
+ */
+const legState = (leg: AdvisorLeg, noOutcome: 'to_do' | 'unanswered'): keyof typeof LEG_STATES => {
+    if (leg.outcome === 'applied' || leg.outcome === 'unknown') {
+        return leg.outcome;
+    }
+
+    return leg.outcome === 'refused' || leg.outcome === 'not_sent' ? 'to_do' : noOutcome;
+};
+
 /** The budgets of an apply that finishes another, each with what is already done and what is still to do. */
-export const finishLines = (recommendation: AdvisorRecommendation, plan: ApplyPlan): string[] =>
-    plan.legs.map((leg) => {
-        const label = leg.campaign_internal_id === null ? 'the receiver' : legLabel(recommendation, leg.campaign_internal_id);
+export const finishLines = (
+    recommendation: AdvisorRecommendation,
+    legs: AdvisorLeg[],
+    noOutcome: 'to_do' | 'unanswered',
+): string[] => legs.map(leg => `  ${legLabel(recommendation, leg.campaign_internal_id)}, ${leg.role}: `
+    + `${leg.daily_budget_before} -> ${leg.daily_budget_after} ${leg.currency}: ${LEG_STATES[legState(leg, noOutcome)]}`);
 
-        return `  ${label}, ${leg.role}: ${leg.before ?? '?'} -> ${leg.after ?? '?'} ${leg.currency}: ${LEG_STATES[leg.state]}`;
-    });
+/** A leg a new apply sets, in words: a budget it keeps is not sent. */
+const legText = (recommendation: AdvisorRecommendation, leg: AdvisorLeg): string => {
+    const label = legLabel(recommendation, leg.campaign_internal_id);
 
-/** The change an apply makes: the summary of its confirmation, from the budgets the plan sets. */
-export const applySummary = (recommendation: AdvisorRecommendation, plan: ApplyPlan, rules: RuleFlags): string => {
-    const { continues, legs } = plan;
+    return Number(leg.daily_budget_before) === Number(leg.daily_budget_after)
+        ? `${label} stays at ${leg.daily_budget_before} ${leg.currency} (not sent)`
+        : `${label} ${leg.daily_budget_before} -> ${leg.daily_budget_after} ${leg.currency}`;
+};
+
+/**
+ * The change an apply makes, for its confirmation: the budgets and rules the server's preview says it sets. Without a
+ * preview the call repeats an earlier one on a card closed since, which the server answers from that call.
+ */
+export const applySummary = (
+    recommendation: AdvisorRecommendation,
+    plan: ApplyPlan,
+    preview: AdvisorApplyPreview | undefined,
+): string => {
     const what = recommendation.kind === 'move' ? 'move' : 'raise';
 
-    if (continues !== undefined) {
-        const rulesLine = recommendation.kind === 'move' ? [] : [resumedRulesText(rules)];
+    if (preview === undefined) {
+        return `Repeat the budget advisor apply sent earlier with this key (${amountText(recommendation, plan.amount)}): the `
+            + `recommendation is ${recommendation.status} now, so the server answers from that call, or refuses it.`;
+    }
 
+    const rules = recommendation.kind === 'move' ? [] : [rulesText(preview)];
+    const above = preview.warnings.includes('above_step_max') ? ['The raise is above +40% of the budget before it.'] : [];
+
+    if (plan.continues !== undefined) {
         return [
-            `Finish the unfinished apply ${attemptText(continues)} of the budget advisor ${what} in Apple Ads, at its own budgets:`,
-            ...finishLines(recommendation, plan),
-            ...rulesLine,
+            `Finish the unfinished apply ${attemptText(plan.continues)} of the budget advisor ${what} in Apple Ads, at its own budgets:`,
+            ...finishLines(recommendation, preview.legs, 'to_do'),
+            ...rules.map(text => `${text.charAt(0).toUpperCase()}${text.slice(1)}.`),
+            ...above,
         ].join('\n');
     }
 
-    const [first, second] = legs;
-    const campaign = campaignLabel(recommendation.card, recommendation.campaign_external_id);
-    const after = first?.after ?? '?';
-
     if (recommendation.kind === 'move') {
-        const receiver = campaignLabel(recommendation.card, recommendation.receiver_campaign_external_id);
-        const currency = second?.currency ?? receiverCurrency(recommendation);
-
-        // A plan of a new move always has both budgets: without them the apply is refused before it is shown
-        return `Apply the budget advisor move in Apple Ads: ${campaign} ${recommendation.daily_budget} -> ${after} `
-            + `${recommendation.currency}, then ${receiver} ${second?.before ?? '?'} ${currency} -> ${second?.after ?? '?'} ${currency}`;
+        return `Apply the budget advisor move in Apple Ads: ${preview.legs.map(leg => legText(recommendation, leg)).join(', then ')}`;
     }
 
-    const asked = rules.insurance ? insuranceText(recommendation, first?.after) : rulesText(rules);
+    const [leg] = preview.legs;
+    const before = leg?.daily_budget_before ?? recommendation.daily_budget;
+    const after = leg?.daily_budget_after ?? '?';
+    const campaign = campaignLabel(recommendation.card, recommendation.campaign_external_id);
 
-    return `Apply the budget advisor raise in Apple Ads: ${campaign} daily budget ${recommendation.daily_budget} -> `
-        + `${after} ${recommendation.currency} (${budgetChange(recommendation.daily_budget, after)}), with ${asked}`;
+    return [
+        `Apply the budget advisor raise in Apple Ads: ${campaign} daily budget ${before} -> ${after} `
+        + `${leg?.currency ?? recommendation.currency} (${budgetChange(before, after)}), ${rules.join('')}`,
+        ...above,
+    ].join('\n');
 };
 
-/** The command that confirms a plan of this card, as it is now. */
+/** An apply the card would take now, in words: the budgets and rules are the server's preview, once it is run. */
+const planText = (recommendation: AdvisorRecommendation, plan: ApplyPlan, asked: RuleFlags): string => {
+    if (plan.continues !== undefined) {
+        return `finish the unfinished apply ${attemptText(plan.continues)} at ${amountText(recommendation, plan.amount)}`;
+    }
+
+    return `apply ${amountText(recommendation, plan.amount)}${askedRulesText(asked)}`;
+};
+
+/**
+ * The command that shows a plan of this card as it is now, with the budgets and rules the server works out for it, and
+ * asks; with nobody to ask, it prints them and the command that confirms them.
+ */
 const planCommand = (detail: AdvisorDetail, plan: ApplyPlan, asked: ApplyAsked) =>
     applyCommand(detail.recommendation.recommendation_id, plan.amount, plan.body.refreshed_at, {
         insurance: asked.insurance,
         resume: plan.continues?.action_id,
         seasonReturn: asked.seasonReturn,
-        yes: true,
     });
+
+const SEE_AND_CONFIRM = 'To see the budgets and rules it sets and confirm them, run:\n  ';
 
 /**
  * What an apply of the card as it is now would do, after the card turned out not to be in the confirmed state. Its
@@ -173,7 +189,7 @@ const nowText = (detail: AdvisorDetail, now: ApplyDecision, asked: ApplyAsked): 
         return `As it is now: ${describeApplyRefusal(detail, now.refusal, asked)}`;
     }
 
-    return `As it is now it would do: ${applySummary(detail.recommendation, now.plan, asked)}\nIf you agree, run:\n  `
+    return `As it is now it would ${planText(detail.recommendation, now.plan, asked)}. ${SEE_AND_CONFIRM}`
         + planCommand(detail, now.plan, asked);
 };
 
@@ -224,8 +240,11 @@ export const describeApplyRefusal = (detail: AdvisorDetail, refusal: ApplyRefusa
                 ? 'Your command confirms a new apply, and the server would finish that one instead. Nothing was sent.'
                 : 'It is finished only at its own budget, not at the one asked. Nothing was sent.';
 
-            return `${started} ${lead}\n${applySummary(recommendation, now, asked)}\n`
-                + `If you agree, run:\n  ${planCommand(detail, now, asked)}`;
+            return [
+                `${started} ${lead} As it is now it would ${planText(recommendation, now, asked)}:`,
+                ...finishLines(recommendation, unfinished.action.legs, 'unanswered'),
+                `${SEE_AND_CONFIRM}${planCommand(detail, now, asked)}`,
+            ].join('\n');
         }
 
         case 'budget_advisor_not_applicable_error': {
@@ -250,14 +269,6 @@ export const describeApplyRefusal = (detail: AdvisorDetail, refusal: ApplyRefusa
 
         case 'unfinished_apply_unknown': {
             return attemptUnknownText(recommendation, 'apply');
-        }
-
-        case 'move_budgets_unknown': {
-            const receiver = campaignLabel(recommendation.card, recommendation.receiver_campaign_external_id);
-
-            return `The recommendation does not show the new daily budget of ${receiver}, the campaign that receives: its `
-                + 'budget now or the move\'s target is missing, so the change cannot be shown as it would be made. Nothing '
-                + `was sent. Read it again a minute later: adapty asa budget-advisor get ${recommendation.recommendation_id}`;
         }
 
         case 'variant_required': {

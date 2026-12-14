@@ -1,8 +1,7 @@
-import { cardRow, isLiveStatus } from './model.js';
-import { receiverBudgetAfter } from './move.js';
+import { isLiveStatus } from './model.js';
 import { sameVersion, validateVersion } from './version.js';
 
-import type { AdvisorAction, AdvisorDetail, AdvisorLeg, AdvisorManager, AdvisorRecommendation, AdvisorVariant } from './model.js';
+import type { AdvisorAction, AdvisorDetail, AdvisorManager, AdvisorRecommendation, AdvisorVariant } from './model.js';
 import type { CardVersion } from './version.js';
 import type { Issue } from '../../core/errors.js';
 
@@ -48,30 +47,13 @@ export type ApplyBody = ApplyAmount & {
 };
 
 /**
- * One budget the apply sets, as the server will: a new apply's from the card (a move's receiver by the server's own
- * formula), a finish's from the legs of the apply it finishes. `state` is what is already done: an applied leg is
- * checked to still be there; an unknown one (Apple's answer lost) and an unanswered one (no outcome yet: the apply
- * stopped or still runs, and the server settles it as unknown) are read at Apple; the others are sent.
+ * The request an apply sends. The budgets and rules it sets are the server's to work out: the apply preview answers
+ * them for this very body (`budgetAdvisor.preview`).
  */
-export type PlannedLeg = {
-    /** Undefined only for a receiver whose amounts the card does not carry. */
-    after: string | undefined;
-    before: null | string;
-    campaign_internal_id: null | string;
-    currency: string;
-    role: AdvisorLeg['role'];
-    state: 'applied' | 'to_do' | 'unanswered' | 'unknown';
-};
-
 export type ApplyPlan = {
     amount: ApplyAmount;
     body: ApplyBody;
-    /** The budgets this apply sets: the operation the person confirms. */
-    legs: PlannedLeg[];
-    /**
-     * The unfinished apply this one finishes. The server finishes it at its own budget and with the rule set it asked
-     * for, which the service does not show; when it asked for none, with the one this body asks.
-     */
+    /** The unfinished apply this one finishes, at its own budget and with the rule set it asked for. */
     continues?: AdvisorAction | undefined;
 };
 
@@ -93,11 +75,6 @@ export type ApplyRefusal
         | { code: 'budget_advisor_rules_not_allowed_error'; reason: 'not_a_raise' }
         | { code: 'budget_advisor_variant_not_offered_error'; offered: string[] }
         | AttemptUnknown
-        /**
-         * Not the server's: a move whose receiver's new budget the card does not let the CLI work out (no budget of
-         * the receiver, or no move target): the person would confirm a change without its amount. Nothing is sent.
-         */
-        | { code: 'move_budgets_unknown'; reason: 'receiver_unknown' }
         /** Not the server's: the card names no single variant, so the caller must. */
         | { code: 'variant_required'; offered: string[] };
 
@@ -223,66 +200,6 @@ const bodyOf = (
     ...(input.seasonReturn ? { season_return: true } : {}),
 });
 
-const legState = (leg: AdvisorLeg): PlannedLeg['state'] => {
-    if (leg.outcome === 'applied' || leg.outcome === 'unknown') {
-        return leg.outcome;
-    }
-
-    // Refused or never sent: the apply sends it. No outcome at all: the write may be out, so it is not "to do".
-    return leg.outcome === 'refused' || leg.outcome === 'not_sent' ? 'to_do' : 'unanswered';
-};
-
-/** The budgets an apply sets: the legs of the apply it finishes, or the card's campaigns at the amount. */
-const plannedLegs = (
-    recommendation: AdvisorRecommendation,
-    amount: ApplyAmount,
-    continues?: AdvisorAction,
-): PlannedLeg[] => {
-    if (continues !== undefined) {
-        return continues.legs.map(leg => ({
-            after: leg.daily_budget_after,
-            before: leg.daily_budget_before,
-            campaign_internal_id: leg.campaign_internal_id,
-            currency: leg.currency,
-            role: leg.role,
-            state: legState(leg),
-        }));
-    }
-
-    const variant = 'variant_id' in amount ? recommendation.variants.find(item => item.variant_id === amount.variant_id) : undefined;
-    const after = 'daily_budget' in amount ? amount.daily_budget : variant?.daily_budget;
-
-    const campaign = {
-        after,
-        before: recommendation.daily_budget,
-        campaign_internal_id: recommendation.campaign_internal_id,
-        currency: recommendation.currency,
-        state: 'to_do' as const,
-    };
-
-    if (recommendation.kind !== 'move') {
-        return [{ ...campaign, role: 'receiver' }];
-    }
-
-    const receiverAfter = 'daily_budget' in amount
-        ? receiverBudgetAfter(recommendation, amount.daily_budget)
-        : (variant?.receiver_daily_budget ?? undefined);
-
-    const receiverRow = cardRow(recommendation.card, recommendation.receiver_campaign_external_id);
-
-    return [
-        { ...campaign, role: 'donor' },
-        {
-            after: receiverAfter,
-            before: recommendation.receiver_daily_budget,
-            campaign_internal_id: recommendation.receiver_campaign_internal_id,
-            currency: receiverRow?.currency ?? recommendation.currency,
-            role: 'receiver',
-            state: 'to_do',
-        },
-    ];
-};
-
 const planOf = (
     recommendation: AdvisorRecommendation,
     input: ApplyInput,
@@ -292,7 +209,6 @@ const planOf = (
     amount,
     body: bodyOf(recommendation, input, amount, continues?.action_id ?? input.resume ?? null),
     ...(continues === undefined ? {} : { continues }),
-    legs: plannedLegs(recommendation, amount, continues),
 });
 
 /** A new apply: the amount asked, else the recommended variant. */
@@ -311,13 +227,7 @@ const planNew = (
         return { refusal: { code: 'variant_required', offered: recommendation.variants.map(variant => variant.variant_id) } };
     }
 
-    const plan = planOf(recommendation, input, amount);
-
-    if (plan.legs.some(leg => leg.after === undefined)) {
-        return { refusal: { code: 'move_budgets_unknown', reason: 'receiver_unknown' } };
-    }
-
-    return { plan };
+    return { plan: planOf(recommendation, input, amount) };
 };
 
 /** The unfinished apply finished at its own amount. */
@@ -364,7 +274,7 @@ const planAfresh = (detail: AdvisorDetail, input: ApplyInput, keepVersion: boole
  * What an apply of this card sends, or why it is not sent. The version comes first, as on the server: a card issued
  * again since the person confirmed it is refused whatever else holds. A confirmed apply must also find the card in the
  * state it was shown in: a new apply where no apply is unfinished, or the very unfinished apply it names, since the
- * server finishes an unfinished apply with that apply's rules (which the service does not show) and its budget.
+ * server finishes an unfinished apply with that apply's rules and its budget.
  */
 export const planApply = (detail: AdvisorDetail, input: ApplyInput): ApplyDecision => {
     const { recommendation } = detail;

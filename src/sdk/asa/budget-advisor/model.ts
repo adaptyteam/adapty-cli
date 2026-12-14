@@ -304,6 +304,35 @@ export type AdvisorDetail = {
     rule_templates?: Record<string, unknown>[];
 };
 
+/** A rule an apply would create with the budget, as the server's preview names it. */
+export type AdvisorPreviewRule = {
+    /** The rule-engine body the rule is created from. */
+    automation: Record<string, unknown>;
+    ends_on: string;
+    /** What the rule does, in words, as it is named in Apple Ads automations. */
+    name: string;
+    role: AdvisorRule['role'];
+};
+
+/**
+ * What an apply with the same body would set now, worked out by the server with the apply's own code: nothing is
+ * written. The apply works it out again when it runs, and refuses a card that changed in between.
+ */
+export type AdvisorApplyPreview = {
+    /**
+     * The budgets the apply sends, in sending order; a leg an unfinished apply applied or left unknown keeps its
+     * outcome.
+     */
+    legs: AdvisorLeg[];
+    rules: AdvisorPreviewRule[];
+    /** Why an asked rule set would not be created: `not_the_author`, `run_time_passed`, `run_denied`. */
+    rules_skipped: null | string;
+    /** The unfinished apply the apply would finish. */
+    unfinished_action_id: null | string;
+    variant: AdvisorVariantId;
+    warnings: string[];
+};
+
 export type AdvisorApplyResult = {
     action: AdvisorAction;
     errors: { campaign_internal_id: string; error_code: null | string }[];

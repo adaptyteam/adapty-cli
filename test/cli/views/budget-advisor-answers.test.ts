@@ -17,13 +17,17 @@ import { ApiError } from '../../../src/sdk/core/errors.js';
 import {
     ACTION,
     ADD,
+    ADD_PREVIEW,
     APPLIED,
     CHECK,
     CPA_ROW,
     detail,
     FOLLOWUP_3D,
+    INSURANCE_RULES,
     JOURNAL_PAGE,
     MOVE,
+    MOVE_PREVIEW,
+    previewLeg,
     RECEIVER_UUID,
     REFRESHED_AT,
     SUMMARY,
@@ -31,6 +35,7 @@ import {
 
 import type { AnswerKind } from '../../../src/sdk/asa/budget-advisor/answers.js';
 import type {
+    AdvisorApplyPreview,
     AdvisorApplyResult,
     AdvisorDetail,
     AdvisorRecommendation,
@@ -105,7 +110,8 @@ const renderDetailViews = (detailAnswer: AdvisorDetail): void => {
         const asked = { ...input, key: 'k' };
 
         if ('plan' in decision) {
-            applySummary(detailAnswer.recommendation, decision.plan, input);
+            applySummary(detailAnswer.recommendation, decision.plan, ADD_PREVIEW as AdvisorApplyPreview);
+            applySummary(detailAnswer.recommendation, decision.plan, undefined);
         } else {
             describeApplyRefusal(detailAnswer, decision.refusal, asked);
         }
@@ -169,6 +175,17 @@ const HALF_DONE_APPLY = {
     warnings: ['above_step_max'],
 };
 
+/** The cards a preview is shown for: a raise, a move, and the finish of a half-done move. */
+const PREVIEWED = [detail(ADD), detail(MOVE), HALF_DONE_MOVE] as unknown as AdvisorDetail[];
+
+const FINISH_PREVIEW = {
+    ...MOVE_PREVIEW,
+    legs: [MOVE_PREVIEW.legs[0], previewLeg(RECEIVER_UUID, 'receiver', 'EUR', '100.00', '100.00', 'unknown')],
+    rules_skipped: 'run_time_passed',
+    unfinished_action_id: ACTION.action_id,
+    warnings: ['above_step_max'],
+};
+
 const DISMISS_ROW = { ...ACTION, action_type: 'dismiss', comment: 'Not now', legs: [], reason: 'no_budget', status: 'dismissed', variant: null };
 
 /** Each kind of answer, with whole answers that reach every branch of its views, and the views that print it. */
@@ -198,6 +215,19 @@ const CASES: { answers: unknown[]; kind: AnswerKind; render: (answer: never) => 
         ],
         kind: 'detail',
         render: renderDetailViews,
+    },
+    {
+        answers: [{ ...ADD_PREVIEW, rules: INSURANCE_RULES }, MOVE_PREVIEW, FINISH_PREVIEW],
+        kind: 'preview',
+        render: (answer: AdvisorApplyPreview) => {
+            for (const card of PREVIEWED) {
+                const decision = planApply(card, confirmed({ confirmed: false, refreshedAt: undefined }));
+
+                if ('plan' in decision) {
+                    applySummary(card.recommendation, decision.plan, answer);
+                }
+            }
+        },
     },
     {
         answers: [RULES_CREATED, HALF_DONE_APPLY],

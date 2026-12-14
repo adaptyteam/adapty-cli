@@ -258,6 +258,14 @@ const SHAPES = {
         rule_templates: optional(list(record)),
     }),
     dismiss: recommendation,
+    preview: shape({
+        legs: list(leg),
+        rules: list(shape({ automation: record, ends_on: str, name: str, role: str })),
+        rules_skipped: nullable(str),
+        unfinished_action_id: nullable(str),
+        variant: str,
+        warnings: list(str),
+    }),
     journal: shape({ data: list(action), meta: shape({ pagination: shape({ count: num, page: num, pages: num }) }) }),
     list: shape({ data: list(recommendation) }),
     summary: shape({

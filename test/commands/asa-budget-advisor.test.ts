@@ -5,6 +5,7 @@ import * as sinon from 'sinon';
 import {
     ACTION,
     ADD,
+    ADD_PREVIEW,
     ADD_REISSUED,
     APPLIED,
     CAMPAIGN_UUID,
@@ -15,8 +16,12 @@ import {
     DONOR_ROW,
     FOLLOWUP_3D,
     GROUP_UUID,
+    INSURANCE_RULES,
     JOURNAL_PAGE,
     MOVE,
+    MOVE_PREVIEW,
+    preview,
+    previewLeg,
     REC_ID,
     RECEIVER_ROW,
     RECEIVER_UUID,
@@ -50,6 +55,7 @@ const pathsOf = (stub: sinon.SinonStub): string[] =>
 const keyOf = (stub: sinon.SinonStub, callIndex: number): null | string => requestOf(stub, callIndex).headers.get('idempotency-key');
 
 const APPLY_PATH = `/budget-advisor/recommendations/${REC_ID}/apply/`;
+const PREVIEW_PATH = `/budget-advisor/recommendations/${REC_ID}/apply/preview/`;
 const DISMISS_PATH = `/budget-advisor/recommendations/${REC_ID}/dismiss/`;
 const READ_PATH = `/budget-advisor/recommendations/${REC_ID}/`;
 
@@ -430,7 +436,7 @@ describe('asa budget-advisor', () => {
         });
 
         it('refuses --yes that does not name the version and the amount, with the preview and the command that does', async () => {
-            fetchStub = mockFetch([detail(ADD)]);
+            fetchStub = mockFetch([detail(ADD), ADD_PREVIEW, detail(ADD), ADD_PREVIEW]);
 
             const noVersion = await runCommand(`asa budget-advisor apply ${REC_ID} --variant step_20 --yes`);
             const noAmount = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
@@ -442,6 +448,9 @@ describe('asa budget-advisor', () => {
                 expect(unwrap(stderr)).to.contain(`"refreshed_at": "${REFRESHED_AT}"`);
             }
 
+            // The budgets shown are the server's answer for the very body the apply would send
+            expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, PREVIEW_PATH, READ_PATH, PREVIEW_PATH]);
+            expect(sentBody(fetchStub, 1)).to.deep.equal({ expected_unfinished_action_id: null, refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
             expect(wrote(fetchStub)).to.equal(false);
         });
 
@@ -452,8 +461,12 @@ describe('asa budget-advisor', () => {
 
             expect(error?.oclif?.exit).to.equal(4);
             expect(unwrap(error?.message ?? '')).to.contain(`issued again since the version you confirmed (${REFRESHED_AT}); it is now ${REISSUED_AT}`);
-            expect(unwrap(error?.message ?? '')).to.contain('daily budget 100.00 -> 120.00 USD (+20%)');
-            expect(error?.message).to.contain(`adapty asa budget-advisor apply ${REC_ID} --variant step_20 --refreshed-at ${REISSUED_AT} --yes`);
+
+            expect(unwrap(error?.message ?? '')).to.contain('As it is now it would apply step_20 (120.00 USD). To see the budgets and '
+                + 'rules it sets and confirm them, run:');
+
+            // Without --yes: the command shows the server's budgets for the new version before anything is confirmed
+            expect(error?.message).to.match(new RegExp(`adapty asa budget-advisor apply ${REC_ID} --variant step_20 --refreshed-at ${REISSUED_AT}$`));
             expect(wrote(fetchStub)).to.equal(false);
         });
 
@@ -489,17 +502,17 @@ describe('asa budget-advisor', () => {
         });
 
         it('keeps the caller\'s own key in the command that confirms, quoted, and sends under it', async () => {
-            fetchStub = mockFetch([detail(ADD), detail(ADD), APPLIED]);
+            fetchStub = mockFetch([detail(ADD), ADD_PREVIEW, detail(ADD), APPLIED]);
 
-            const preview = await runCommand(`asa budget-advisor apply ${REC_ID} --idempotency-key "release 42" --json`);
-            const { error } = JSON.parse(preview.stdout) as { error: { message: string } };
+            const asked = await runCommand(`asa budget-advisor apply ${REC_ID} --idempotency-key "release 42" --json`);
+            const { error } = JSON.parse(asked.stdout) as { error: { message: string } };
             const confirm = `adapty asa budget-advisor apply ${REC_ID} ${STEP_20} --idempotency-key 'release 42' --yes`;
 
             expect(error.message).to.contain(confirm);
 
             const sent = await runCommand(`asa budget-advisor apply ${REC_ID} ${STEP_20} --idempotency-key "release 42" --yes`);
 
-            expect(keyOf(fetchStub, 2)).to.equal('release 42');
+            expect(keyOf(fetchStub, 3)).to.equal('release 42');
             expect(sent.stderr).to.contain(`Sending with the idempotency key release 42.`);
             expect(sent.stderr).to.contain(confirm);
         });
@@ -522,8 +535,9 @@ describe('asa budget-advisor', () => {
             expect(unwrap(stderr)).to.contain('The raise is above +40% of the budget before it: it is applied');
         });
 
-        it('shows the budgets an own-amount move and the finish of a half-done one set, the same in get and the preview', async () => {
-            // The reviewer's case: the advice moves 80 -> 64 and 50 -> 66; the half-done apply 80 -> 72 and 50 -> 58
+        it('shows the budgets the server works out for an own-amount move and for the finish of a half-done one', async () => {
+            // The advice moves 80 -> 64 and 50 -> 66; an own 72 for the donor gives the receiver 58, by the server's
+            // rule
             const move = { ...MOVE, receiver_daily_budget: '50.00', variants: [{ ...MOVE.variants[0], receiver_daily_budget: '66.00' }] };
 
             const legs = [
@@ -535,11 +549,22 @@ describe('asa budget-advisor', () => {
                 last_action: { ...ACTION, kind: 'move', legs, receiver_campaign_internal_id: RECEIVER_UUID, status: 'partial', variant: 'custom' },
             });
 
-            fetchStub = mockFetch([detail(move), half, half]);
+            const ownPreview = preview(
+                [previewLeg(CAMPAIGN_UUID, 'donor', 'EUR', '80.00', '72.00'), previewLeg(RECEIVER_UUID, 'receiver', 'EUR', '50.00', '58.00')],
+                { variant: 'custom' },
+            );
+
+            const finishPreview = preview(
+                [previewLeg(CAMPAIGN_UUID, 'donor', 'EUR', '80.00', '72.00', 'applied'), previewLeg(RECEIVER_UUID, 'receiver', 'EUR', '50.00', '58.00')],
+                { unfinished_action_id: ACTION.action_id, variant: 'custom' },
+            );
+
+            fetchStub = mockFetch([detail(move), ownPreview, half, half, finishPreview]);
 
             const own = await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget 72.00 ${PIN} --json`);
 
-            expect(unwrap(own.stderr)).to.contain('Weak DE (222) 80.00 -> 72.00 EUR, then Strong DE (333) 50.00 EUR -> 58.00 EUR');
+            expect(unwrap(own.stderr)).to.contain('Weak DE (222) 80.00 -> 72.00 EUR, then Strong DE (333) 50.00 -> 58.00 EUR');
+            expect(sentBody(fetchStub, 1)).to.deep.equal({ daily_budget: '72.00', expected_unfinished_action_id: null, refreshed_at: REFRESHED_AT });
 
             const { stdout } = await runCommand(`asa budget-advisor get ${REC_ID}`);
             const finish = `apply ${REC_ID} --daily-budget 72.00 ${PIN} --resume ${ACTION.action_id}`;
@@ -548,22 +573,27 @@ describe('asa budget-advisor', () => {
             expect(stdout).to.contain('Strong DE (333), receiver: 50.00 -> 58.00 EUR: still to do');
             expect(stdout).to.contain(`Apply: adapty asa budget-advisor ${finish}`);
 
-            const preview = await runCommand(`asa budget-advisor ${finish} --json`);
+            const shown = await runCommand(`asa budget-advisor ${finish} --json`);
 
-            expect(unwrap(preview.stderr)).to.contain('Weak DE (222), donor: 80.00 -> 72.00 EUR: already changed');
-            expect(unwrap(preview.stderr)).to.contain('Strong DE (333), receiver: 50.00 -> 58.00 EUR: still to do');
-            expect(unwrap(preview.stderr)).to.not.contain('66.00 EUR');
+            expect(unwrap(shown.stderr)).to.contain('Weak DE (222), donor: 80.00 -> 72.00 EUR: already changed');
+            expect(unwrap(shown.stderr)).to.contain('Strong DE (333), receiver: 50.00 -> 58.00 EUR: still to do');
+            expect(unwrap(shown.stderr)).to.not.contain('66.00 EUR');
+            expect(sentBody(fetchStub, 4)).to.include({ expected_unfinished_action_id: ACTION.action_id });
             expect(wrote(fetchStub)).to.equal(false);
         });
 
-        for (const [outcome, state] of [
-            [null, 'no answer recorded (that apply stopped or is still running), so it may have changed; the apply reads it at Apple'],
-            ['unknown', 'Apple\'s answer was lost, so it may have changed; the apply reads it at Apple'],
-            ['refused', 'still to do'],
-            ['not_sent', 'still to do'],
-            ['applied', 'already changed; the apply checks it is still there'],
+        const LOST = 'Apple\'s answer was lost, so it may have changed; the apply reads it at Apple';
+        const DONE = 'already changed; the apply checks it is still there';
+
+        // As the journal recorded the leg (get), and as the server's preview settles it for the finish
+        for (const [outcome, state, settled, settledState] of [
+            [null, 'no answer recorded (that apply stopped or is still running), so it may have changed; the apply reads it at Apple', 'unknown', LOST],
+            ['unknown', LOST, 'unknown', LOST],
+            ['refused', 'still to do', null, 'still to do'],
+            ['not_sent', 'still to do', null, 'still to do'],
+            ['applied', DONE, 'applied', DONE],
         ] as const) {
-            it(`shows a leg of an apply that stopped with outcome ${outcome}: the same in get and the preview`, async () => {
+            it(`shows a leg of an apply that stopped with outcome ${outcome}: as recorded in get, as the server settles it in the preview`, async () => {
                 const move = { ...MOVE, receiver_daily_budget: '50.00', status: 'applying', variants: [{ ...MOVE.variants[0], receiver_daily_budget: '66.00' }] };
 
                 const legs = [
@@ -575,13 +605,18 @@ describe('asa budget-advisor', () => {
                     last_action: { ...ACTION, finished_at: null, kind: 'move', legs, receiver_campaign_internal_id: RECEIVER_UUID, status: 'applying', variant: 'move' },
                 });
 
-                fetchStub = mockFetch([stopped, stopped]);
+                const finishPreview = preview(
+                    [previewLeg(CAMPAIGN_UUID, 'donor', 'EUR', '80.00', '64.00', settled), previewLeg(RECEIVER_UUID, 'receiver', 'EUR', '50.00', '66.00')],
+                    { unfinished_action_id: ACTION.action_id, variant: 'move' },
+                );
+
+                fetchStub = mockFetch([stopped, stopped, finishPreview]);
 
                 const { stdout } = await runCommand(`asa budget-advisor get ${REC_ID}`);
-                const preview = await runCommand(`asa budget-advisor apply ${REC_ID} --variant move ${PIN} --resume ${ACTION.action_id} --json`);
+                const shown = await runCommand(`asa budget-advisor apply ${REC_ID} --variant move ${PIN} --resume ${ACTION.action_id} --json`);
 
-                for (const view of [stdout, unwrap(preview.stderr)]) {
-                    expect(unwrap(view)).to.contain(`Weak DE (222), donor: 80.00 -> 64.00 EUR: ${state}`);
+                for (const [view, leg] of [[stdout, state], [unwrap(shown.stderr), settledState]] as const) {
+                    expect(unwrap(view)).to.contain(`Weak DE (222), donor: 80.00 -> 64.00 EUR: ${leg}`);
                     expect(unwrap(view)).to.contain('Strong DE (333), receiver: 50.00 -> 66.00 EUR: still to do');
                 }
 
@@ -589,36 +624,42 @@ describe('asa budget-advisor', () => {
             });
         }
 
-        it('does not apply a move whose card does not let it show the receiver\'s new budget', async () => {
-            const noReceiver = detail({ ...MOVE, receiver_daily_budget: null });
-            const noTarget = detail({ ...MOVE, variants: [{ ...MOVE.variants[0], receiver_daily_budget: null }] });
+        it('shows the receiver\'s new budget from the server, also when the card does not carry it', async () => {
+            const noReceiver = detail({
+                ...MOVE,
+                receiver_daily_budget: null,
+                variants: [{ ...MOVE.variants[0], receiver_daily_budget: null }],
+            });
 
-            fetchStub = mockFetch([noReceiver, noTarget]);
+            fetchStub = mockFetch([noReceiver, MOVE_PREVIEW]);
 
-            const own = await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget 72.00 ${PIN} --yes --json`);
-            const offered = await runCommand(`asa budget-advisor apply ${REC_ID} ${PIN} --yes`);
+            const { stdout } = await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget 64.00 ${PIN} --json`);
+            const { error } = JSON.parse(stdout) as { error: { code: string; message: string } };
 
-            expect((JSON.parse(own.stdout) as { error: { code: string } }).error.code).to.equal('move_budgets_unknown');
-            expect(offered.error?.oclif?.exit).to.equal(4);
-            expect(unwrap(offered.error?.message ?? '')).to.contain('does not show the new daily budget of Strong DE (333)');
-            expect(unwrap(offered.error?.message ?? '')).to.contain('Nothing was sent');
+            expect(error.code).to.equal('confirm_required');
+            expect(unwrap(error.message)).to.contain('then Strong DE (333) 100.00 -> 120.00 EUR');
             expect(wrote(fetchStub)).to.equal(false);
         });
 
         it('previews a move with both campaigns, each in its own currency', async () => {
             const crossDetail = detail({ ...MOVE, card: { ...MOVE.card, campaigns: [DONOR_ROW, { ...RECEIVER_ROW, currency: 'USD' }] } });
 
-            fetchStub = mockFetch([detail(MOVE), crossDetail]);
+            const crossPreview = preview(
+                [previewLeg(CAMPAIGN_UUID, 'donor', 'EUR', '80.00', '64.00'), previewLeg(RECEIVER_UUID, 'receiver', 'USD', '100.00', '120.00')],
+                { variant: 'move' },
+            );
+
+            fetchStub = mockFetch([detail(MOVE), MOVE_PREVIEW, crossDetail, crossPreview]);
 
             const { stderr, stdout } = await runCommand(`asa budget-advisor apply ${REC_ID} --json`);
             const cross = await runCommand(`asa budget-advisor apply ${REC_ID} --json`);
             const { error } = JSON.parse(stdout) as { error: { code: string; message: string } };
 
-            expect(unwrap(stderr)).to.contain('Weak DE (222) 80.00 -> 64.00 EUR, then Strong DE (333) 100.00 EUR -> 120.00 EUR');
+            expect(unwrap(stderr)).to.contain('Weak DE (222) 80.00 -> 64.00 EUR, then Strong DE (333) 100.00 -> 120.00 EUR');
             expect(unwrap(stderr)).to.contain('"variant_id": "move"');
             expect(error.code).to.equal('confirm_required');
             expect(error.message).to.contain(`adapty asa budget-advisor apply ${REC_ID} --variant move ${PIN} --yes`);
-            expect(unwrap(cross.stderr)).to.contain('then Strong DE (333) 100.00 USD -> 120.00 USD');
+            expect(unwrap(cross.stderr)).to.contain('then Strong DE (333) 100.00 -> 120.00 USD');
             expect(wrote(fetchStub)).to.equal(false);
         });
 
@@ -685,17 +726,20 @@ describe('asa budget-advisor', () => {
 
             expect(sameAmount.error?.oclif?.exit).to.equal(4);
             expect(sameAmount.error?.message).to.contain('An apply of this recommendation is unfinished, at step_20 (120.00 USD).');
-            expect(unwrap(sameAmount.error?.message ?? '')).to.contain(`Finish the unfinished apply ${ACTION.action_id} (started 2026-12-01T10:00:00Z via cli, status partial)`);
+            expect(unwrap(sameAmount.error?.message ?? '')).to.contain(`it would finish the unfinished apply ${ACTION.action_id} (started 2026-12-01T10:00:00Z via cli, status partial) at step_20 (120.00 USD)`);
             expect(sameAmount.error?.message).to.contain('Your command confirms a new apply, and the server would finish that one instead');
-            expect(unwrap(sameAmount.error?.message ?? '')).to.contain('creates the rule set that apply asked for (insurance, season return or none), which the service does not show');
-            expect(sameAmount.error?.message).to.contain(`${STEP_20} --resume ${ACTION.action_id} --yes`);
+            expect(unwrap(sameAmount.error?.message ?? '')).to.contain('Generic US (123456789), receiver: 100.00 -> 120.00 USD: already changed');
+
+            // The rules that apply asked for are the server's to show: the command without --yes previews them and asks
+            expect(unwrap(sameAmount.error?.message ?? '')).to.contain('To see the budgets and rules it sets and confirm them, run:');
+            expect(sameAmount.error?.message).to.match(new RegExp(`${STEP_20} --resume ${ACTION.action_id}$`));
 
             type Refusal = { error: { code: string; data: unknown; message: string } };
             const { error } = JSON.parse(otherAmount.stdout) as Refusal;
 
             expect(error.code).to.equal('budget_advisor_apply_unfinished_error');
             expect(error.data).to.deep.equal({ unfinished_action_id: ACTION.action_id });
-            expect(error.message).to.contain(`${STEP_20} --resume ${ACTION.action_id} --yes`);
+            expect(error.message).to.contain(`${STEP_20} --resume ${ACTION.action_id}`);
             expect(wrote(fetchStub)).to.equal(false);
 
             const resumed = await runCommand(`asa budget-advisor apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id} --yes`);
@@ -708,16 +752,23 @@ describe('asa budget-advisor', () => {
             const custom = detail({ ...ADD, status: 'partial' }, { last_action: { ...ACTION, status: 'partial', variant: 'custom' } });
             const step = detail({ ...ADD, status: 'applying' }, { last_action: { ...ACTION, status: 'applying' } });
 
-            fetchStub = mockFetch([custom, step, APPLIED]);
+            // The apply it finishes asked for insurance: the server's preview names the rules it will still create
+            const finishPreview = { ...ADD_PREVIEW, rules: INSURANCE_RULES, unfinished_action_id: ACTION.action_id, variant: 'custom' };
 
-            const preview = await runCommand(`asa budget-advisor apply ${REC_ID}`);
+            fetchStub = mockFetch([custom, finishPreview, step, APPLIED]);
+
+            const asked = await runCommand(`asa budget-advisor apply ${REC_ID}`);
             const sameValue = await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget 120.00 ${PIN} --resume ${ACTION.action_id} --yes`);
 
-            expect(unwrap(preview.error?.message ?? '')).to.contain(`Finish the unfinished apply ${ACTION.action_id} (started 2026-12-01T10:00:00Z via cli, status partial)`);
-            expect(unwrap(preview.error?.message ?? '')).to.contain('which the service does not show; only if it asked for none does it create no rules');
-            expect(preview.error?.message).to.contain(`--daily-budget 120.00 ${PIN} --resume ${ACTION.action_id} --yes`);
+            expect(unwrap(asked.error?.message ?? '')).to.contain(`Finish the unfinished apply ${ACTION.action_id} (started 2026-12-01T10:00:00Z via cli, status partial)`);
+
+            expect(unwrap(asked.error?.message ?? '')).to.contain('With the rules "Budget advisor: campaign 123456789, back to 100.00 if '
+                + 'ROAS < 45.0%" (revert, until 2026-12-08); "Budget advisor: campaign 123456789, +20% up to 140.00" (ladder, until 2026-12-08).');
+
+            expect(asked.error?.message).to.contain(`--daily-budget 120.00 ${PIN} --resume ${ACTION.action_id} --yes`);
+            expect(sentBody(fetchStub, 1)).to.include({ expected_unfinished_action_id: ACTION.action_id });
             expect(sameValue.error).to.equal(undefined);
-            expect(sentBody(fetchStub, 2)).to.deep.equal({ expected_unfinished_action_id: ACTION.action_id, daily_budget: '120.00', refreshed_at: REFRESHED_AT });
+            expect(sentBody(fetchStub, 3)).to.deep.equal({ expected_unfinished_action_id: ACTION.action_id, daily_budget: '120.00', refreshed_at: REFRESHED_AT });
         });
 
         it('refuses another budget for an unfinished apply, and a resume of an apply that is no longer unfinished', async () => {
@@ -736,33 +787,41 @@ describe('asa budget-advisor', () => {
 
             expect(otherBudget.error?.oclif?.exit).to.equal(4);
             expect(unwrap(otherBudget.error?.message ?? '')).to.contain('It is finished only at its own budget, not at the one asked');
-            expect(otherBudget.error?.message).to.contain(`--variant step_40 ${PIN} --resume ${ACTION.action_id} --yes`);
+            expect(otherBudget.error?.message).to.match(new RegExp(`--variant step_40 ${PIN} --resume ${ACTION.action_id}$`));
             expect(otherApply.error?.oclif?.exit).to.equal(4);
             expect(otherApply.error?.message).to.contain(`The apply you confirmed to finish (${other}) is not the unfinished apply`);
             expect(finished.error?.oclif?.exit).to.equal(4);
-            expect(finished.error?.message).to.contain(`As it is now it would do: Apply the budget advisor raise`);
-            expect(finished.error?.message).to.contain(`apply ${REC_ID} ${STEP_20} --yes`);
+            expect(finished.error?.message).to.contain('As it is now it would apply step_20 (120.00 USD).');
+            expect(finished.error?.message).to.match(new RegExp(`apply ${REC_ID} ${STEP_20}$`));
             expect(wrote(fetchStub)).to.equal(false);
         });
 
         it('reads the card again after the person answers, and sends nothing when an apply was left unfinished meanwhile', async () => {
             // The reviewer's case: shown a new raise with no rules; while the question waited, another call started
             // step_20 with insurance and lost Apple's answer. Sent now, the server would finish it, rules included
-            fetchStub = mockFetch([detail(ADD), UNFINISHED, detail(ADD), detail(ADD), APPLIED]);
+            fetchStub = mockFetch([
+                detail(ADD),
+                ADD_PREVIEW,
+                UNFINISHED,
+                detail(ADD),
+                ADD_PREVIEW,
+                detail(ADD),
+                APPLIED,
+            ]);
 
             const late = await atTerminal('y', async () => runCommand(`asa budget-advisor apply ${REC_ID}`));
 
             expect(late.stderr).to.contain('Apply? [y/N]');
             expect(late.error?.oclif?.exit).to.equal(4);
             expect(late.error?.message).to.contain('Your command confirms a new apply, and the server would finish that one instead');
-            expect(late.error?.message).to.contain(`${STEP_20} --resume ${ACTION.action_id} --yes`);
+            expect(late.error?.message).to.contain(`${STEP_20} --resume ${ACTION.action_id}`);
             expect(wrote(fetchStub)).to.equal(false);
 
             const intime = await atTerminal('y', async () => runCommand(`asa budget-advisor apply ${REC_ID}`));
 
             expect(intime.error).to.equal(undefined);
-            expect(pathsOf(fetchStub).slice(2)).to.deep.equal([READ_PATH, READ_PATH, APPLY_PATH]);
-            expect(sentBody(fetchStub, 4)).to.deep.equal({ expected_unfinished_action_id: null, refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
+            expect(pathsOf(fetchStub).slice(3)).to.deep.equal([READ_PATH, PREVIEW_PATH, READ_PATH, APPLY_PATH]);
+            expect(sentBody(fetchStub, 6)).to.deep.equal({ expected_unfinished_action_id: null, refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
         });
 
         it('finishes, under a new key, the apply a lost resume went on to, and names it in the body for the server to check', async () => {
@@ -774,7 +833,7 @@ describe('asa budget-advisor', () => {
             fetchStub = mockFetchSteps([{ body: card }, { body: card }, { body: APPLIED }]);
 
             const stopped = await runCommand(repeat);
-            const goOn = `adapty asa budget-advisor apply ${REC_ID} ${STEP_20} --resume ${next.action_id} --yes`;
+            const goOn = `adapty asa budget-advisor apply ${REC_ID} ${STEP_20} --resume ${next.action_id}`;
 
             expect(stopped.error?.oclif?.exit).to.equal(4);
             expect(stopped.error?.message).to.contain(`The apply you confirmed to finish (${ACTION.action_id}) is not the unfinished apply`);
@@ -782,7 +841,7 @@ describe('asa budget-advisor', () => {
             expect(stopped.error?.message).to.not.contain('k-7');
             expect(wrote(fetchStub)).to.equal(false);
 
-            await runCommand(goOn.replace('adapty ', ''));
+            await runCommand(`${goOn.replace('adapty ', '')} --yes`);
 
             expect(keyOf(fetchStub, 2)).to.not.equal('k-7');
             expect(sentBody(fetchStub, 2)).to.deep.equal({ expected_unfinished_action_id: next.action_id, refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
@@ -866,7 +925,7 @@ describe('asa budget-advisor', () => {
             // A refusal prints the ids as the first call sent them
             const stopped = await runCommand(`asa budget-advisor apply ${upper} ${STEP_20} --idempotency-key k-9 --yes`);
 
-            expect(stopped.error?.message).to.contain(`apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id} --yes`);
+            expect(stopped.error?.message).to.match(new RegExp(`apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id}$`));
             expect(pathsOf(fetchStub)[2]).to.equal(READ_PATH);
         });
 
@@ -996,23 +1055,48 @@ describe('asa budget-advisor', () => {
             expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, APPLY_PATH, READ_PATH, DISMISS_PATH]);
         });
 
-        it('names the insurance rule of the chosen campaign: its CPA target or the ROAS, and the ladder when there is one', async () => {
-            const cpa = detail({ ...ADD, card: { ...ADD.card, campaigns: [{ ...ROW, yardstick: CPA_YARDSTICK }] } });
-            const app = detail({ ...ADD, card: { ...ADD.card, campaigns: [{ ...ROW, benchmark_source: 'app' }] } });
+        it('names the rules the server says the apply creates, or why it creates none', async () => {
+            const insured = { ...ADD_PREVIEW, rules: INSURANCE_RULES };
+            const notYours = { ...ADD_PREVIEW, rules_skipped: 'not_the_author', unfinished_action_id: ACTION.action_id };
 
-            fetchStub = mockFetch([cpa, app]);
+            fetchStub = mockFetch([detail(ADD), insured, UNFINISHED, notYours]);
 
-            const byTarget = await runCommand(`asa budget-advisor apply ${REC_ID} ${STEP_20} --insurance --json`);
-            const byRoas = await runCommand(`asa budget-advisor apply ${REC_ID} --variant step_40 ${PIN} --insurance --json`);
+            const asked = await runCommand(`asa budget-advisor apply ${REC_ID} ${STEP_20} --insurance --json`);
+            const finish = await runCommand(`asa budget-advisor apply ${REC_ID} ${STEP_20} --resume ${ACTION.action_id} --insurance --json`);
 
-            expect(unwrap(byTarget.stderr)).to.contain('with the insurance rules: on day 7 the budget goes back to 100.00 USD if its '
-                + '7-day cost per install is above the CPA target / 0.6 (4.17 USD) or it has no install, with at least $100 spent; '
-                + 'a ladder raises it 20% while it spends 90% of it three days running, up to 140.00 USD');
+            expect(unwrap(asked.stderr)).to.contain('Generic US (123456789) daily budget 100.00 -> 120.00 USD (+20%), with the rules '
+                + '"Budget advisor: campaign 123456789, back to 100.00 if ROAS < 45.0%" (revert, until 2026-12-08); "Budget advisor: '
+                + 'campaign 123456789, +20% up to 140.00" (ladder, until 2026-12-08)');
 
-            expect(unwrap(byRoas.stderr)).to.contain('if its 7-day ROAS is below 0.6 of the app\'s 7-day ROAS, with at least $100 '
-                + 'spent; no ladder, since the raise reaches 1.4 times the budget');
+            expect(sentBody(fetchStub, 1)).to.include({ insurance: true });
+
+            expect(unwrap(finish.stderr)).to.contain('With no rules: the rules asked for are not created, since rules run as the '
+                + 'account that asked for them, and that is not you.');
 
             expect(wrote(fetchStub)).to.equal(false);
+        });
+
+        it('stops at the server\'s refusal of the preview, with its code, and sends nothing', async () => {
+            const changed = 'The unfinished apply of this advice is not the one confirmed (unfinished now: '
+                + `${ACTION.action_id}); nothing was changed, read the advice again`;
+
+            fetchStub = mockFetchSteps([
+                { body: detail(ADD) },
+                {
+                    body: { errors: [{ error_code: 'budget_advisor_daily_budget_out_of_bounds_error', message: 'Daily budget 250 is out of bounds' }] },
+                    status: 422,
+                },
+                { body: detail(ADD) },
+                { body: { errors: [{ error_code: 'budget_advisor_unfinished_apply_changed_error', message: changed }] }, status: 409 },
+            ]);
+
+            const bounds = await runCommand(`asa budget-advisor apply ${REC_ID} --daily-budget 250 ${PIN} --json`);
+            const moved = await runCommand(`asa budget-advisor apply ${REC_ID} ${STEP_20}`);
+
+            expect((JSON.parse(bounds.stdout) as { error: { code: string } }).error.code).to.equal('budget_advisor_daily_budget_out_of_bounds_error');
+            expect(moved.error?.oclif?.exit).to.equal(4);
+            expect(unwrap(moved.error?.message ?? '')).to.contain('The card changed after it was read: nothing was sent to Apple.');
+            expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, PREVIEW_PATH, READ_PATH, PREVIEW_PATH]);
         });
 
         it('prints the server refusal of a recommendation changed since it was read', async () => {
@@ -1052,14 +1136,20 @@ describe('asa budget-advisor', () => {
         it('sends a repeat under the same key even when the advice is applied by now, for the server to replay', async () => {
             const applied = detail({ ...ADD, resolved_at: '2026-12-01T10:00:03Z', status: 'applied' }, { last_action: ACTION });
 
-            fetchStub = mockFetchSteps([{ body: applied }, { body: APPLIED, headers: { 'Idempotency-Replayed': 'true' } }]);
+            fetchStub = mockFetchSteps([{ body: applied }, { body: applied }, { body: APPLIED, headers: { 'Idempotency-Replayed': 'true' } }]);
+
+            // Unconfirmed: the server answers a repeat from its first call, so there is no preview to show
+            const asked = await runCommand(`asa budget-advisor apply ${REC_ID} --idempotency-key k-1 --json`);
+
+            expect(unwrap(asked.stderr)).to.contain('Repeat the budget advisor apply sent earlier with this key (step_20 (120.00 USD)): '
+                + 'the recommendation is applied now, so the server answers from that call, or refuses it.');
 
             const { error, stdout } = await runCommand(`asa budget-advisor apply ${REC_ID} ${STEP_20} --idempotency-key k-1 --yes`);
 
             expect(error).to.equal(undefined);
-            expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, APPLY_PATH]);
-            expect(keyOf(fetchStub, 1)).to.equal('k-1');
-            expect(sentBody(fetchStub, 1)).to.deep.equal({ expected_unfinished_action_id: null, refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
+            expect(pathsOf(fetchStub)).to.deep.equal([READ_PATH, READ_PATH, APPLY_PATH]);
+            expect(keyOf(fetchStub, 2)).to.equal('k-1');
+            expect(sentBody(fetchStub, 2)).to.deep.equal({ expected_unfinished_action_id: null, refreshed_at: REFRESHED_AT, variant_id: 'step_20' });
             expect(stdout).to.contain('Already applied earlier — showing the stored result.');
         });
 

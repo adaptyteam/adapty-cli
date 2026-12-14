@@ -209,6 +209,50 @@ export const APPLIED = {
     warnings: [],
 };
 
+/** A leg of the server's apply preview: a budget the apply sets, with what an unfinished apply already did of it. */
+export const previewLeg = (
+    campaign: string,
+    role: 'donor' | 'receiver',
+    currency: string,
+    before: string,
+    after: string,
+    outcome: null | string = null,
+) => ({
+    campaign_internal_id: campaign,
+    currency,
+    daily_budget_after: after,
+    daily_budget_before: before,
+    error_code: null,
+    outcome,
+    role,
+});
+
+/** The server's apply preview: what an apply with the body would set now, nothing written. */
+export const preview = (legs: unknown[], extra: Record<string, unknown> = {}) => ({
+    legs,
+    rules: [],
+    rules_skipped: null,
+    unfinished_action_id: null,
+    variant: 'step_20',
+    warnings: [],
+    ...extra,
+});
+
+export const ADD_PREVIEW = preview([previewLeg(CAMPAIGN_UUID, 'receiver', 'USD', '100.00', '120.00')]);
+
+export const MOVE_PREVIEW = preview(
+    [previewLeg(CAMPAIGN_UUID, 'donor', 'EUR', '80.00', '64.00'), previewLeg(RECEIVER_UUID, 'receiver', 'EUR', '100.00', '120.00')],
+    { variant: 'move' },
+);
+
+const rule = (role: string, name: string) => ({ automation: { name }, ends_on: '2026-12-08', name, role });
+
+/** The insurance of a raise of ADD to 120, as the server names its rules. */
+export const INSURANCE_RULES = [
+    rule('revert', 'Budget advisor: campaign 123456789, back to 100.00 if ROAS < 45.0%'),
+    rule('ladder', 'Budget advisor: campaign 123456789, +20% up to 140.00'),
+];
+
 export const SUMMARY = {
     benchmarks: null,
     budget_history: { days: 180, source: 'apple_change_history', unavailable_campaign_groups: [] },

@@ -5,7 +5,6 @@ import {
     commentLength,
     planApply,
     planDismiss,
-    receiverBudgetAfter,
     recommendedVariant,
     sameVersion,
     validateApplyInput,
@@ -247,35 +246,24 @@ describe('budget advisor: planApply', () => {
     });
 });
 
-describe('budget advisor: the budgets an apply sets', () => {
+describe('budget advisor: what an apply sends', () => {
     const RECEIVER = '880e8400-e29b-41d4-a716-446655440003';
 
-    const move = (receiver: null | string, stored: string, budget = '80.00') => ({
+    const move = {
         ...MOVE,
-        daily_budget: budget,
+        daily_budget: '80.00',
         receiver_campaign_internal_id: RECEIVER,
-        receiver_daily_budget: receiver,
-        variants: [{ ...variant('move', stored), receiver_daily_budget: '66.00' }],
-    }) as unknown as AdvisorRecommendation;
+        receiver_daily_budget: null,
+        variants: [{ ...variant('move', '64.00'), receiver_daily_budget: null }],
+    } as unknown as AdvisorRecommendation;
 
-    it('gives the receiver of an own donor amount what the donor frees, rounded half to even as the server does', () => {
-        // The donor spends S = stored / 0.8 a day, at most its budget; an own amount X frees min(S, B) - X
-        expect(receiverBudgetAfter(move('50.00', '64.00'), '72.00')).to.equal('58.00');
-        expect(receiverBudgetAfter(move('50.00', '64.00', '75.00'), '70.00')).to.equal('55.00');
-        expect(receiverBudgetAfter(move('50.00', '64.00'), '85.00')).to.equal('50.00');
-        expect(receiverBudgetAfter(move('50.00', '64.02', '90.00'), '70.00')).to.equal('60.02');
-        expect(receiverBudgetAfter(move('50.00', '64.06', '90.00'), '70.00')).to.equal('60.08');
-        expect(receiverBudgetAfter(move(null, '64.00'), '72.00')).to.equal(undefined);
+    it('sends an own amount of a move as asked, and leaves the receiver\'s budget to the server, even unknown on the card', () => {
+        const fresh = planApply(detail(move), input({ dailyBudget: '72.00' }));
+
+        expect('plan' in fresh && fresh.plan.body).to.deep.equal({ daily_budget: '72.00', expected_unfinished_action_id: null, refreshed_at: V1 });
     });
 
-    it('plans a new move with both budgets, and a finish with the legs of the apply it finishes', () => {
-        const fresh = planApply(detail(move('50.00', '64.00')), input({ dailyBudget: '72.00' }));
-
-        const legsOf = (decision: ReturnType<typeof planApply>) =>
-            ('plan' in decision ? decision.plan.legs.map(leg => [leg.role, leg.before, leg.after, leg.state]) : []);
-
-        expect(legsOf(fresh)).to.deep.equal([['donor', '80.00', '72.00', 'to_do'], ['receiver', '50.00', '58.00', 'to_do']]);
-
+    it('finishes a half-done move at its own amount, naming it in the body', () => {
         const half = {
             ...lastApply('custom', 'partial', '72.00'),
             legs: [
@@ -284,10 +272,10 @@ describe('budget advisor: the budgets an apply sets', () => {
             ],
         } as unknown as AdvisorAction;
 
-        const finish = planApply(detail({ ...move('50.00', '64.00'), status: 'partial' }, { last_action: half }), input());
+        const finish = planApply(detail({ ...move, status: 'partial' }, { last_action: half }), input());
 
         expect('plan' in finish && finish.plan.amount).to.deep.equal({ daily_budget: '72.00' });
-        expect(legsOf(finish)).to.deep.equal([['donor', '80.00', '72.00', 'applied'], ['receiver', '50.00', '58.00', 'to_do']]);
+        expect('plan' in finish && finish.plan.body.expected_unfinished_action_id).to.equal(half.action_id);
     });
 });
 

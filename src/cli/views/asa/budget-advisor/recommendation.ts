@@ -253,12 +253,13 @@ const hintLines = (detail: AdvisorDetail): string[] => {
         ? recommended?.daily_budget
         : recommended?.receiver_daily_budget);
 
-    const differs = 'plan' in decision && decision.plan.legs.some(leg => leg.after !== recommendedAfter(leg.role));
+    const differs = continues?.legs.some(leg => leg.daily_budget_after !== recommendedAfter(leg.role)) ?? false;
 
-    const finish = 'plan' in decision && continues !== undefined
-        ? [`Unfinished apply ${attemptText(continues)}; the apply command below finishes it at its own budgets`
-            + `${differs ? ', not at the recommended ones above' : ''}:`, ...finishLines(recommendation, decision.plan)]
-        : [];
+    // The legs as the journal recorded them: the apply command shows the server's plan of the finish before it asks
+    const finish = continues === undefined
+        ? []
+        : [`Unfinished apply ${attemptText(continues)}; the apply command below finishes it at its own budgets`
+            + `${differs ? ', not at the recommended ones above' : ''}:`, ...finishLines(recommendation, continues.legs, 'unanswered')];
 
     const apply = 'plan' in decision
         ? [`Apply: ${applyCommand(id, decision.plan.amount, recommendation.refreshed_at, { resume: continues?.action_id })}`]

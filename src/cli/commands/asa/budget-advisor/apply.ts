@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { Flags } from '@oclif/core';
 
-import { advisorVariants, planApply, validateApplyInput } from '../../../../sdk/asa/index.js';
+import { advisorVariants, isLiveStatus, planApply, validateApplyInput } from '../../../../sdk/asa/index.js';
 import { ApiError } from '../../../../sdk/core/errors.js';
 import { assertValid } from '../../../../sdk/core/validation.js';
 import {
@@ -27,7 +27,14 @@ import {
     withServerFailureNote,
 } from '../../../views/asa/budget-advisor/writes.js';
 
-import type { AdvisorApplyResult, AdvisorDetail, ApplyInput, ApplyPlan, ApplyRefusal } from '../../../../sdk/asa/index.js';
+import type {
+    AdvisorApplyPreview,
+    AdvisorApplyResult,
+    AdvisorDetail,
+    ApplyInput,
+    ApplyPlan,
+    ApplyRefusal,
+} from '../../../../sdk/asa/index.js';
 import type { ApplyAsked } from '../../../views/asa/budget-advisor/writes.js';
 
 /** What a program reading --json needs to act on a refusal: the version the card has now, the apply to finish. */
@@ -63,9 +70,10 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         + 'default the recommended variant; --variant picks another offered one, --daily-budget sets your own amount (for '
         + 'a move, the new budget of the campaign that gives); --insurance or --season-return also creates the advisor '
         + 'rules for a raise.',
-        'The command reads the recommendation, prints the change and the request body, and asks. --yes confirms only a '
-        + 'command that names the whole change, as the preview prints it: --refreshed-at (the version of the card the '
-        + 'person saw), the amount (--variant or --daily-budget), and --resume when it finishes an unfinished apply. A '
+        'The command reads the recommendation and asks the service what the apply would set (the budgets of both '
+        + 'campaigns of a move, the rules and their names), prints that and the request body, and asks. --yes confirms '
+        + 'only a command that names the whole change, as the preview prints it: --refreshed-at (the version of the card '
+        + 'the person saw), the amount (--variant or --daily-budget), and --resume when it finishes an unfinished apply. A '
         + 'recommendation issued again since, an unfinished apply that the command does not name, or a named one that is '
         + 'no longer unfinished stops the command before anything is sent and shows what it would do now. Closed, '
         + 'advice-only, cross-currency and managed recommendations stop it too (exit 4, the server\'s code).',
@@ -101,7 +109,7 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         }),
         'resume': Flags.string({
             description: 'Finish this unfinished apply (its action_id, as the preview prints it) at its own budget. The '
-                + 'server finishes it with the rule set that apply asked for, which the service does not show',
+                + 'server finishes it with the rule set that apply asked for, as the preview shows it',
             parse: canonicalUuidParser('Invalid action ID format. Run `adapty asa budget-advisor get` to see the unfinished apply.'),
         }),
         'season-return': Flags.boolean({
@@ -154,20 +162,26 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         // and the command it prints must send the same body again under the key
         const named = { ...rules, resume: plan.body.expected_unfinished_action_id ?? undefined, yes: true };
 
-        await confirmAsaWrite({
-            interactive: this.interactive,
-            pinned,
-            preview: {
-                body: plan.body,
-                // The caller's own key stays: the confirmed call must be the one a later repeat names
-                confirmCommand: applyCommand(id, plan.amount, version, { ...named, key: ownKey }),
-                method: 'POST',
-                path: `/budget-advisor/recommendations/${id}/apply/`,
-                summary: applySummary(detail.recommendation, plan, rules),
-            },
-            signal: this.signal,
-            yes: flags.yes,
-        });
+        // --yes on a command that names the whole change confirms what an earlier preview showed: no question, no
+        // preview
+        if (!(flags.yes && pinned)) {
+            const shown = await this.preview(id, detail, plan, input);
+
+            await confirmAsaWrite({
+                interactive: this.interactive,
+                pinned,
+                preview: {
+                    body: plan.body,
+                    // The caller's own key stays: the confirmed call must be the one a later repeat names
+                    confirmCommand: applyCommand(id, plan.amount, version, { ...named, key: ownKey }),
+                    method: 'POST',
+                    path: `/budget-advisor/recommendations/${id}/apply/`,
+                    summary: applySummary(detail.recommendation, plan, shown),
+                },
+                signal: this.signal,
+                yes: flags.yes,
+            });
+        }
 
         if (!flags.yes) {
             await this.recheck(id, input, plan, ownKey);
@@ -203,6 +217,26 @@ export default class AsaBudgetAdvisorApply extends AsaCommand {
         }
 
         return answer;
+    }
+
+    /**
+     * What the apply would set, as the server works it out for this body: the person confirms the server's amounts and
+     * rules, never the CLI's own sums. A repeat on a card closed since has nothing to preview: the server answers it
+     * from the earlier call. A body the apply would refuse is refused here, with the server's code (exit 4).
+     */
+    private async preview(
+        id: string,
+        detail: AdvisorDetail,
+        plan: ApplyPlan,
+        input: ApplyInput,
+    ): Promise<AdvisorApplyPreview | undefined> {
+        if (input.repeat && !isLiveStatus(detail.recommendation.status)) {
+            return undefined;
+        }
+
+        return this.asa.budgetAdvisor.preview(id, plan.body).catch((error: unknown) => {
+            throw error instanceof ApiError && error.code === UNFINISHED_CHANGED ? withChangedNote(error, id) : error;
+        });
     }
 
     /**
