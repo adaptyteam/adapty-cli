@@ -22,6 +22,7 @@ import { products } from './products/index.js';
 import { refundSaver } from './refund-saver/index.js';
 import { retentionMessaging } from './retention-messaging/index.js';
 import { segments } from './segments.js';
+import { stores } from './stores/index.js';
 import { virtualCurrencies } from './virtual-currencies/index.js';
 
 import type { AbTestsApi } from './ab-tests/index.js';
@@ -44,6 +45,7 @@ import type { ProductsApi } from './products/index.js';
 import type { RefundSaverApi } from './refund-saver/index.js';
 import type { RetentionMessagingApi } from './retention-messaging/index.js';
 import type { SegmentsApi } from './segments.js';
+import type { StoresApi } from './stores/index.js';
 import type { VirtualCurrenciesApi } from './virtual-currencies/index.js';
 import type { Clock } from '../core/clock.js';
 import type { RetryAttempt } from '../core/http/index.js';
@@ -270,6 +272,23 @@ export type {
     UpdateProfileSettingsInput,
     UpdateRefundSaverInput,
 } from './refund-saver/index.js';
+export type {
+    ApiKeyInput,
+    AppStoreConnection,
+    AppStoreSettingsInput,
+    AppStoreTestNotification,
+    AppStoreWriteAnswer,
+    GoogleKeyInput,
+    PlayStoreConnection,
+    PlayStoreTestNotification,
+    StoreCheck,
+    StoreCheckResult,
+    StoreConnectionStatus,
+    StoreKeySetting,
+    StoresApi,
+    TestNotificationStatus,
+    WrittenSetting,
+} from './stores/index.js';
 export type { PageParams, Paginated, Pagination } from './pagination.js';
 export type { PlacementsApi } from './placements.js';
 export type { SegmentsApi } from './segments.js';
@@ -336,6 +355,7 @@ export type Adapty = {
     refundSaver: RefundSaverApi;
     retentionMessaging: RetentionMessagingApi;
     segments: SegmentsApi;
+    stores: StoresApi;
     virtualCurrencies: VirtualCurrenciesApi;
 };
 
@@ -402,6 +422,7 @@ export const createAdapty = (options: AdaptyOptions = {}): Adapty => {
         refundSaver: refundSaver(http),
         retentionMessaging: retentionMessaging(http),
         segments: segments(http),
+        stores: stores(http),
         virtualCurrencies: virtualCurrencies(http),
     };
 };
