@@ -14,7 +14,7 @@ import { appIdFlag } from '../../../input/app.js';
 import { confirmAction, yesFlag } from '../../../input/confirm.js';
 import { readJsonFile } from '../../../input/json.js';
 import { changeFromInput, fileFolder, messageIdArg, readIcons, readImage } from '../../../input/retention-messaging.js';
-import { ASK_THE_USER, renderWritten } from '../../../views/retention-messaging.js';
+import { ASK_THE_USER, LOCALE_RULE, renderWritten } from '../../../views/retention-messaging.js';
 
 import type { MessageChange, RetentionMessageAnswer } from '../../../../sdk/adapty/retention-messaging/index.js';
 
@@ -32,6 +32,7 @@ export default class RetentionMessagingMessagesUpdate extends AdaptyCommand {
         + 'image_path}]; a new bullet point has no bullet_id and needs image_path, text and texts: {LOCALE: text} for every '
         + 'localization); products ([{store_id, association}]: a left-out association stays, null removes it). Removal is only '
         + 'explicit: remove_localizations, remove_bullet_points, remove_products, remove_image or --remove-image.',
+        LOCALE_RULE,
         'A conflict (one object both changed and removed, a field both as a flag and in the file, a text for a removed locale) '
         + 'is refused before anything is sent. Then it asks (--yes; exit 6 when nobody can answer), reads the message, merges '
         + 'the change and sends the full message once. An object to remove or change that the message does not have is refused '

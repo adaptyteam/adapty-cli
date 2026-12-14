@@ -13,7 +13,7 @@ import { appIdFlag } from '../../../input/app.js';
 import { confirmAction, yesFlag } from '../../../input/confirm.js';
 import { readJsonFile } from '../../../input/json.js';
 import { fileFolder, modeFlag, readIcons, readImage } from '../../../input/retention-messaging.js';
-import { ASK_THE_USER, renderWritten } from '../../../views/retention-messaging.js';
+import { ASK_THE_USER, LOCALE_RULE, renderWritten } from '../../../views/retention-messaging.js';
 
 import type { CreateMessageFile, RetentionMessageAnswer } from '../../../../sdk/adapty/retention-messaging/index.js';
 
@@ -28,6 +28,7 @@ export default class RetentionMessagingMessagesCreate extends AdaptyCommand {
         + '([{store_id, association: {type: promo_offer|plan_switch, store_id}}]), bullet_points ([{image_path, alt_text, text}], '
         + 'default messages only) and localizations ([{locale, title, body, bullet_points: [{text}]}]). image_path is the path '
         + 'of the PNG icon, relative to the folder of the file; image_index is not allowed. --image is the message image.',
+        LOCALE_RULE,
         'Every image is checked before anything is sent: a PNG of the size Apple requires, with no transparency. Then it asks '
         + 'in both modes, sandbox and production (--yes; exit 6 when nobody can answer, exit 1 on no).',
         'The create is sent once and never repeated. If its answer is lost (exit 5, or 4 on a 5xx), the result is unknown: do not '

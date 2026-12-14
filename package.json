@@ -67,6 +67,7 @@
         "!**/lib/**"
       ]
     },
+    "helpClass": "./dist/cli/help",
     "hooks": {
       "command_not_found": "./dist/cli/hooks/command-not-found.js",
       "init": "./dist/cli/hooks/init.js",
