@@ -18,8 +18,9 @@ export const currencyIdArg = {
 };
 
 const MAPPINGS_FILE = 'Path to a JSON array of full mapping items, or - for stdin. Each item: {product_id, product_type, '
-    + 'rules}, a rule {trigger, amount, expires} or {trigger: "schedule", credit_schedule: {interval, amount, expires}, '
-    + 'stopped}. Old items still work: one-time {product_id, product_type: "one-time", credit_per_purchase}; '
+    + 'rules}, a rule {id, trigger, amount, expires} or {id, trigger: "schedule", credit_schedule: {interval, amount, '
+    + 'expires}, stopped}; keep the id of a rule from the read to change it, no id is a new rule, and a stored rule left '
+    + 'out is deleted. Old items still work: one-time {product_id, product_type: "one-time", credit_per_purchase}; '
     + 'subscription {product_id, product_type: "subscription", credit_per_cycle, expiring, credit_on_trial_start} (null: '
     + 'no coins on a trial)';
 

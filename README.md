@@ -846,11 +846,17 @@ adapty virtual-currencies profiles transactions create --app UUID (--profile UUI
 ```
 
 `--file` is a JSON array of full mapping items: `{product_id, product_type, rules}`, where each rule is
-`{trigger, amount, expires}` with the trigger `purchase` (one-time), `purchase_or_renewal` or `free_period_start`
-(subscription), or `{trigger: "schedule", credit_schedule: {interval, amount, expires}, stopped}` (subscription:
-`amount` coins every `day`, `week` or `month` of the paid time); `expires` is optional (none: never) and is
-`{type: "date", value}`, `{type: "duration", value}` (ISO 8601, for example `P12M`), `{type: "intervals", value}` or
-`{type: "period_end"}`, and the server checks which type each trigger takes. The old fields
+`{id, trigger, amount, expires}` with the trigger `purchase` (one-time), `purchase_or_renewal` or `free_period_start`
+(subscription), or `{id, trigger: "schedule", credit_schedule: {interval, amount, expires}, stopped}` (subscription:
+`amount` coins every `day`, `week` or `month` of the paid time, not longer than the billing period of the product).
+`expires` is optional (none: never): `{type: "duration", value}` (ISO 8601, for example `P12M`) on `purchase`,
+`{type: "period_end"}` on `purchase_or_renewal` and `free_period_start`, and `{type: "intervals", value}` in
+`credit_schedule`. The rules of one trigger share one `expires`, and a mapping has at most one schedule rule that is
+not stopped for each interval. `rules` is the full list of the mapping: keep the `id` of a rule from `get --json` to
+change or stop that rule, a rule with no `id` is new, and a stored rule that the list leaves out is deleted. The server
+refuses a rule with 400 (exit 4) and its message at the path of the field, for example
+`upsert.0.subscription.rules.1.expires`; `grant_rules_not_enabled` when the app cannot take these rules yet, and
+`schedule_interval_longer_than_billing_period`. The old fields
 `{product_id, product_type: "one-time", credit_per_purchase}` and
 `{product_id, product_type: "subscription", credit_per_cycle, expiring, credit_on_trial_start}` are still accepted;
 on a read they are null when the rules cannot be said in them, and a write of them to such a mapping fails with 409

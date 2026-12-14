@@ -47,9 +47,9 @@ const READ: Answer = { body: currency() };
 const UPSERTED: Answer = { body: { ...currency(), changes: { created: [], unchanged: [], updated: [P1] } } };
 const WRITTEN: Answer = { body: currency({ updated_at: 8 }) };
 
-/** A refusal of the server in the form of the Developer API: the code and its text. */
-const refusal = (status: number, code: string, detail: string): Answer =>
-    ({ body: { errors: [{ code, detail, status }] }, status });
+/** A refusal of the server in the form of the Developer API: the code, and the messages at their field path. */
+const refusal = (status: number, code: string, field: string, message: string): Answer =>
+    ({ body: { error_code: code, errors: { [field]: [message] }, status_code: status }, status });
 
 const conflict: Answer = {
     body: { error_code: 'virtual_currency_conflict', errors: { non_field_errors: ['The currency changed.'] }, status_code: 409 },
@@ -349,22 +349,44 @@ describe('virtual-currencies writes', () => {
                 text: `Read it again with \`adapty virtual-currencies get ${CURRENCY} --app ${APP}\``,
             },
             {
-                answers: [refusal(409, 'mapping_rules_not_expressible', 'The mapping has rules that the old fields cannot express.')],
+                answers: [refusal(409, 'mapping_rules_not_expressible', 'mappings', 'The mapping has rules that the old fields cannot hold.')],
                 args: async () => ['mappings', 'upsert', CURRENCY, '--yes', '--expected-updated-at', '7', '--file',
                     await mappingFile([subscription(P3, null)])],
                 exit: exitCode.api,
                 id: 'an old-field write over rules: exit 4, the server text and the write with rules to make',
-                text: 'The mapping has rules that the old fields cannot express.\nThe mapping has grant rules that the old '
+                text: 'mappings: The mapping has rules that the old fields cannot hold.\nThe mapping has grant rules that the old '
                     + `fields cannot hold, and nothing was written. Read its rules with \`adapty virtual-currencies get ${CURRENCY} `
                     + `--app ${APP} --json\`, then write the item with \`rules\` in place of the old fields.`,
             },
             {
-                answers: [refusal(400, 'invalid_value', 'The interval month is longer than the billing period week of the product.')],
+                answers: [refusal(400, 'schedule_interval_longer_than_billing_period', 'mappings',
+                    'The schedule interval month is longer than the week billing period of the product.')],
                 args: async () => ['mappings', 'upsert', CURRENCY, '--yes', '--expected-updated-at', '7', '--file',
                     await mappingFile([{ ...weeklyRules(P3), rules: [{ credit_schedule: { amount: 20, interval: 'month' }, trigger: 'schedule' }] }])],
                 exit: exitCode.api,
                 id: 'a monthly rule on a weekly product: exit 4 and the refusal of the server',
-                text: 'The interval month is longer than the billing period week of the product.',
+                text: 'mappings: The schedule interval month is longer than the week billing period of the product.',
+            },
+            {
+                answers: [refusal(400, 'grant_rules_not_enabled', 'mappings', 'Grant rules are not on for this app yet.')],
+                args: async () => ['mappings', 'upsert', CURRENCY, '--yes', '--expected-updated-at', '7', '--file',
+                    await mappingFile([weeklyRules(P3)])],
+                exit: exitCode.api,
+                id: 'rules that the app cannot take yet: exit 4 and the refusal of the server',
+                text: 'mappings: Grant rules are not on for this app yet.',
+            },
+            {
+                answers: [refusal(400, 'base_error', 'upsert.0.subscription.rules.0.credit_schedule.expires',
+                    '`expires` of type intervals takes a whole number of intervals, 1 or more')],
+                args: async () => ['mappings', 'upsert', CURRENCY, '--yes', '--expected-updated-at', '7', '--file',
+                    await mappingFile([{ ...weeklyRules(P3), rules: [{
+                        credit_schedule: { amount: 20, expires: { type: 'intervals', value: 0 }, interval: 'week' },
+                        trigger: 'schedule',
+                    }] }])],
+                exit: exitCode.api,
+                id: 'a rule that the server refuses: exit 4 and its message at the path of the rule field',
+                text: 'upsert.0.subscription.rules.0.credit_schedule.expires: `expires` of type intervals takes a whole number '
+                    + 'of intervals, 1 or more',
             },
             {
                 answers: [READ, 'network'],
