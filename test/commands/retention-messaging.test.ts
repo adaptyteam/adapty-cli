@@ -9,6 +9,7 @@ import {
     APP,
     BASE,
     defaultMessage,
+    formData,
     MESSAGE,
     runCli,
     sent,
@@ -296,6 +297,51 @@ describe('retention-messaging', () => {
             expect(error?.message).to.contain('bullet_points[0].image_index is not allowed');
             expect(fetchStub.callCount, 'requests').to.equal(0);
         });
+    });
+
+    // external: the CLI checks no locale: it sends ja-JP, and the server's refusal reaches the user unchanged, exit 4
+    describe('a refused locale shows the server text as it is', () => {
+        const refusal = 'Unsupported Retention Messaging locale "ja-JP". Use "ja". Supported App Store Connect locale codes: '
+            + 'ar-SA, ca, cs, da, de-DE, ja, ru, zh-Hant.';
+
+        const errors = { 'localizations.0.locale': [refusal] };
+
+        const createFile = JSON.stringify({
+            ...JSON.parse(MESSAGE_FILE) as object,
+            localizations: [{ body: '本文', bullet_points: [], locale: 'ja-JP', title: 'タイトル' }],
+        });
+
+        for (const json of [false, true]) {
+            it(json ? '--json' : 'human', async () => {
+                fetchStub = serve([{ body: { error_code: 'base_error', errors, status_code: 400 }, status: 400 }]);
+                process.exitCode = undefined;
+
+                const file = await files.write('m.json', createFile);
+                const args = ['retention-messaging', 'messages', 'create', '--app', APP, '--mode', 'sandbox', '--file', file, '--yes'];
+                const { error, stdout } = await runCli(json ? [...args, '--json'] : args);
+                const exit = process.exitCode;
+
+                process.exitCode = undefined;
+
+                const posts = writes(fetchStub);
+
+                expect(posts.length, 'one create').to.equal(1);
+                expect((formData(posts[0]) as { localizations: { locale: string }[] }).localizations[0]?.locale, 'locale sent').to.equal('ja-JP');
+
+                if (json) {
+                    const answer = (JSON.parse(stdout) as { error: Record<string, unknown> }).error;
+
+                    expect(exit, 'exit').to.equal(exitCode.api);
+                    expect(answer).to.include({ code: 'base_error', message: `localizations.0.locale: ${refusal}`, status: 400 });
+                    expect(answer.errors).to.deep.equal(errors);
+
+                    return;
+                }
+
+                expect(error?.oclif?.exit, 'exit').to.equal(exitCode.api);
+                expect(error?.message).to.equal(`localizations.0.locale: ${refusal}`);
+            });
+        }
     });
 
     // external: a lost answer of a create or an update is never sent again, and says what to do instead
