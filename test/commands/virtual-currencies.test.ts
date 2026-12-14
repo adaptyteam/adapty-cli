@@ -376,7 +376,7 @@ describe('virtual-currencies writes', () => {
                 text: 'mappings: Grant rules are not on for this app yet.',
             },
             {
-                answers: [refusal(400, 'base_error', 'upsert.0.subscription.rules.0.credit_schedule.expires',
+                answers: [refusal(400, 'invalid_expires_value', 'upsert.0.subscription.rules.0.credit_schedule.expires',
                     '`expires` of type intervals takes a whole number of intervals, 1 or more')],
                 args: async () => ['mappings', 'upsert', CURRENCY, '--yes', '--expected-updated-at', '7', '--file',
                     await mappingFile([{ ...weeklyRules(P3), rules: [{
