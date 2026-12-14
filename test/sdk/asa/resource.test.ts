@@ -90,6 +90,26 @@ describe('createAsa: budget advisor', () => {
         expect(calls).to.have.length(4);
     });
 
+    it('never sends a write again after a 503, whatever wait it names; a read is sent again', async () => {
+        const unavailable = {
+            body: { errors: [{ error_code: 'budget_advisor_apple_unavailable_error', message: 'Apple did not answer' }] },
+            headers: { 'Retry-After': '1' },
+            status: 503,
+        };
+
+        const { asa, calls, clock } = setup([unavailable, unavailable, unavailable, { body: DETAIL }]);
+
+        const applied = await rejection(asa.budgetAdvisor.apply(ID, BODY, 'k-5'));
+        const dismissed = await rejection(asa.budgetAdvisor.dismiss(ID, { reason: 'other', refreshed_at: null }, 'k-6'));
+        const card = await asa.budgetAdvisor.get(ID);
+
+        expect(applied).to.be.instanceOf(ApiError).and.include({ code: 'budget_advisor_apple_unavailable_error', status: 503 });
+        expect(dismissed).to.be.instanceOf(ApiError).and.include({ status: 503 });
+        expect(card).to.deep.equal(DETAIL);
+        expect(calls.map(call => call.url.split('/').at(-2))).to.deep.equal(['apply', 'dismiss', ID, ID]);
+        expect(clock.sleeps).to.deep.equal([1000]);
+    });
+
     it('refuses a success it cannot read, and says for a write that its outcome is unknown', async () => {
         const { asa } = setup([
             { raw: '{"recommendation":', status: 200 },

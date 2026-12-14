@@ -580,7 +580,8 @@ refuses a body whose version is not the card's (409), so nothing is applied that
   (`budget_advisor_recommendation_not_open_error`) with what the card would do now. A finish sets the budgets of the
   apply it finishes, not the recommended ones: `get`, the preview and the refusals list each campaign of that apply
   from `last_action.legs`, before → after, with what is already changed (checked to still be there), what has a lost
-  answer (read at Apple) and what is still to do. The amount of a finish is
+  answer or none recorded yet (an apply that stopped or still runs: it may have changed, read at Apple) and what is
+  still to do (refused or not sent). The amount of a finish is
   compared by value, as on the server: `--daily-budget 120.00` finishes a `step_20` that sets 120; another amount
   exits 4 (`budget_advisor_apply_unfinished_error`). A card that is `partial` or `applying` but names no apply of its
   campaign in `last_action` is not applied at all: exit 4, `unfinished_apply_unknown`, nothing sent, since the server
@@ -621,11 +622,13 @@ legs, each with its `outcome`), `errors`, `warnings` and `rules`.
   changed in Apple Ads since the advice (the advice closes as `budget_changed`), another tool manages the budget, or
   its last apply is unfinished at another budget (the message names it: finish it at that budget).
 - 422: not applicable, a variant not offered, an own amount out of bounds, or rules that are not allowed.
-- 503 (Apple did not answer), 504 (the apply ran out of time) and any other 5xx: not a refusal. A budget may already
-  have changed (for a move, the donor's), and the service keeps no record of the call's key after a 5xx, so a repeat
-  under the key runs the apply again. The message says so: do not repeat; read `get` and `journal` first, show the
-  user the unfinished apply if there is one (what changed, what did not), and finish it with the command `get` prints
-  only after their yes. The same holds for a dismissal. A lost answer with no status (exit 5) is the other case: the
+- 503 (Apple did not take the change, or its answer was lost), 504 (the apply ran out of time) and any other 5xx: not
+  a refusal. A budget may already have changed (for a move, the donor's), and the service keeps no record of the
+  call's key after a 5xx, so a repeat under the key runs the apply again; the CLI never repeats it on its own, whatever
+  wait the answer names. The message sends to the card before any repeat: read `get` and `journal`, show the user the
+  unfinished apply if there is one (what changed, what did not), and finish it with the command `get` prints only
+  after their yes; a recommendation still open with no unfinished apply changed nothing, and a new apply starts from
+  it, with a new yes. The same holds for a dismissal. A lost answer with no status (exit 5) is the other case: the
   printed repeat command with its key.
 
 Every refusal of the service exits 4 with its `error_code`; no token or no access exits 3, a lost answer exits 5.
@@ -673,9 +676,10 @@ the 7-day average daily spend, campaign currency). `get` words its reasons accor
 the gap is still measured against the average ROAS of the app or the company the campaign is compared with, not
 against the target.
 
-**Follow-ups.** For raises and moves closed as applied, dismissed or expired, the advisor writes what their campaigns
-did 3 and 7 days after the anchor day (the apply day for applied advice, the issue day otherwise), about two days
-after each window ends. Per campaign: the budget before and after, and two windows: `baseline` (the 7 days before the
+**Follow-ups.** For raises and moves closed as applied, dismissed or expired, except a move between currencies
+(`not_applicable_reason: cross_currency`, which `get` and `journal --followups` mark as not counted), the advisor
+writes what their campaigns did 3 and 7 days after the anchor day (the apply day for applied advice, the issue day
+otherwise), about two days after each window ends. Per campaign: the budget before and after, and two windows: `baseline` (the 7 days before the
 anchor) and `after` (the 3 or 7 days after it), each with `spend` (campaign currency), `installs`, `paid` and
 `revenue_usd` of the installs of the window, and `capped_days` (days that spent 90% of the budget). Applied and not
 applied advice get the same follow-ups, so they can be compared. Read them with `get` or `journal --followups`.

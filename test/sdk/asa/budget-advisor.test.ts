@@ -285,7 +285,7 @@ describe('budget advisor: the budgets an apply sets', () => {
             ...lastApply('custom', 'partial', '72.00'),
             legs: [
                 { campaign_internal_id: CAMPAIGN, currency: 'EUR', daily_budget_after: '72.00', daily_budget_before: '80.00', outcome: 'applied', role: 'donor' },
-                { campaign_internal_id: RECEIVER, currency: 'EUR', daily_budget_after: '58.00', daily_budget_before: '50.00', outcome: null, role: 'receiver' },
+                { campaign_internal_id: RECEIVER, currency: 'EUR', daily_budget_after: '58.00', daily_budget_before: '50.00', outcome: 'refused', role: 'receiver' },
             ],
         } as unknown as AdvisorAction;
 

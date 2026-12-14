@@ -2,6 +2,7 @@ import { cardRow } from '../../../../sdk/asa/index.js';
 
 import type {
     AdvisorCard,
+    AdvisorDetail,
     AdvisorFollowup,
     AdvisorFollowupWindow,
     AdvisorFork,
@@ -130,4 +131,27 @@ export const followupLines = (
     }
 
     return lines;
+};
+
+/**
+ * Whether the service counts day 3 and day 7 results of a recommendation once it is closed: raises and moves it can
+ * apply. A move between currencies is never applied here, and its results are never written, so none is promised.
+ */
+export const hasResults = (recommendation: AdvisorRecommendation): boolean =>
+    (recommendation.kind === 'add' || recommendation.kind === 'move') && recommendation.not_applicable_reason === null;
+
+/** The results of `hasResults`, or why a raise or move has none. */
+export const resultLines = (detail: AdvisorDetail): string[] => {
+    const { recommendation } = detail;
+
+    if (hasResults(recommendation)) {
+        return [
+            ...followupLines('Day 3', detail.followup_3d, recommendation.card),
+            ...followupLines('Day 7', detail.followup_7d, recommendation.card),
+        ];
+    }
+
+    return recommendation.kind === 'move'
+        ? ['Day 3 and day 7: not counted for a move between campaigns in different currencies']
+        : [];
 };

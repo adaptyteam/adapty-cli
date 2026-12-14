@@ -1,4 +1,4 @@
-import type { Http } from '../core/http/index.js';
+import type { Http, ShouldRetry } from '../core/http/index.js';
 
 /** The answer of a write, and whether the server replayed it from an earlier call with the same key. */
 export type WriteResult<T> = {
@@ -12,12 +12,14 @@ export type WriteResult<T> = {
  * nothing, another body is `422 cli_idempotency_key_reuse`, a repeat while the first call runs is
  * `409 cli_idempotency_in_progress`. That is what makes the write safe to send again, so it is sent as idempotent:
  * the transport repeats it once, with the same key, after a network failure or a refusal that names a short wait.
+ * `shouldRetry` narrows that for a write whose server failure is not safe to repeat.
  */
 export const idempotentPost = async <T>(
     http: Http,
     path: string,
     body: unknown,
     key: string,
+    shouldRetry?: ShouldRetry,
 ): Promise<WriteResult<T>> => {
     let replayed = false;
 
@@ -27,6 +29,7 @@ export const idempotentPost = async <T>(
         onResponse: (headers) => {
             replayed = headers.get('idempotency-replayed') === 'true';
         },
+        shouldRetry,
     });
 
     return { answer, replayed };

@@ -45,7 +45,8 @@ export type ApplyBody = ApplyAmount & {
 /**
  * One budget the apply sets, as the server will: a new apply's from the card (a move's receiver by the server's own
  * formula), a finish's from the legs of the apply it finishes. `state` is what is already done: an applied leg is
- * checked to still be there, an unknown one is read at Apple, the others are sent.
+ * checked to still be there; an unknown one (Apple's answer lost) and an unanswered one (no outcome yet: the apply
+ * stopped or still runs, and the server settles it as unknown) are read at Apple; the others are sent.
  */
 export type PlannedLeg = {
     /** Undefined only for a receiver whose amounts the card does not carry. */
@@ -54,7 +55,7 @@ export type PlannedLeg = {
     campaign_internal_id: null | string;
     currency: string;
     role: AdvisorLeg['role'];
-    state: 'applied' | 'to_do' | 'unknown';
+    state: 'applied' | 'to_do' | 'unanswered' | 'unknown';
 };
 
 export type ApplyPlan = {
@@ -231,7 +232,8 @@ const legState = (leg: AdvisorLeg): PlannedLeg['state'] => {
         return leg.outcome;
     }
 
-    return 'to_do';
+    // Refused or never sent: the apply sends it. No outcome at all: the write may be out, so it is not "to do".
+    return leg.outcome === 'refused' || leg.outcome === 'not_sent' ? 'to_do' : 'unanswered';
 };
 
 /** The budgets an apply sets: the legs of the apply it finishes, or the card's campaigns at the amount. */

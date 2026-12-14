@@ -1,4 +1,4 @@
-import { describeLeg, followupLines } from './format.js';
+import { describeLeg, resultLines } from './format.js';
 
 import type { AdvisorAction, AdvisorDetail, JournalPage, JournalRow } from '../../../../sdk/asa/index.js';
 
@@ -41,10 +41,7 @@ export const renderJournal = (details: ReadonlyMap<string, AdvisorDetail>, pageN
             if (detail !== undefined && !shown.has(row.recommendation_id)) {
                 shown.add(row.recommendation_id);
 
-                const card = detail.recommendation.card;
-
-                lines.push(...[...followupLines('Day 3', detail.followup_3d, card), ...followupLines('Day 7', detail.followup_7d, card)]
-                    .map(line => `  ${line}`));
+                lines.push(...resultLines(detail).map(line => `  ${line}`));
             }
 
             return lines.join('\n');

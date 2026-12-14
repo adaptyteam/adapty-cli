@@ -19,6 +19,8 @@ export type RequestOptions = {
     headers?: Record<string, string> | undefined;
     /** Retry on 429, 5xx and network errors. On by default for GET only. */
     idempotent?: boolean | undefined;
+    /** When to retry this request, in place of the transport's rule: a write may know an answer unsafe to repeat. */
+    shouldRetry?: ShouldRetry | undefined;
     /** Response headers, e.g. an ETag for optimistic locking. */
     onResponse?: ((headers: Headers) => void) | undefined;
     query?: QueryParams | undefined;
@@ -142,7 +144,7 @@ export const createHttp = (options: HttpOptions): Http => {
         clock,
         onRetry: options.onRetry,
         policy,
-        shouldRetry,
+        shouldRetry: req.shouldRetry ?? shouldRetry,
         signal: combineSignals(options.signal, req.signal),
     });
 
