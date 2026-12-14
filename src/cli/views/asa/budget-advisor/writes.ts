@@ -55,7 +55,7 @@ const ladderCeiling = (before: string): string | undefined => {
 };
 
 /**
- * The insurance rules of a raise, as the server builds them for this campaign (budget_advisor_rule_recipe_build.py):
+ * The insurance rules of a raise, as the server builds them for this campaign (repeated here: the API has no preview):
  * under a client CPA target (the first campaign row's yardstick) the budget goes back on day 7 when the cost per
  * install is above the target / 0.6 or there is no install; otherwise when the ROAS is below 0.6 of the company's
  * (for advice judged against the app, the app's) 7-day ROAS; either with at least $100 spent. The ladder stops at 1.4

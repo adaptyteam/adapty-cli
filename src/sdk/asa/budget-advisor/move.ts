@@ -32,10 +32,11 @@ const toCents = (units: bigint): string => {
 const min = (a: bigint, b: bigint): bigint => (a < b ? a : b);
 
 /**
- * The receiver's new budget for an own donor amount, as the server plans it (budget_advisor_apply_plan.py,
- * `_receiver_after`): the donor's average daily spend S is the stored move target over 0.8; the donor spends at most
- * its budget B, so an own amount X frees min(S, B) - X, never below zero, and the receiver gets that on top of its
- * budget. Undefined when the card lacks one of the amounts or writes one the server would not.
+ * The receiver's new budget for an own donor amount, as the server plans it (the API has no preview of an apply, so
+ * this repeats the server's rule until it has one): the donor's average daily spend S is the stored move target over
+ * 0.8; the donor spends at most its budget B, so an own amount X frees min(S, B) - X, never below zero, and the
+ * receiver gets that on top of its budget. Undefined when the card lacks one of the amounts or writes one the server
+ * would not.
  */
 export const receiverBudgetAfter = (recommendation: AdvisorRecommendation, donorAfter: string): string | undefined => {
     const stored = toUnits(recommendation.variants.find(variant => variant.variant_id === 'move')?.daily_budget);
