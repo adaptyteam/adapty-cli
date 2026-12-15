@@ -25,8 +25,8 @@ export default class FlowsVersionsRestore extends AdaptyCommand {
     static override flags = {
         ...appIdFlag,
         'expected-updated-at': Flags.integer({
-            description: 'The updated_at of the draft that the restore replaces, as `flows versions list --json` shows it; '
-                + 'the restore fails when somebody changed the draft after that. Required with --yes when the flow has a draft',
+            description: 'The updated_at of your last read of the flow (a version list, a draft or a config read); the restore '
+                + 'fails when somebody changed the flow after that read. Required with --yes when the flow has a draft',
         }),
         ...yesFlag,
     };

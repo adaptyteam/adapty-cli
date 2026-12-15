@@ -355,10 +355,10 @@ adapty flows duplicate FLOW_UUID --app SOURCE_APP_UUID --to-app TARGET_APP_UUID 
   nothing. With a draft it replaces the draft (the same id and name, the content of the version), so it asks first,
   naming the draft, its last change and its editor. Ask the user before you pass `--yes`, and offer `flows duplicate`
   of the draft first: a replaced draft does not come back. With `--yes` and a draft, `--expected-updated-at` is
-  required (exit 6 without it): take the `updated_at` of the draft row of `list --json`. With `--json` or no terminal
-  and no `--yes` it exits 6 `confirm_required`, sends nothing, and the message gives the
-  `--yes --expected-updated-at <ms>` to re-run with. A version that is not in the list is sent with nothing to ask:
-  the server answers `flow_version_not_found`.
+  required (exit 6 without it): take the `updated_at` of your last read of the flow (`list --json`, `flows draft get
+  --json` and `flows config get --json` give the same one). With `--json` or no terminal and no `--yes` it exits 6
+  `confirm_required`, sends nothing, and the message gives the `--yes --expected-updated-at <ms>` to re-run with. A
+  version that is not in the list is sent with nothing to ask: the server answers `flow_version_not_found`.
 - **Duplicate.** A new flow "<name>_copy" with one unpublished draft; the source flow does not change. It works
   while the source publishes.
 - **Copy to another app.** `flows duplicate --to-app` makes a new unpublished flow with the source name in another app
@@ -374,11 +374,66 @@ adapty flows duplicate FLOW_UUID --app SOURCE_APP_UUID --to-app TARGET_APP_UUID 
   (use `flows duplicate` with no `--to-app`; the `hint` says so).
 - **Dashboard words.** "Duplicate as draft" is `restore`; "Duplicate as new flow" and "Duplicate flow" are
   `duplicate`; "Duplicate to another app" is `duplicate --to-app`.
-- **Errors** (exit 4, the server text, then the next step): `flow_config_conflict` (somebody changed the draft:
-  list the versions again and retry), `flow_publishing` (wait until the publish ends), `flow_archived` (bring the
-  flow back with `flows restore` first; list and view still work), `flow_draft_exists`,
+- **Errors** (exit 4, the server text, then the next step): `flow_config_conflict` (somebody changed the flow
+  after your read: read it again and retry with that `updated_at`), `flow_publishing` (wait until the publish ends),
+  `flow_archived` (bring the flow back with `flows restore` first; list and view still work), `flow_draft_exists`,
   `flow_version_already_draft`, `flow_version_products_deleted`, `flow_version_not_found`, `flow_not_found`. In
   `--json` the error has `error_code` and, for the first three and `target_app_is_source_app`, `hint`.
+
+## Flow draft and layouts
+
+A flow can have several layouts (Phone, Tablet, custom widths, also split into iOS and Android). `flows config get`
+and `update` read and write the shared content and the default layout only. The draft commands read and write every
+layout.
+
+| Command | Required flags / notes |
+|---------|------------------------|
+| `flows draft get <flow_id>` | `--app`; the table of layouts; `--json` the whole draft (the file that `update` takes) |
+| `flows draft update <flow_id>` | `--app`, `--file <path>` (or `-` for stdin); asks first, `--yes` to skip the question |
+| `flows layouts list <flow_id>` | `--app`; the same table; `--json` the layouts of the draft read |
+| `flows layouts add <flow_id>` | `--app`, `--device phone\|tablet\|custom`; optional `--platform universal\|ios\|android` (default `universal`), `--size small\|large` (phone or tablet), `--min-width <n>` (required with `custom`, not allowed otherwise), `--name` (default: the Flow Builder name, such as `Tablet`, `iOS Tablet`, `Phone Large`), `--copy-of <layout_id>` (default: the default layout) |
+| `flows layouts delete <flow_id> <layout_id>` | `--app`; asks first, `--yes` to skip the question |
+
+```sh
+adapty flows draft get FLOW_UUID --app APP_UUID --json > draft.json
+adapty flows draft update FLOW_UUID --app APP_UUID --file draft.json --yes
+adapty flows layouts add FLOW_UUID --app APP_UUID --device tablet
+adapty flows layouts add FLOW_UUID --app APP_UUID --device custom --min-width 600 --platform ios --name "iPad mini"
+adapty flows layouts delete FLOW_UUID LAYOUT_UUID --app APP_UUID --yes
+```
+
+- **Read.** `--json` has `flow_version_id`, `version`, `state` (`draft`, or `live` when the flow has no draft),
+  `updated_at` (the token of the next write), `shared_config` (each key, null when unset), `layouts` (the default
+  first; each with `flow_version_layout_id`, `is_default`, `breakpoint` {`name`, `platform`, `device`, `minWidth`,
+  `size`, and any other key, which is kept} or null on a one-layout flow of the old builder, `config` with `screens`
+  and `_meta`, and a read-only `updated_at`) and `remote_configs`.
+- **Write the whole draft.** Edit the `draft get --json` output and send it with `draft update --file`: the CLI sends
+  its `updated_at` as `expected_updated_at` and drops the read-only keys. Each stored layout stays in `layouts` or goes
+  into `deleted_layout_ids`; the server refuses a write that leaves one out (`flow_draft_layouts_missing`). The
+  `remote_configs` of the file replace the stored list: a remote config that the file leaves out is deleted. A new layout
+  has no `flow_version_layout_id` and has `is_default`, `breakpoint` and either `config` or `copy_of` (the id of a
+  layout of the same write, whose screens it gets). To rename a layout, change only `breakpoint.name`.
+- **Questions.** `draft update` and `layouts delete` ask first; with `--json` or no terminal and no `--yes` they exit
+  6 `confirm_required` and send nothing. Ask the user before you pass `--yes`: a deleted layout does not come back.
+  `layouts add` does not ask.
+- **A flow with no draft.** The first write makes a draft from the live version, and every layout gets a new id:
+  `layout_id_map` in the answer maps each id that you sent to the new one. Nothing is published.
+- **Conflicts.** A change of the draft after your read (the Flow Builder, a `flows config update`, another draft
+  write) gives `flow_config_conflict` (exit 4) and writes nothing. Read the draft again and apply your change again;
+  `layouts add` and `delete` read the draft again when you run them again. The CLI never sends a write twice.
+- **Errors** (exit 4; the text names each layout as `Layout <index> "<name>" (<id>)` and the `Code:` line gives the
+  code; in `--json` the code is `error_code` and the fields are in `errors`). The whole draft: `flow_draft_layouts_missing`,
+  `flow_draft_layout_id_repeated`, `flow_draft_layout_kept_and_deleted`, `flow_draft_shared_config_keys_required`,
+  `flow_draft_shared_config_key_unknown`. One layout: `flow_draft_layout_unknown` (the draft has no layout with that id:
+  the id is wrong; read the draft again and use its `flow_version_layout_id` values), `flow_layout_name_blank`,
+  `flow_draft_layout_screens_required`, `flow_draft_layout_meta_required`, `flow_draft_layout_is_default_required`, `flow_draft_layout_breakpoint_in_config`,
+  `flow_draft_layout_copy_of_not_allowed`, `flow_layout_copy_source_invalid`. The rules across layouts:
+  `flow_layouts_limit_exceeded`, `flow_default_layout_count`, `flow_layout_breakpoint_missing`,
+  `flow_layout_category_not_unique`, `flow_layout_min_width_not_unique`, `flow_layout_screen_sets_differ`,
+  `flow_layout_referenced_by_grid`. The request: `flow_draft_too_large` (413), `flow_has_no_version` (404: write the
+  single config first with `flows config update`), `flow_config_conflict` (409), `flow_publishing`, `flow_archived`,
+  `flow_not_found`. A layout id that the draft does
+  not have (`layouts delete`, `--copy-of`) and a wrong flag are refused with exit 2 before the write.
 
 ## Flow archive
 

@@ -115,10 +115,16 @@
         "description": "Manage flows (onboardings)"
       },
       "flows:config": {
-        "description": "Read and write a flow's builder config"
+        "description": "Read and write a flow's builder config: the shared content and the default layout"
+      },
+      "flows:draft": {
+        "description": "Read and write the whole draft of a flow: the shared content and every layout with its metadata"
       },
       "flows:funnel": {
         "description": "The screen funnel of a flow: where users leave it, and the filter values it takes"
+      },
+      "flows:layouts": {
+        "description": "The layouts of a flow draft (Phone, Tablet, custom widths, iOS and Android): list, add and delete"
       },
       "flows:media": {
         "description": "Upload flow builder media: images (flows media upload) and videos (flows media upload-video)"

@@ -60,7 +60,7 @@ describe('flow version views', () => {
 
         expect(replaceDraftRefusal(draft, 'Black Friday').split('\n')).to.deep.equal([
             replaceDraftQuestion(draft, 'Black Friday'),
-            `To replace it, re-run with --yes --expected-updated-at ${draft.updated_at} (the draft's updated_at).`,
+            `To replace it, re-run with --yes --expected-updated-at ${draft.updated_at}.`,
         ]);
     });
 
@@ -79,7 +79,11 @@ describe('API error hints', () => {
 
         expect(withHint('Bad.', 'validation_error')).to.equal('Bad.');
         expect(withHint('Bad.', undefined)).to.equal('Bad.');
-        expect(hintJson('flow_config_conflict')).to.deep.equal({ hint: 'List the versions again and retry.' });
+
+        expect(hintJson('flow_config_conflict')).to.deep.equal({
+            hint: 'Somebody changed the flow after your read, and nothing was written. Read the flow again and retry with '
+                + 'the updated_at of that read.',
+        });
 
         expect(hintJson('flow_archived')).to.deep.equal({
             hint: 'The flow is archived. Bring it back with `adapty flows restore` first.',

@@ -1,6 +1,7 @@
 import { ApiError } from '../core/errors.js';
 import { assertValid } from '../core/validation.js';
 
+import { flowDraft } from './flow-draft.js';
 import { toFlowFunnelRequest } from './flow-funnel.js';
 import { MEDIA_HEAD_BYTES, mediaExtension, validateVideoUpload, videoMimeTypes } from './flow-media.js';
 import { flowVersions } from './flow-versions.js';
@@ -161,8 +162,8 @@ const settleLimited = async <T, R>(
 };
 
 /**
- * The flows of an app. The read of one flow, the config read and write, the publish, the duplicate, the version
- * history, the metrics and the
+ * The flows of an app. The read of one flow, the config read and write, the draft with every layout, the publish,
+ * the duplicate, the version history, the metrics and the
  * screen funnel are here: the other flow operations still live in the old stack and move here when
  * the topic is ported.
  *
@@ -188,6 +189,9 @@ export const flows = (http: Http) => ({
                 remote_configs: input.remoteConfigs,
             }, { idempotent: false })),
     },
+
+    /** The draft with every layout: the read, the whole-draft write and the check that stores nothing. */
+    draft: flowDraft(http, (appId, flowId) => `/apps/${appId}/flows/${flowId}`),
 
     /**
      * A new flow, "<name>_copy", with one unpublished draft: the content of the given version, else

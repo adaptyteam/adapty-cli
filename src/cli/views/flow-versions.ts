@@ -91,7 +91,7 @@ export const replaceDraftQuestion = (draft: FlowVersionRow, versionTitle: string
  */
 export const replaceDraftRefusal = (draft: FlowVersionRow, versionTitle: string): string =>
     `${replaceDraftQuestion(draft, versionTitle)}\n`
-    + `To replace it, re-run with --yes --expected-updated-at ${draft.updated_at} (the draft's updated_at).`;
+    + `To replace it, re-run with --yes --expected-updated-at ${draft.updated_at}.`;
 
 export const restoredLine = (versionTitle: string, draft: Pick<FlowVersionRow, 'flow_version_id' | 'title'>): string =>
     `Restored '${versionTitle}' as the draft '${draft.title}' (${draft.flow_version_id}). Nothing is published.`;

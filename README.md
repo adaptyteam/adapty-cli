@@ -387,6 +387,55 @@ A freshly created flow has no config until the first `flows config update`; `flo
 until then. Pass `--expected-updated-at` (the `updated_at` from a prior `config get`) to fail instead of
 overwriting a concurrent dashboard edit.
 
+`flows config` reads and writes the shared content and the default layout only; the other layouts of the flow stay
+as they are (a screen that it adds, renames or deletes still reaches them). To see or change every layout, use the
+draft commands below.
+
+#### Flow draft and layouts
+
+A flow can have several layouts (Phone, Tablet, custom widths, also split into iOS and Android). The draft commands
+read and write the whole draft: the shared config, every layout with its metadata and its screens, and the remote
+configs.
+
+```sh
+adapty flows draft get FLOW_ID --app UUID [--json]
+adapty flows draft update FLOW_ID --app UUID --file PATH|- [--yes]
+adapty flows layouts list FLOW_ID --app UUID
+adapty flows layouts add FLOW_ID --app UUID --device phone|tablet|custom [--platform universal|ios|android] [--size small|large] [--min-width N] [--name NAME] [--copy-of LAYOUT_ID]
+adapty flows layouts delete FLOW_ID LAYOUT_ID --app UUID [--yes]
+```
+
+`draft get` shows the version and one row for each layout: the name, platform, device, min width, size, the default
+mark and the layout id, the default layout first; `layouts list` shows the same table. `--json` prints the whole
+draft: `flow_version_id`, `version`, `state` (`draft`, or `live` when the flow has no draft), `updated_at` (the token
+of a write), `shared_config`, `layouts` (each with `flow_version_layout_id`, `is_default`, `breakpoint` and `config`)
+and `remote_configs`.
+
+`draft update --file` writes the whole draft in one write. Take the file from `draft get --json` and edit it: the CLI
+sends its `updated_at` as `expected_updated_at` and leaves out the keys that a write does not take. Each layout of the
+draft stays in `layouts` or goes into `deleted_layout_ids` (a file without the list deletes nothing); a layout that is
+in neither is refused with `flow_draft_layouts_missing`, which names it. The `remote_configs` of the file replace the
+stored list: a remote config that the file leaves out is deleted. A new layout has no
+`flow_version_layout_id`. A rename changes only `breakpoint.name`: the screens of the layout stay. It asks first;
+`--yes` answers yes, and with `--json` or no terminal and no `--yes` it exits 6 and sends nothing.
+
+`layouts add` reads the draft and writes it back with one more layout, a copy of the screens of the default layout (or
+of `--copy-of`): `layouts add FLOW_ID --app UUID --device tablet` adds a Tablet layout in one command. A custom layout
+needs `--min-width`; `--size` is for a phone or tablet layout. Without `--name` the layout gets the name that the Flow
+Builder gives ("Tablet", "iOS Tablet", "Phone Large"; a custom layout "Custom 600"). On a flow whose only layout has no
+metadata, that layout becomes the Universal Phone layout, as in the Flow Builder. `layouts delete` reads the draft and
+writes it back without the layout; it asks first, like `draft update`.
+
+On a flow with no draft, a write makes a draft from the live version, and every layout gets a new id: the answer
+shows the old and the new ids (`layout_id_map` in `--json`). Nothing is published. When somebody changed the draft
+after the read (the Flow Builder, another write), the write fails with `flow_config_conflict` (exit 4) and nothing is
+written. For `draft update --file`, read the draft again, make your change again on that read and write it: never
+put the new `updated_at` into the old file, as that writes over the other change. `layouts add` and `layouts delete`
+read the draft themselves, so run them again. A layout id that the draft does not have is refused with
+`flow_draft_layout_unknown`: the id is wrong, so read the draft again and use its ids. The CLI never sends a write again
+on its own. Each refusal of the server has its own code (on the `Code:` line, and as `error_code` in `--json`) and
+names the layout by its place, name and id.
+
 #### Flow version history
 
 The versions of a flow, as the version history of the flow builder shows them: the draft, the live version and the
@@ -413,9 +462,10 @@ test device. `rename --name ""` gives the version its "Version N" title again.
 
 `restore` makes a version the draft again, and never publishes. With no draft it makes a new one and asks nothing.
 When the flow has a draft, the restore replaces it, so the CLI asks first and names the draft, its last change and
-who made it; `--yes` answers yes and then needs `--expected-updated-at` (the `updated_at` of the draft in
-`flows versions list --json`): the restore fails when somebody changed the draft after that. With `--json` or no
-terminal and no `--yes` it exits 6 and prints the `--yes --expected-updated-at` to re-run with. To keep the draft,
+who made it; `--yes` answers yes and then needs `--expected-updated-at` (the `updated_at` of your last read of the
+flow: the version list, the draft and the config read give the same one): the restore fails when somebody changed
+the flow after that. With `--json` or no terminal and no `--yes` it exits 6 and prints the `--yes --expected-updated-at`
+to re-run with. To keep the draft,
 duplicate it to a new flow first. `duplicate` makes a new flow "<name>_copy" with one unpublished draft: the
 content of `--version`, else of the current version. In the dashboard, "Duplicate as draft" is `restore` and
 "Duplicate as new flow" or "Duplicate flow" is `duplicate`. An archived flow can be listed and viewed only; bring it
