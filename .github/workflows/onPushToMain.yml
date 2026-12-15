@@ -41,6 +41,7 @@ jobs:
         if: steps.version-check.outputs.skipped == 'false'
         run: |
           pnpm install --frozen-lockfile
+          pnpm run build
           pnpm exec oclif readme
           if [ -n "$(git status --porcelain)" ]; then
             git config user.email "github-actions[bot]@users.noreply.github.com"
