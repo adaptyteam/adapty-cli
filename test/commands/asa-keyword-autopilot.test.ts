@@ -666,6 +666,26 @@ describe('asa keyword-autopilot', () => {
             expect(JSON.parse(json.stdout)).to.deep.equal(SETTINGS);
         });
 
+        it('status shows an app in Off as off', async () => {
+            fetchStub = mockFetch([{ ...SETTINGS, apps: [{ ...SETTINGS.apps[0], mode: 'off' }] }]);
+
+            const { stdout } = await runCommand('asa keyword-autopilot status');
+
+            expect(stdout).to.contain('Mode: off');
+        });
+
+        it('--mode off --adam-id sends enabled false with the stored Live kept, and no Live warning', async () => {
+            const live = { ...SETTINGS, apps: [{ ...SETTINGS.apps[0], mode: 'live' }], dry_run: false, mode: 'live' };
+
+            fetchStub = mockFetch([live, { ...live, apps: [{ ...live.apps[0], mode: 'off' }] }]);
+
+            const { stderr } = await runCommand('asa keyword-autopilot update --mode off --adam-id 42 --yes');
+
+            expect(methods()).to.deep.equal(['GET', 'PUT']);
+            assertFetch({ base: ASA_API_BASE, body: { dry_run: false, enabled: false }, callIndex: 1, method: 'PUT', path: '/keyword-autopilot/apps/42/settings/', stub: fetchStub });
+            expect(stderr).to.not.contain('writes to Apple Ads');
+        });
+
         it('--mode live --adam-id sends the PUT of that app with dry_run only and warns on stderr', async () => {
             fetchStub = mockFetch([SETTINGS, { ...SETTINGS, dry_run: false, mode: 'live' }]);
 

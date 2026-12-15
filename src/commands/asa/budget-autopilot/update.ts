@@ -15,12 +15,13 @@ const LIVE_WARNING
 
 export default class AsaBudgetAutopilotUpdate extends Command {
     static override description
-        = 'Turn the budget autopilot on or off, or set the mode of one app or of every app (dry_run plans and writes nothing to Apple Ads, the dashboard calls it Preview; live writes budget changes and pauses)';
+        = 'Turn the budget autopilot on or off, or set the mode of one app or of every app (dry_run plans and writes nothing to Apple Ads, the dashboard calls it Preview; live writes budget changes and pauses; off leaves the app alone)';
 
     static override enableJsonFlag = true;
     static override examples = [
         '<%= config.bin %> asa budget-autopilot update --mode live --adam-id 1234567890',
         '<%= config.bin %> asa budget-autopilot update --mode dry_run --all-apps',
+        '<%= config.bin %> asa budget-autopilot update --mode off --adam-id 1234567890',
         '<%= config.bin %> asa budget-autopilot update --enable',
         '<%= config.bin %> asa budget-autopilot update --disable',
     ];
@@ -38,9 +39,9 @@ export default class AsaBudgetAutopilotUpdate extends Command {
         'disable': Flags.boolean({ description: 'Turn the budget autopilot off; the modes of the apps are kept', exclusive: ['enable', 'mode'] }),
         'enable': Flags.boolean({ description: 'Turn the budget autopilot on; the modes of the apps are kept', exclusive: ['disable', 'mode'] }),
         'mode': Flags.string({
-            description: 'dry_run (plan only, nothing is written to Apple Ads) or live (writes budget changes and pauses); set per app, with --adam-id or --all-apps',
+            description: 'dry_run (plan only, nothing is written to Apple Ads), live (writes budget changes and pauses) or off (the autopilot leaves the app alone: its campaigns are not moved nor used as donors or receivers, targets and settings kept; dry_run or live turns it back on); set per app, with --adam-id or --all-apps',
             exclusive: ['enable', 'disable'],
-            options: ['dry_run', 'live'],
+            options: ['dry_run', 'live', 'off'],
         }),
     };
 
@@ -67,6 +68,7 @@ export default class AsaBudgetAutopilotUpdate extends Command {
         let path: string;
         let summary: string;
         let previewHeading: string;
+        let companyEnabled: boolean;
 
         if (flags.mode === undefined) {
             body = { dry_run: status.dry_run, enabled: !flags.disable };
@@ -79,20 +81,32 @@ export default class AsaBudgetAutopilotUpdate extends Command {
             summary = this.companySummaryFor(body.enabled === true, body.dry_run);
             // While the autopilot is off, the status shows no app in Live, so the stored Live apps are unknown here.
             previewHeading = 'Campaigns that go live if their app is in Live:';
+            companyEnabled = body.enabled === true;
         } else {
             // Status modes are effective: an app reads dry_run while the autopilot is off, even with Live stored.
             const modes = adamId === undefined
                 ? status.apps.map(app => app.mode)
                 : [status.apps.find(app => app.adam_id === adamId)?.mode ?? 'dry_run'];
 
-            if (flags.mode === 'live' && modes.every(mode => mode === 'live')) {
+            if (flags.mode !== 'dry_run' && modes.every(mode => mode === flags.mode)) {
                 return this.nothingToChange(status);
             }
 
-            body = { dry_run: flags.mode === 'dry_run' };
+            if (flags.mode === 'off') {
+                // Off keeps the Live choice the status shows, so a later turn-on can restore it.
+                body = { dry_run: !modes.every(mode => mode === 'live'), enabled: false };
+            } else {
+                body = { dry_run: flags.mode === 'dry_run' };
+
+                if (modes.includes('off')) {
+                    body.enabled = true;
+                }
+            }
+
             path = adamId === undefined ? '/budget-autopilot/apps/settings' : `/budget-autopilot/apps/${adamId}/settings`;
-            summary = this.appSummaryFor(adamId, body.dry_run, status.enabled);
+            summary = this.appSummaryFor(adamId, body, status.enabled);
             previewHeading = 'Campaigns that go live:';
+            companyEnabled = status.enabled;
         }
 
         if (!body.dry_run && body.enabled !== false) {
@@ -100,7 +114,7 @@ export default class AsaBudgetAutopilotUpdate extends Command {
                 this.error('Live mode is not available for this company right now.', { exit: 1 });
             }
 
-            if (body.enabled ?? status.enabled) {
+            if (companyEnabled) {
                 await this.previewLive(client, previewHeading, adamId);
             }
         }
@@ -123,16 +137,26 @@ export default class AsaBudgetAutopilotUpdate extends Command {
         return result;
     }
 
-    private appSummaryFor(adamId: number | undefined, dryRun: boolean, enabled: boolean): string {
+    private appSummaryFor(
+        adamId: number | undefined,
+        body: { dry_run: boolean; enabled?: boolean },
+        enabled: boolean,
+    ): string {
         const apps = adamId === undefined ? 'every app' : `app ${adamId}`;
 
-        if (dryRun) {
-            return `Put ${apps} in dry run: the budget autopilot plans changes and writes nothing to Apple Ads for it`;
+        if (body.enabled === false) {
+            return `Put ${apps} in Off: the budget autopilot leaves it alone, its campaigns are not moved nor used as donors or receivers; targets and settings are kept`;
+        }
+
+        const backOn = body.enabled ? '; an app in Off is turned back on' : '';
+
+        if (body.dry_run) {
+            return `Put ${apps} in dry run: the budget autopilot plans changes and writes nothing to Apple Ads for it${backOn}`;
         }
 
         const when = enabled ? '' : ' once the budget autopilot is turned on';
 
-        return `Put ${apps} in Live: the budget autopilot writes its budget changes and campaign pauses to Apple Ads${when}`;
+        return `Put ${apps} in Live: the budget autopilot writes its budget changes and campaign pauses to Apple Ads${when}${backOn}`;
     }
 
     private companySummaryFor(enabled: boolean, dryRun: boolean): string {

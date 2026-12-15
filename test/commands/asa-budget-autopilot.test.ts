@@ -232,6 +232,15 @@ describe('asa budget-autopilot', () => {
             expect(methodsOf(fetchStub)).to.deep.equal(['GET']);
         });
 
+        it('--mode live on an app in Off sends enabled true; on a stopped company it reads no fronts', async () => {
+            fetchStub = mockFetch([{ ...STATUS, apps: [{ ...STATUS.apps[0], mode: 'off' }], enabled: false }, STATUS]);
+
+            await runCommand('asa budget-autopilot update --mode live --adam-id 42 --yes');
+
+            expect(methodsOf(fetchStub)).to.deep.equal(['GET', 'PUT']);
+            assertFetch({ base: ASA_API_BASE, body: { dry_run: false, enabled: true }, callIndex: 1, method: 'PUT', path: '/budget-autopilot/apps/42/settings/', stub: fetchStub });
+        });
+
         it('keeps the turn-off summary for a company that was on', async () => {
             fetchStub = mockFetch([STATUS]);
 
