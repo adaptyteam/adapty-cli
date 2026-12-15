@@ -11,6 +11,10 @@ export type RetentionMode = (typeof retentionModes)[number];
 
 export const retentionMessageTypes = ['default', 'promo'] as const;
 export const retentionMessageStates = ['in_review', 'live', 'rejected', 'inactive'] as const;
+
+/** `needs_action` is only a filter; the other values are the `status` of a message. */
+export const retentionStatusFilters = ['ready', 'awaiting_review', 'source_rejected', 'send_failed', 'needs_action'] as const;
+
 export const retentionStatusActions = ['activate', 'deactivate'] as const;
 export type RetentionStatusAction = (typeof retentionStatusActions)[number];
 
@@ -92,12 +96,15 @@ export type RetentionMessageList = Paginated<RetentionMessageRow> & {
 };
 
 export type ListRetentionMessagesParams = {
+    /** Turned on or turned off; both when left out. */
+    enabled?: boolean | undefined;
     mode: RetentionMode;
     ordering?: string | undefined;
     page?: number | undefined;
     pageSize?: number | undefined;
     search?: string | undefined;
     state?: string | undefined;
+    status?: string | undefined;
     type?: string | undefined;
 };
 

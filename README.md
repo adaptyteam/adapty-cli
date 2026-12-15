@@ -792,12 +792,18 @@ adapty retention-messaging realtime-url get --app UUID
 adapty retention-messaging realtime-url configure --app UUID --mode sandbox|production [--replace-other-url] [--yes]
 adapty retention-messaging performance-test start --app UUID
 adapty retention-messaging messages list --app UUID --mode sandbox|production [--search TEXT] [--type default|promo]
-                                         [--state in_review|live|rejected|inactive] [--ordering FIELD] [--page N] [--page-size N]
+                                         [--state in_review|live|rejected|inactive] [--active | --inactive]
+                                         [--status ready|awaiting_review|source_rejected|send_failed|needs_action]
+                                         [--ordering FIELD] [--page N] [--page-size N]
 adapty retention-messaging messages get MESSAGE_ID --app UUID
 adapty retention-messaging messages create --app UUID --mode sandbox|production --file PATH|- [--image PNG] [--yes]
 adapty retention-messaging messages update MESSAGE_ID --app UUID [--name ...] [--title ...] [--body ...] [--alt-text ...]
                                            [--image PNG | --remove-image] [--file PATH|-] [--yes]
 adapty retention-messaging messages set-status MESSAGE_ID --app UUID --action activate|deactivate [--yes]
+adapty retention-messaging messages retry MESSAGE_ID --app UUID [--yes]
+adapty retention-messaging messages resubmit MESSAGE_ID --app UUID [--yes]
+adapty retention-messaging messages discard-locale MESSAGE_ID LOCALE --app UUID [--yes]
+adapty retention-messaging messages discard-images MESSAGE_ID --app UUID [--yes]
 adapty retention-messaging products suggest --app UUID --mode sandbox|production --type default|promo [--message-id ID]
 adapty retention-messaging promo-offers suggest PRODUCT_ID --app UUID
 adapty retention-messaging plan-switches suggest PRODUCT_ID --app UUID
@@ -805,8 +811,9 @@ adapty retention-messaging plan-switches suggest PRODUCT_ID --app UUID
 
 The setup status works for any app; the realtime URL and the performance test need the App Store key and the Apple
 access; Apple shows a message after the access, the URL and its own approval. `realtime-url configure`, `messages create`,
-`messages update` and `messages set-status` ask in both modes: in a terminal `Apply? [y/N]`, with `--json`, a pipe or no
-terminal exit 6 unless `--yes`. When Apple has the realtime URL of another server, `configure` warns that it replaces it:
+`messages update`, `messages set-status`, `messages retry`, `messages resubmit`, `messages discard-locale` and
+`messages discard-images` ask in both modes: in a terminal `Apply? [y/N]`, with `--json`, a pipe or no terminal exit 6
+unless `--yes`. When Apple has the realtime URL of another server, `configure` warns that it replaces it:
 with no terminal it exits 6 also with `--yes`, unless `--replace-other-url` is given. `messages list` and `messages get`
 ask Apple for review results as the dashboard does, so they can start to show an approved message.
 
@@ -820,6 +827,25 @@ A `locale` is an App Store Connect locale code, exact case. Most languages are t
 `it`, `ko`, `pl`, `sv`); a region or a script is part of the code only when App Store Connect lists it (`de-DE`, `pt-BR`,
 `en-GB`, `zh-Hant`). The server refuses any other code (exit 4), and its error lists the supported codes. The full list
 is Apple's [App Store Connect locale shortcode table](https://developer.apple.com/documentation/appstoreconnectapi/managing-metadata-in-your-app-by-using-locale-shortcodes).
+
+`messages list --status needs_action` finds each message with a failed send or a rejection in any language or image, also
+when the message is ready or inactive; the other four values tell only the state of English (US), its text and its images.
+`--active` gives the messages that are turned on, also while they are in review or rejected, `--inactive` the ones that are
+turned off; with neither flag the list has both. Read the message first (`messages get`), then fix it:
+
+- `retry` sends again to Apple what failed to send, with the same content. Do it first. When `send_failed_reason` is
+  `apple_limit`, it can fail again until Apple has room for the message.
+- When Apple rejected a text or an image, you choose: `messages update` to correct it, `resubmit` to send the same content
+  again (Apple can reject it again), or a discard to keep the live version.
+- `discard-locale` drops the text edit of one language and brings its live text back; a language with no live version is
+  removed from the message, and English (US) with no live version is refused (exit 4). Image edits stay.
+- `discard-images` brings the live header image and bullet icons back, in all languages together. Text edits stay and can
+  go to Apple review again, and a new bullet point keeps its icon.
+- When a language waits for a rejected image (`blocked_by_image`), fix the image, not the text.
+
+A discard cannot be undone, and none of the four turns on an inactive message. They print the message as it is now: when there
+was nothing to fix, nothing changes and it is no error, so compare the statuses, and read the message again before the next
+action. Each is sent once: when its answer is lost (exit 5, or 4 on a 5xx) the result is unknown; read the message.
 
 ### Virtual currencies
 
