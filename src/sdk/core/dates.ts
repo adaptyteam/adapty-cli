@@ -9,7 +9,7 @@ import type { Issue } from './errors.js';
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The shape alone lets 2026-02-30 through; a round trip through Date does not. */
-const isIsoDate = (value: string): boolean => {
+export const isIsoDate = (value: string): boolean => {
     if (!ISO_DATE.test(value)) {
         return false;
     }
