@@ -23,7 +23,8 @@ import type { Http } from '../../core/http/index.js';
  * Apple Retention Messaging of an app: the setup, the messages and the suggestions for a message.
  *
  * Only the reads are retried. A create or an update is never sent twice: it sends the message to
- * Apple review again, and a second create makes a second message. The reads of the setup status,
+ * Apple review again, and a second create makes a second message. The four actions that fix a failed send
+ * or a rejection (`retry` to `discardImages`) have no body and are sent once too. The reads of the setup status,
  * of the list and of one message are reads with an effect, as in the dashboard: the server asks Apple
  * for the review results and saves them, and can start to show an approved message.
  */
@@ -48,8 +49,10 @@ export const retentionMessaging = (http: Http) => {
         messages: {
             list: (appId: string, params: ListRetentionMessagesParams) => http.get<RetentionMessageList>(`${base(appId)}/messages`, {
                 query: {
+                    'filter[enabled]': params.enabled,
                     'filter[search]': params.search,
                     'filter[state]': params.state,
+                    'filter[status]': params.status,
                     'filter[type]': params.type,
                     'mode': params.mode,
                     'ordering': params.ordering,
@@ -69,6 +72,18 @@ export const retentionMessaging = (http: Http) => {
 
             setStatus: (appId: string, messageId: string, action: RetentionStatusAction) =>
                 http.post<RetentionMessageAnswer>(`${base(appId)}/messages/${messageId}/status`, { action }),
+
+            retry: (appId: string, messageId: string) =>
+                http.post<RetentionMessageAnswer>(`${base(appId)}/messages/${messageId}/retry`),
+
+            resubmit: (appId: string, messageId: string) =>
+                http.post<RetentionMessageAnswer>(`${base(appId)}/messages/${messageId}/resubmit`),
+
+            discardLocale: (appId: string, messageId: string, locale: string) =>
+                http.post<RetentionMessageAnswer>(`${base(appId)}/messages/${messageId}/localizations/${locale}/discard`),
+
+            discardImages: (appId: string, messageId: string) =>
+                http.post<RetentionMessageAnswer>(`${base(appId)}/messages/${messageId}/image/discard`),
         },
 
         suggest: {

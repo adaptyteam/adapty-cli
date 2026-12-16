@@ -184,7 +184,7 @@
         "description": "The Apple performance test of Retention Messaging (sandbox)"
       },
       "retention-messaging:messages": {
-        "description": "Retention messages: list with metrics, read, create, update, activate and deactivate"
+        "description": "Retention messages: list with metrics, read, create, update, activate and deactivate, and fix a failed send or a rejection"
       },
       "retention-messaging:products": {
         "description": "Products that a retention message can use"

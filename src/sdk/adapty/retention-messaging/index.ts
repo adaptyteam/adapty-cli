@@ -10,6 +10,7 @@ export {
     retentionModes,
     retentionOrderings,
     retentionStatusActions,
+    retentionStatusFilters,
 } from './model.js';
 export { retentionMessaging } from './resource.js';
 export { planUpdate, validateUpdateImages } from './update.js';

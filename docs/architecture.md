@@ -114,8 +114,10 @@ icon by `image_path`), `change.ts` and `conflicts.ts` (the change of an update a
 part gets the next index and its bullet point that `image_index`), and `image.ts` with `png.ts` and `png-pixels.ts` (the
 image rules on its own PNG reader over `node:zlib`, no decoder dependency). The server replaces the whole message, so the
 command reads it and sends it back merged; the create and the update are never retried, and a lost answer says so.
-`realtime-url configure`, `messages create`, `messages update` and `messages set-status` ask first (exit 6 when nobody
-can answer).
+`messages retry`, `resubmit`, `discard-locale` and `discard-images` are POSTs with no body, never retried either. Their
+answer is the message and does not say whether the action changed it, so the CLI prints the message as it is now and claims
+no change. `realtime-url configure`, `messages create`, `messages update`, `messages set-status` and these four ask first
+(exit 6 when nobody can answer).
 
 `virtual-currencies/` is the apps shape: `create.ts`, `update.ts` (the read and both fields: the server clears the
 description on null), `mappings.ts` (the form of a mapping file, and the upsert body), `transactions.ts` (the ledger
@@ -260,6 +262,9 @@ text or JSON.
 - `base/adapty/fonts-command.ts` — `FontsCommand`, `AdaptyCommand` plus what the `fonts` commands share: a package
   sent file by file with its per-file report and exit code, and the flows that need a publish after a change of a
   family they use. Commands import it through `index.ts`.
+- `base/adapty/retention-action-command.ts` — `RetentionActionCommand`, `AdaptyCommand` plus what the four
+  `retention-messaging messages` actions that fix a message share: the question, the one send with the advice on a lost
+  answer, and the neutral result. Commands import it through `index.ts`.
 - `base/adapty/metrics-flags.ts` — the flags and arguments only the metrics commands take (`--ids`, `--type`,
   `--csv`, `--depth` and the optional period flags), built on the shared `--filter` parser and `--timezone` of
   `flags.ts`, and `metricsInput`, where they meet the sdk's field names. Commands import them through `index.ts`.
@@ -356,6 +361,7 @@ base/
 │   ├── fonts-command.ts
 │   ├── metrics-flags.ts
 │   ├── migration-command.ts
+│   ├── retention-action-command.ts
 │   ├── build.ts
 │   ├── flags.ts
 │   └── openSession.ts
@@ -421,7 +427,7 @@ resolve `../../base/adapty` to its index automatically. See
 | 3 | auth — no token, expired, or authorization refused |
 | 4 | api — the server rejected a well-formed request |
 | 5 | network — no whole answer came: the server was not reached, or the connection broke before the end of the answer body (a write can have gone through) |
-| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `products delete`, `segments delete`, `access-levels delete`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
+| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `products delete`, `segments delete`, `access-levels delete`, `retention-messaging messages retry`, `resubmit`, `discard-locale`, `discard-images`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
 | 130 | cancelled — Ctrl+C (128 + SIGINT) |
 
 ### The `--json` contract
