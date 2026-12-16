@@ -1,3 +1,7 @@
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { runCommand } from '@oclif/test';
 import { expect } from 'chai';
 
@@ -848,6 +852,61 @@ describe('asa keyword-autopilot', () => {
 
             expect(sentBody(fetchStub, 0)).to.deep.equal({ campaign_internal_id: CAMPAIGN_ID, target_cpp: '5' });
             expect(requestOf(fetchStub, 0).headers.get('Idempotency-Key')).to.match(/^[\da-f-]{36}$/);
+        });
+
+        it('posts a keyword list with per-keyword cap and target_cpp from --keywords-file', async () => {
+            const keywords = [
+                { cap: '4.50', targeting_keyword_internal_id: AD_GROUP_ID, target_cpp: '9' },
+                { targeting_keyword_internal_id: CAMPAIGN_ID },
+            ];
+
+            const dir = await mkdtemp(join(tmpdir(), 'adapty-kw-enroll-'));
+            const path = join(dir, 'keywords.json');
+
+            await writeFile(path, JSON.stringify(keywords));
+
+            const listOperation = operation('queued', null, { scope_id: null, scope_type: 'keywords' });
+
+            fetchStub = mockFetchSteps([{ body: listOperation, status: 202 }]);
+
+            await runCommand(`asa keyword-autopilot bulk-enroll --yes --no-wait --keywords-file ${path} --target-cpp 12.50 --country us`);
+
+            expect(sentBody(fetchStub, 0)).to.deep.equal({ country: 'US', keywords, target_cpp: '12.50' });
+        });
+
+        it('refuses a keywords file that is unreadable, not JSON, not a list or empty, and one combined with a scope', async () => {
+            fetchStub = mockFetchSteps([{ body: QUEUED, status: 202 }]);
+
+            const dir = await mkdtemp(join(tmpdir(), 'adapty-kw-enroll-'));
+            const notJson = join(dir, 'a.json');
+            const notList = join(dir, 'b.json');
+            const empty = join(dir, 'c.json');
+
+            await writeFile(notJson, 'nope');
+            await writeFile(notList, '{}');
+            await writeFile(empty, '[]');
+
+            const missing = await runCommand(`asa keyword-autopilot bulk-enroll --yes --keywords-file ${join(dir, 'none.json')} --target-cpp 5`);
+            const bad = await runCommand(`asa keyword-autopilot bulk-enroll --yes --keywords-file ${notJson} --target-cpp 5`);
+            const object = await runCommand(`asa keyword-autopilot bulk-enroll --yes --keywords-file ${notList} --target-cpp 5`);
+            const none = await runCommand(`asa keyword-autopilot bulk-enroll --yes --keywords-file ${empty} --target-cpp 5`);
+            const both = await runCommand(`asa keyword-autopilot bulk-enroll --yes --keywords-file ${empty} --ad-group ${AD_GROUP_ID} --target-cpp 5`);
+
+            expect(missing.error?.oclif?.exit).to.equal(2);
+            expect(bad.error?.message).to.contain('not valid JSON');
+            expect(object.error?.oclif?.exit).to.equal(2);
+            expect(none.error?.oclif?.exit).to.equal(2);
+            expect(both.error?.message).to.contain('--ad-group');
+            expect(fetchStub.called).to.equal(false);
+        });
+
+        it('bulk-status prints a keyword list operation with no scope id', async () => {
+            fetchStub = mockFetchSteps([{ body: operation('running', null, { scope_id: null, scope_type: 'keywords' }) }]);
+
+            const { stdout } = await runCommand(`asa keyword-autopilot bulk-status ${TEST_RESOURCE_ID}`);
+
+            expect(stdout).to.contain('Scope: keywords');
+            expect(stdout).to.not.contain('null');
         });
 
         it('refuses both scopes together, neither scope, a bad id and a bad amount before the network', async () => {

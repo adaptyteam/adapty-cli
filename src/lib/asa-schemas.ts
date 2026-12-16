@@ -965,8 +965,8 @@ export type AsaKeywordEnrollmentOperationDTO = {
     created_at: string;
     finished_at: null | string;
     operation_id: string;
-    scope_id: string;
-    scope_type: 'ad_group' | 'campaign';
+    scope_id: null | string;
+    scope_type: 'ad_group' | 'campaign' | 'keywords';
     started_at: null | string;
     status: AsaKeywordEnrollmentOperationStatus;
     summary: AsaKeywordEnrollmentOperationSummaryDTO | null;

@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import { Command, Flags } from '@oclif/core';
 
 import { asaWrite, createAsaClient, noteReplay } from '../../../lib/asa-client.js';
@@ -15,12 +17,13 @@ const TERMINAL_STATUSES = new Set(['failed', 'succeeded']);
 
 export default class AsaKeywordAutopilotBulkEnroll extends Command {
     static override description
-        = 'Enroll every eligible keyword of an ad group or a campaign into the keyword autopilot as one background operation; the autopilot then changes their bids';
+        = 'Enroll every eligible keyword of an ad group or a campaign, or a list of keywords each with its own cap and target, into the keyword autopilot as one background operation; the autopilot then changes their bids';
 
     static override enableJsonFlag = true;
     static override examples = [
         '<%= config.bin %> asa keyword-autopilot bulk-enroll --ad-group UUID --target-cpp 12.50',
         '<%= config.bin %> asa keyword-autopilot bulk-enroll --campaign UUID --target-cpp 12.50 --country US --yes --no-wait',
+        '<%= config.bin %> asa keyword-autopilot bulk-enroll --keywords-file keywords.json --target-cpp 12.50',
     ];
 
     static override flags = {
@@ -30,12 +33,12 @@ export default class AsaKeywordAutopilotBulkEnroll extends Command {
             'Multiplier of the bid cap the autopilot computes for every keyword (server default 1.0)',
         ),
         'ad-group': Flags.string({
-            description: 'Ad group to enroll (UUID, the internal_id printed by asa ad-groups list); give this or --campaign',
-            exactlyOne: ['ad-group', 'campaign'],
+            description: 'Ad group to enroll (UUID, the internal_id printed by asa ad-groups list); give this, --campaign or --keywords-file',
+            exactlyOne: ['ad-group', 'campaign', 'keywords-file'],
         }),
         'campaign': Flags.string({
-            description: 'Campaign to enroll (UUID, the internal_id printed by asa campaigns list); give this or --ad-group',
-            exactlyOne: ['ad-group', 'campaign'],
+            description: 'Campaign to enroll (UUID, the internal_id printed by asa campaigns list); give this, --ad-group or --keywords-file',
+            exactlyOne: ['ad-group', 'campaign', 'keywords-file'],
         }),
         'country': Flags.string({
             description: 'Two-letter country code, applied to every keyword; needed when the keywords have no country of their own',
@@ -47,9 +50,14 @@ export default class AsaKeywordAutopilotBulkEnroll extends Command {
                 return value.toUpperCase();
             }),
         }),
+        'keywords-file': Flags.string({
+            description: 'JSON file (or - for stdin) with a list of 1 to 200 keywords, each {"targeting_keyword_internal_id": UUID, "cap"?: amount, "target_cpp"?: amount}; give this, --ad-group or --campaign. '
+                + 'A cap is used as given; a keyword without one gets the computed cap, and one without target_cpp gets --target-cpp',
+            exactlyOne: ['ad-group', 'campaign', 'keywords-file'],
+        }),
         'poll-interval': Flags.integer({ default: 5, description: 'Seconds between progress polls' }),
         'target-cpp': positiveDecimalFlag(
-            'Target cost per paying user for every keyword, in the currency of your Apple Ads account (nothing is converted)',
+            'Target cost per paying user for every keyword without a target_cpp of its own, in the currency of your Apple Ads account (nothing is converted)',
             { required: true },
         ),
         'timeout': Flags.integer({ default: 900, description: 'Max seconds to wait for the operation to finish' }),
@@ -63,14 +71,25 @@ export default class AsaKeywordAutopilotBulkEnroll extends Command {
     async run(): Promise<AsaKeywordEnrollmentOperationDTO | { operation_id: string }> {
         const { flags } = await this.parse(AsaKeywordAutopilotBulkEnroll);
 
-        const scope = flags['ad-group'] === undefined
-            ? { campaign_internal_id: flags.campaign }
-            : { ad_group_internal_id: flags['ad-group'] };
+        const keywordsFile = flags['keywords-file'];
+        let scope: Record<string, unknown>;
+        let target: string;
 
-        const scopeId = flags['ad-group'] ?? flags.campaign;
+        if (keywordsFile === undefined) {
+            scope = flags['ad-group'] === undefined
+                ? { campaign_internal_id: flags.campaign }
+                : { ad_group_internal_id: flags['ad-group'] };
 
-        if (scopeId === undefined || !isValidUuid(scopeId)) {
-            this.error('Invalid ad group or campaign ID format. Run `adapty asa ad-groups list` or `adapty asa campaigns list` to find it.', { exit: 2 });
+            const scopeId = flags['ad-group'] ?? flags.campaign;
+
+            if (scopeId === undefined || !isValidUuid(scopeId)) {
+                this.error('Invalid ad group or campaign ID format. Run `adapty asa ad-groups list` or `adapty asa campaigns list` to find it.', { exit: 2 });
+            }
+
+            target = flags['ad-group'] === undefined ? 'campaign' : 'ad group';
+        } else {
+            scope = { keywords: await this.readKeywords(keywordsFile) };
+            target = 'listed';
         }
 
         const body = {
@@ -80,17 +99,18 @@ export default class AsaKeywordAutopilotBulkEnroll extends Command {
             ...(flags.aggressiveness === undefined ? {} : { aggressiveness: flags.aggressiveness }),
         };
 
-        const target = flags['ad-group'] === undefined ? 'campaign' : 'ad group';
-
         await confirmMutation(
             this,
             {
                 body,
                 method: 'POST',
                 path: '/keyword-autopilot/enrollment-operations/',
-                summary: `Connect every eligible keyword of the ${target} to the keyword autopilot, which then changes their bids and can pause them. `
-                    + 'Places are limited by the company limit and go to the keywords with the highest 28-day spend. '
-                    + 'Once started the operation has no cancel, and keywords are taken off one by one with unenroll',
+                summary: (target === 'listed'
+                    ? 'Connect the listed keywords to the keyword autopilot, each with its own cap when it has one'
+                    : `Connect every eligible keyword of the ${target}`)
+                + ' to the keyword autopilot, which then changes their bids and can pause them. '
+                + 'Places are limited by the company limit and go to the keywords with the highest 28-day spend. '
+                + 'Once started the operation has no cancel, and keywords are taken off one by one with unenroll',
             },
             flags.yes,
         );
@@ -124,6 +144,40 @@ export default class AsaKeywordAutopilotBulkEnroll extends Command {
         }
 
         return operation;
+    }
+
+    private async readKeywords(source: string): Promise<unknown[]> {
+        let raw: string;
+
+        if (source === '-') {
+            const chunks: Buffer[] = [];
+
+            for await (const chunk of process.stdin) {
+                chunks.push(chunk as Buffer);
+            }
+
+            raw = Buffer.concat(chunks).toString('utf8');
+        } else {
+            try {
+                raw = await readFile(source, 'utf8');
+            } catch {
+                this.error(`Cannot read file: ${source}`, { exit: 2 });
+            }
+        }
+
+        let parsed: unknown;
+
+        try {
+            parsed = JSON.parse(raw);
+        } catch {
+            this.error('The keywords file is not valid JSON.', { exit: 2 });
+        }
+
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+            this.error('The keywords file must hold a non-empty JSON array of {"targeting_keyword_internal_id": UUID, "cap"?: amount, "target_cpp"?: amount}.', { exit: 2 });
+        }
+
+        return parsed as unknown[];
     }
 
     private async waitForCompletion(
