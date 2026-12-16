@@ -276,6 +276,24 @@ export function positiveDecimalFlag(description: string, opts: { required?: bool
     });
 }
 
+async function parseShare(input: string): Promise<string> {
+    await parsePositiveDecimal(input);
+
+    if (Number(input) > 1) {
+        throw new Error('A conversion share must be above 0 and at most 1, e.g. 0.35.');
+    }
+
+    return input;
+}
+
+export function shareFlag(description: string, dependsOn: string[]) {
+    return Flags.string({
+        dependsOn,
+        description: `${description} (share above 0 and up to 1, e.g. 0.35)`,
+        parse: parseShare,
+    });
+}
+
 export const feedWindowFlags = {
     'date-from': Flags.string({
         description:

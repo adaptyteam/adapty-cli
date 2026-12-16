@@ -642,6 +642,8 @@ export type AsaKeywordAutopilotDecisionDTO = {
     window: string;
 };
 
+export type AsaKeywordAutopilotEconomicsSource = 'app_average' | 'client' | 'country';
+
 export type AsaKeywordAutopilotKeywordDTO = {
     ad_group_internal_id: string;
     adam_id: number;
@@ -652,6 +654,7 @@ export type AsaKeywordAutopilotKeywordDTO = {
     country: string;
     currency: null | string;
     disabled_reason: null | string;
+    economics_source: AsaKeywordAutopilotEconomicsSource | null;
     enabled: boolean;
     enrolled_at: string;
     final_target_cpp: null | string;
@@ -714,6 +717,7 @@ export type AsaKeywordAutopilotEnrollmentDTO = {
     cr3_country: null | number;
     currency: null | string;
     disabled_reason: null | string;
+    economics_source: AsaKeywordAutopilotEconomicsSource | null;
     enabled: boolean;
     internal_id: string;
     maturity_days: null | number;
@@ -786,6 +790,7 @@ export type AsaKeywordAutopilotReportKeywordDTO = {
         cr3_country: null | number;
         currency: null | string;
         disabled_reason: null | string;
+        economics_source: AsaKeywordAutopilotEconomicsSource | null;
         enabled: boolean;
         enrolled_at: string;
         enrolled_by: null | string;
@@ -943,6 +948,7 @@ export type AsaKeywordAutopilotEligibilityDTO = {
         company_connected: null | number;
         company_limit: null | number;
         default_cap: null | string;
+        economics_source: AsaKeywordAutopilotEconomicsSource | null;
         eligible: boolean;
         reason: AsaKeywordAutopilotEligibilityReason | null;
         suggested_start_bid: null | string;

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { Command, Flags } from '@oclif/core';
 
 import { asaWrite, createAsaClient, noteReplay } from '../../../lib/asa-client.js';
-import { idempotencyFlags, positiveDecimalFlag } from '../../../lib/asa-flags.js';
+import { idempotencyFlags, positiveDecimalFlag, shareFlag } from '../../../lib/asa-flags.js';
 import { confirmFlags, confirmMutation } from '../../../lib/confirm.js';
 import { isValidUuid } from '../../../lib/flags.js';
 
@@ -24,6 +24,7 @@ export default class AsaKeywordAutopilotBulkEnroll extends Command {
         '<%= config.bin %> asa keyword-autopilot bulk-enroll --ad-group UUID --target-cpp 12.50',
         '<%= config.bin %> asa keyword-autopilot bulk-enroll --campaign UUID --target-cpp 12.50 --country US --yes --no-wait',
         '<%= config.bin %> asa keyword-autopilot bulk-enroll --keywords-file keywords.json --target-cpp 12.50',
+        '<%= config.bin %> asa keyword-autopilot bulk-enroll --keywords-file keywords.json --target-cpp 12.50 --cr2-prior 0.35 --cr3-country 0.4',
     ];
 
     static override flags = {
@@ -50,9 +51,17 @@ export default class AsaKeywordAutopilotBulkEnroll extends Command {
                 return value.toUpperCase();
             }),
         }),
+        'cr2-prior': shareFlag(
+            'Your own share of installs that start a trial, for every listed keyword; give it together with --cr3-country and --keywords-file. Every keyword then stands on these two numbers and needs a cap of its own, or it is skipped as cap_required',
+            ['cr3-country', 'keywords-file'],
+        ),
+        'cr3-country': shareFlag(
+            'Your own share of trials that become paid, for every listed keyword; give it together with --cr2-prior and --keywords-file',
+            ['cr2-prior', 'keywords-file'],
+        ),
         'keywords-file': Flags.string({
             description: 'JSON file (or - for stdin) with a list of 1 to 200 keywords, each {"targeting_keyword_internal_id": UUID, "cap"?: amount, "target_cpp"?: amount}; give this, --ad-group or --campaign. '
-                + 'A cap is used as given; a keyword without one gets the computed cap, and one without target_cpp gets --target-cpp',
+                + 'A cap is used as given; a keyword without one gets the computed cap only when it stands on its own country data, otherwise it is skipped as cap_required; a keyword without target_cpp gets --target-cpp',
             exactlyOne: ['ad-group', 'campaign', 'keywords-file'],
         }),
         'poll-interval': Flags.integer({ default: 5, description: 'Seconds between progress polls' }),
@@ -95,6 +104,8 @@ export default class AsaKeywordAutopilotBulkEnroll extends Command {
         const body = {
             ...scope,
             target_cpp: flags['target-cpp'],
+            ...(flags['cr2-prior'] === undefined ? {} : { cr2_prior: flags['cr2-prior'] }),
+            ...(flags['cr3-country'] === undefined ? {} : { cr3_country: flags['cr3-country'] }),
             ...(flags.country === undefined ? {} : { country: flags.country }),
             ...(flags.aggressiveness === undefined ? {} : { aggressiveness: flags.aggressiveness }),
         };
@@ -106,7 +117,7 @@ export default class AsaKeywordAutopilotBulkEnroll extends Command {
                 method: 'POST',
                 path: '/keyword-autopilot/enrollment-operations/',
                 summary: (target === 'listed'
-                    ? 'Connect the listed keywords, each with its own cap when it has one, to the keyword autopilot'
+                    ? `Connect the listed keywords, each with its own cap when it has one, to the keyword autopilot${flags['cr2-prior'] === undefined ? '' : `, starting from the conversions you state (install to trial ${flags['cr2-prior']}, trial to paid ${flags['cr3-country']})`}`
                     : `Connect every eligible keyword of the ${target} to the keyword autopilot`)
                 + ', which then changes their bids and can pause them. '
                 + 'Places are limited by the company limit and go to the keywords with the highest 28-day spend. '

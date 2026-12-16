@@ -1,7 +1,7 @@
 import { Command, Flags } from '@oclif/core';
 
 import { asaWrite, createAsaClient, noteReplay } from '../../../lib/asa-client.js';
-import { idempotencyFlags, positiveDecimalFlag } from '../../../lib/asa-flags.js';
+import { idempotencyFlags, positiveDecimalFlag, shareFlag } from '../../../lib/asa-flags.js';
 import { confirmFlags, confirmMutation } from '../../../lib/confirm.js';
 import { isValidUuid } from '../../../lib/flags.js';
 import { printResponse } from '../../../lib/output.js';
@@ -18,6 +18,7 @@ export default class AsaKeywordAutopilotEnroll extends Command {
     static override examples = [
         '<%= config.bin %> asa keyword-autopilot enroll --targeting-keyword UUID --target-cpp 12.50',
         '<%= config.bin %> asa keyword-autopilot enroll --targeting-keyword UUID --target-cpp 12.50 --cap 3 --country US --yes',
+        '<%= config.bin %> asa keyword-autopilot enroll --targeting-keyword UUID --target-cpp 12.50 --cap 3 --cr2-prior 0.35 --cr3-country 0.4',
     ];
 
     static override flags = {
@@ -27,7 +28,15 @@ export default class AsaKeywordAutopilotEnroll extends Command {
             'Multiplier of the bid cap the autopilot computes (server default 1.0); it has no effect when --cap is given',
         ),
         'cap': positiveDecimalFlag(
-            'Bid cap, used as given instead of the computed one; it limits raises while the keyword ramps and is tested, and a working keyword may be bid above it',
+            'Bid cap, used as given instead of the computed one; required when the keyword does not stand on its own country data (eligibility says app_average) or you state conversions; it limits raises while the keyword ramps and is tested, and a working keyword may be bid above it',
+        ),
+        'cr2-prior': shareFlag(
+            'Your own share of installs that start a trial; give it together with --cr3-country and --cap. The keyword then stands on these two numbers, not on Adapty data of its country, and the economics of the country are not read',
+            ['cr3-country', 'cap'],
+        ),
+        'cr3-country': shareFlag(
+            'Your own share of trials that become paid; give it together with --cr2-prior and --cap',
+            ['cr2-prior', 'cap'],
         ),
         'country': Flags.string({
             description: 'Two-letter country code; needed when the keyword campaign targets more than one country',
@@ -60,6 +69,8 @@ export default class AsaKeywordAutopilotEnroll extends Command {
             targeting_keyword_internal_id: flags['targeting-keyword'],
             target_cpp: flags['target-cpp'],
             ...(flags.cap === undefined ? {} : { cap: flags.cap }),
+            ...(flags['cr2-prior'] === undefined ? {} : { cr2_prior: flags['cr2-prior'] }),
+            ...(flags['cr3-country'] === undefined ? {} : { cr3_country: flags['cr3-country'] }),
             ...(flags.country === undefined ? {} : { country: flags.country }),
             ...(flags.aggressiveness === undefined ? {} : { aggressiveness: flags.aggressiveness }),
         };
@@ -70,7 +81,10 @@ export default class AsaKeywordAutopilotEnroll extends Command {
                 body,
                 method: 'POST',
                 path: '/keyword-autopilot/keywords/',
-                summary: 'Enroll the keyword into the keyword autopilot: it manages the keyword\'s bid and can pause the keyword in Apple Ads',
+                summary: 'Enroll the keyword into the keyword autopilot: it manages the keyword\'s bid and can pause the keyword in Apple Ads'
+                    + (flags['cr2-prior'] === undefined
+                        ? ''
+                        : `. It starts from the conversions you state (install to trial ${flags['cr2-prior']}, trial to paid ${flags['cr3-country']}), not from Adapty data`),
             },
             flags.yes,
         );

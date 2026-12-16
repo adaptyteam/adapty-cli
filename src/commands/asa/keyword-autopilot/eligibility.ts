@@ -11,7 +11,7 @@ const MAX_KEYWORDS = 200;
 
 export default class AsaKeywordAutopilotEligibility extends Command {
     static override description
-        = 'Check which Apple Ads keywords can be enrolled into the keyword autopilot, up to 200 per call; reads only and enrolls nothing';
+        = 'Check which Apple Ads keywords can be enrolled into the keyword autopilot, up to 200 per call; reads only and enrolls nothing. An eligible keyword shows its economics source: country (its own Adapty data) or app_average (the app average, reduced by a safety factor; pass the default_cap, or your own number, as --cap at enrollment)';
 
     static override enableJsonFlag = true;
     static override examples = [
@@ -31,7 +31,7 @@ export default class AsaKeywordAutopilotEligibility extends Command {
             }),
         }),
         'target-cpp': positiveDecimalFlag(
-            'Target cost per paying user, applied to every keyword; with it an eligible keyword also gets its default_cap and suggested_start_bid',
+            'Target cost per paying user, applied to every keyword; with it an eligible keyword also gets its default_cap and suggested_start_bid. For a keyword on app_average, default_cap is the recommended value to pass as --cap at enrollment',
         ),
         'targeting-keyword': Flags.string({
             description: `Apple Ads keyword to check (UUID, the internal_id printed by asa keywords list); repeat for 1-${MAX_KEYWORDS} keywords`,
@@ -69,11 +69,13 @@ export default class AsaKeywordAutopilotEligibility extends Command {
             const cap = item.default_cap === null ? '' : `; default cap ${item.default_cap}`;
             const bid = typeof item.suggested_start_bid === 'string' ? `; suggested start bid ${item.suggested_start_bid}` : '';
 
+            const source = item.eligible && item.economics_source ? `; economics source ${item.economics_source}` : '';
+
             const limit = typeof item.company_limit === 'number'
                 ? `; company limit ${item.company_limit}, ${item.company_connected ?? 'unknown'} keywords connected`
                 : '';
 
-            this.log(`${item.targeting_keyword_internal_id}: ${verdict}${cap}${bid}${limit}`);
+            this.log(`${item.targeting_keyword_internal_id}: ${verdict}${source}${cap}${bid}${limit}`);
         }
 
         return result;

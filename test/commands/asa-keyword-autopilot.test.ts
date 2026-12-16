@@ -197,6 +197,31 @@ describe('asa keyword-autopilot', () => {
             expect(stdout).to.contain('Keyword enrolled.');
         });
 
+        it('sends the stated conversions with the cap and prints the economics source', async () => {
+            fetchStub = mockFetch([{ ...ENROLLED, economics_source: 'client' }]);
+
+            const { stdout } = await runCommand(
+                `asa keyword-autopilot enroll --yes --targeting-keyword ${TEST_RESOURCE_ID} --target-cpp 5 --cap 3 --cr2-prior 0.35 --cr3-country 0.4`,
+            );
+
+            expect(sentBody(fetchStub, 0)).to.include({ cap: '3', cr2_prior: '0.35', cr3_country: '0.4' });
+            expect(stdout).to.contain('Economics Source: client');
+        });
+
+        it('refuses the conversions without the cap, one without the other and a share above 1 before the network', async () => {
+            fetchStub = mockFetch([ENROLLED]);
+
+            const base = `asa keyword-autopilot enroll --yes --targeting-keyword ${TEST_RESOURCE_ID} --target-cpp 5`;
+            const noCap = await runCommand(`${base} --cr2-prior 0.35 --cr3-country 0.4`);
+            const lone = await runCommand(`${base} --cap 3 --cr2-prior 0.35`);
+            const big = await runCommand(`${base} --cap 3 --cr2-prior 1.5 --cr3-country 0.4`);
+
+            expect(noCap.error?.oclif?.exit).to.equal(2);
+            expect(lone.error?.oclif?.exit).to.equal(2);
+            expect(big.error?.message).to.contain('at most 1');
+            expect(fetchStub.called).to.equal(false);
+        });
+
         it('returns the API answer unchanged for --json --yes', async () => {
             fetchStub = mockFetch([ENROLLED]);
 
@@ -342,6 +367,27 @@ describe('asa keyword-autopilot', () => {
             expect(stdout).to.contain(`${TEST_RESOURCE_ID}: eligible; default cap 10.00; suggested start bid 5.50`);
             expect(stdout).to.contain(`${OTHER_ID}: not eligible (company_limit_reached); company limit 1000, 1000 keywords connected`);
             expect(stdout).to.contain(`${refusal}: not eligible (multi_country)`);
+        });
+
+        it('prints the economics source of an eligible keyword', async () => {
+            fetchStub = mockFetch([{
+                items: [{
+                    company_connected: null,
+                    company_limit: null,
+                    default_cap: '4.00',
+                    economics_source: 'app_average',
+                    eligible: true,
+                    reason: null,
+                    suggested_start_bid: null,
+                    targeting_keyword_internal_id: TEST_RESOURCE_ID,
+                }],
+            }]);
+
+            const { stdout } = await runCommand(
+                `asa keyword-autopilot eligibility --targeting-keyword ${TEST_RESOURCE_ID} --target-cpp 10`,
+            );
+
+            expect(stdout).to.contain(`${TEST_RESOURCE_ID}: eligible; economics source app_average; default cap 4.00`);
         });
 
         it('sends only the ids when the optional flags are absent and keeps --json unchanged', async () => {
@@ -897,6 +943,31 @@ describe('asa keyword-autopilot', () => {
             expect(object.error?.oclif?.exit).to.equal(2);
             expect(none.error?.oclif?.exit).to.equal(2);
             expect(both.error?.message).to.contain('--ad-group');
+            expect(fetchStub.called).to.equal(false);
+        });
+
+        it('sends the stated conversions at the top level of a keyword list operation', async () => {
+            const keywords = [{ cap: '4.50', targeting_keyword_internal_id: AD_GROUP_ID }];
+            const dir = await mkdtemp(join(tmpdir(), 'adapty-kw-enroll-'));
+            const path = join(dir, 'keywords.json');
+
+            await writeFile(path, JSON.stringify(keywords));
+
+            fetchStub = mockFetchSteps([{ body: operation('queued', null, { scope_id: null, scope_type: 'keywords' }), status: 202 }]);
+
+            await runCommand(`asa keyword-autopilot bulk-enroll --yes --no-wait --keywords-file ${path} --target-cpp 12.50 --cr2-prior 0.35 --cr3-country 0.4`);
+
+            expect(sentBody(fetchStub, 0)).to.deep.equal({ cr2_prior: '0.35', cr3_country: '0.4', keywords, target_cpp: '12.50' });
+        });
+
+        it('refuses the conversions with an ad group or without each other before the network', async () => {
+            fetchStub = mockFetchSteps([{ body: QUEUED, status: 202 }]);
+
+            const withGroup = await runCommand(`asa keyword-autopilot bulk-enroll --yes --ad-group ${AD_GROUP_ID} --target-cpp 5 --cr2-prior 0.35 --cr3-country 0.4`);
+            const lone = await runCommand(`asa keyword-autopilot bulk-enroll --yes --keywords-file keywords.json --target-cpp 5 --cr2-prior 0.35`);
+
+            expect(withGroup.error?.oclif?.exit).to.equal(2);
+            expect(lone.error?.oclif?.exit).to.equal(2);
             expect(fetchStub.called).to.equal(false);
         });
 
