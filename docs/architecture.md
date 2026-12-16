@@ -117,7 +117,10 @@ command reads it and sends it back merged; the create and the update are never r
 `messages retry`, `resubmit`, `discard-locale` and `discard-images` are POSTs with no body, never retried either. Their
 answer is the message and does not say whether the action changed it, so the CLI prints the message as it is now and claims
 no change. `realtime-url configure`, `messages create`, `messages update`, `messages set-status` and these four ask first
-(exit 6 when nobody can answer).
+(exit 6 when nobody can answer). `report.ts` is the report of a period (`retention-messaging report`), one whole answer with no
+pages: a GET with no effect, retried like every read except on a 504, which says that the server stopped a report that is too
+long. A success without the rows or the `meta` fields that the CSV needs is a `malformed_response`. The columns come from
+`meta.group_by`, so a report with no rows has its header too (`cli/views/retention-report.ts`).
 
 `virtual-currencies/` is the apps shape: `create.ts`, `update.ts` (the read and both fields: the server clears the
 description on null), `mappings.ts` (the form of a mapping file, and the upsert body), `transactions.ts` (the ledger
