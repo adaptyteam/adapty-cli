@@ -106,9 +106,9 @@ export default class AsaKeywordAutopilotBulkEnroll extends Command {
                 method: 'POST',
                 path: '/keyword-autopilot/enrollment-operations/',
                 summary: (target === 'listed'
-                    ? 'Connect the listed keywords to the keyword autopilot, each with its own cap when it has one'
-                    : `Connect every eligible keyword of the ${target}`)
-                + ' to the keyword autopilot, which then changes their bids and can pause them. '
+                    ? 'Connect the listed keywords, each with its own cap when it has one, to the keyword autopilot'
+                    : `Connect every eligible keyword of the ${target} to the keyword autopilot`)
+                + ', which then changes their bids and can pause them. '
                 + 'Places are limited by the company limit and go to the keywords with the highest 28-day spend. '
                 + 'Once started the operation has no cancel, and keywords are taken off one by one with unenroll',
             },
