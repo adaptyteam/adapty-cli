@@ -465,7 +465,7 @@ describe('flows versions', () => {
             expect(bodyOf(fetchStub, 1)).to.deep.equal({});
         });
 
-        it('a conflict shows the API message and says to list the versions again', async () => {
+        it('a conflict shows the API message and says to read the flow again', async () => {
             const message = 'This flow configuration was already updated by Bob (bob@example.com). Reload and try again.';
 
             fetchStub = mockFetchSteps([{ body: page([draftRow(), liveRow, oldRow]) }, apiError(409, 'flow_config_conflict', message)]);
@@ -473,7 +473,9 @@ describe('flows versions', () => {
             const { error } = await runCommand(`${restore} --yes --expected-updated-at 1`);
 
             expect(error?.oclif?.exit).to.equal(exitCode.api);
-            expect(error?.message).to.equal(`${message}\nList the versions again and retry.`);
+
+            expect(error?.message).to.equal(`${message}\nSomebody changed the flow after your read, and nothing was written. Read the flow `
+                + 'again and retry with the updated_at of that read.');
         });
 
         it('a restore while the draft publishes says to wait, in the text and in --json', async () => {

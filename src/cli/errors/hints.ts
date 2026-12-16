@@ -5,7 +5,8 @@
  */
 const HINTS: Readonly<Record<string, string>> = {
     flow_archived: 'The flow is archived. Bring it back with `adapty flows restore` first.',
-    flow_config_conflict: 'List the versions again and retry.',
+    flow_config_conflict: 'Somebody changed the flow after your read, and nothing was written. Read the flow again and retry with '
+        + 'the updated_at of that read.',
     flow_publishing: 'Wait until the publish ends.',
     hypothesis_duplicate: 'Run `adapty hypotheses get --app <app> <id>` to see the open one, or pass --force to create another.',
     hypothesis_link_failed: 'Run `adapty hypotheses by-ab-test --app <app> <ab_test_id>` to see what the test already judges, '

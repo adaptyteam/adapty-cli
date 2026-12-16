@@ -40,7 +40,8 @@ src/
                      # delete (asks first; implementation in src/cli/commands/placements/delete.ts);
                      # metrics/ (list, get, values — flow and paywall placements, --type; implementation in src/cli/commands/placements/metrics)
     flows/           # list, get, create; archive (asks first), restore (does not ask) — implementation in
-                     # src/cli/commands/flows/archive.ts and restore.ts; config/ (get, update — builder config with optimistic lock;
+                     # src/cli/commands/flows/archive.ts and restore.ts; config/ (get, update — builder config with optimistic lock:
+                     # the shared content and the default layout only;
                      # preview — local config → render URL, opens on a TTY, prints bare URL when piped;
                      # capture is the caller's job, the CLI only builds the URL;
                      # validate — advisory publishability check, always 200, exits non-zero when invalid);
@@ -54,6 +55,10 @@ src/
                      # replaces a draft, --yes needs --expected-updated-at); duplicate (a copy as a new flow;
                      # --to-app: a copy as a new unpublished flow in another app, with a checklist);
                      # implementation in src/cli/commands/flows/versions and src/cli/commands/flows/duplicate.ts
+                     # draft/ (get, update --file — the whole draft with every layout in one write; update asks first)
+                     # and layouts/ (list, add — a copy of the default layout's screens, delete — asks first): one
+                     # read and one whole-draft write each; implementation in src/cli/commands/flows/draft and
+                     # src/cli/commands/flows/layouts, rules in src/sdk/adapty/flow-draft.ts
                      # publish — refreshes the _meta.fonts copy of a config that names a custom font, saves it
                      # when it changed, then publishes; implementation in src/cli/commands/flows/publish, the rule
                      # in src/sdk/adapty/flow-fonts.ts

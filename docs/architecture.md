@@ -149,6 +149,16 @@ caller set), the timezone header and the answer types (27 metrics on a flow tree
 `date_type`, `segmentation_by`, the placement `type`), so the sdk checks only that a day range has both ends. `--based-on` (every `get` command) and `--date-type` (`flows metrics get` and `paywalls metrics get`) are required flags, which oclif checks; the rest (a flow placement range needs `date_type`; a paywall or paywall placement needs a day range) is the server's 400. The two
 analytics POSTs are never retried, like `attribution report`.
 
+`flows.draft` (`flow-draft.ts`) is the draft with every layout: the read, the write of the whole draft and the check
+that stores nothing. A draft answer, read or write, that is not the whole draft (an integer `updated_at`, the shared
+config, the layouts, the remote configs; a write also `layout_id_map`) is a `malformed_response`, because a command
+writes back what it read. The write is never retried. The module builds three bodies: the draft file of
+`flows draft update` (the `get --json` output: `updated_at` becomes `expected_updated_at`, the read-only keys go,
+every other key goes as given for the server to check), and the reads of `flows layouts add` and `delete` written back
+with one layout more (a `copy_of` of the default layout or of `--copy-of`) or less (in `deleted_layout_ids`). Every
+layout rule is the server's; the module checks only the metadata flags of a new layout and that a named layout is in
+the draft.
+
 `flows` also holds the read and the write of the builder config and the publish of `flows publish`. A config answer,
 read or write, that is not an object with the config and an integer `updated_at` is a `malformed_response`, and
 `requireWritableConfig` refuses to write back a read without `remote_configs`. A copy-to-app answer
@@ -427,7 +437,7 @@ resolve `../../base/adapty` to its index automatically. See
 | 3 | auth — no token, expired, or authorization refused |
 | 4 | api — the server rejected a well-formed request |
 | 5 | network — no whole answer came: the server was not reached, or the connection broke before the end of the answer body (a write can have gone through) |
-| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `products delete`, `segments delete`, `access-levels delete`, `retention-messaging messages retry`, `resubmit`, `discard-locale`, `discard-images`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
+| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `flows draft update`, `flows layouts delete`, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `products delete`, `segments delete`, `access-levels delete`, `retention-messaging messages retry`, `resubmit`, `discard-locale`, `discard-images`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
 | 130 | cancelled — Ctrl+C (128 + SIGINT) |
 
 ### The `--json` contract
@@ -468,7 +478,7 @@ use. Global flags belong to the base command; shared subsets stay composable obj
 ## Migration state
 
 The pre-sdk stack (`src/lib` + the commands written against it) is still there and still serves
-most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `asa budget-advisor`, `attribution`, `auth`, `fallbacks`, `feedback`, `flows duplicate`, `flows funnel`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
+most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `asa budget-advisor`, `attribution`, `auth`, `fallbacks`, `feedback`, `flows draft`, `flows duplicate`, `flows funnel`, `flows layouts`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
 `paywalls metrics`, `placements metrics`, `product-groups`, `product-offers`, `product-prices`, `products create|get|update|push`, `refund-saver`,
 `skills`, `stores`, `virtual-currencies`, and the archive, restore and delete commands: `flows archive|restore`,
 `paywalls archive|restore`, `placements delete`, `products delete`, `segments delete` and `access-levels delete`.

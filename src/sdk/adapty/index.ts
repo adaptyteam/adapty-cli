@@ -72,6 +72,15 @@ export { appStorePreferences, customPreferences, playStorePreferences, refundSto
 export { developerErrorParser } from './errors.js';
 export { sentiments } from './feedback/index.js';
 export { validateMetricsInput } from './metrics.js';
+export {
+    addLayoutRequest,
+    deleteLayoutRequest,
+    draftWriteRequest,
+    layoutDevices,
+    layoutPlatforms,
+    layoutSizes,
+    validateNewLayout,
+} from './flow-draft.js';
 export { findDraft, hasPublishedHistory, versionDate, versionPublication } from './flow-versions.js';
 export { isMissingFlowConfig, isNeverPublished, requireWritableConfig } from './flows.js';
 export { fontReferences, isFontReferenceIssue, refreshFlowFonts } from './flow-fonts.js';
@@ -148,6 +157,14 @@ export type {
     FlowsApi,
     WriteFlowConfigInput,
 } from './flows.js';
+export type {
+    FlowDraft,
+    FlowDraftLayout,
+    FlowDraftValidation,
+    FlowDraftWrite,
+    FlowDraftWriteRequest,
+    NewLayoutInput,
+} from './flow-draft.js';
 export type { FlowFontRefresh, FontReferenceIssue } from './flow-fonts.js';
 export type {
     AmbiguousFontFamily,
