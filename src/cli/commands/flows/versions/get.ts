@@ -7,7 +7,8 @@ import { CliError, errorCode } from '../../../errors.js';
 import { appIdFlag } from '../../../input/app.js';
 import { confirmAction, yesFlag } from '../../../input/confirm.js';
 import { flowVersionIdArg } from '../../../input/flow-versions.js';
-import { renderVersion } from '../../../views/flow-versions.js';
+import { writeWarning } from '../../../output/warning.js';
+import { renderVersion, versionWarning } from '../../../views/flow-versions.js';
 
 import type { FlowVersionDetail } from '../../../../sdk/adapty/index.js';
 
@@ -24,7 +25,9 @@ const exists = async (path: string): Promise<boolean> => {
 export default class FlowsVersionsGet extends AdaptyCommand {
     static override args = { ...flowIdArg, ...flowVersionIdArg };
     static override description = 'Show one version of a flow with all its content: the configs, every layout, the remote '
-        + 'configs and the paywalls. Nothing changes: the draft and the live version stay as they are';
+        + 'configs and the paywalls. Nothing changes: the draft and the live version stay as they are. A published '
+        + 'version has config_size, its download size measured at the publish (null when published before sizes were '
+        + 'measured); a warning on stderr says when it is heavy';
 
     static override examples = [
         '<%= config.bin %> flows versions get FLOW_UUID VERSION_UUID --app APP_UUID',
@@ -49,6 +52,11 @@ export default class FlowsVersionsGet extends AdaptyCommand {
         }
 
         this.render(version, value => renderVersion(value, flags.output !== undefined));
+        const warning = this.jsonEnabled() ? undefined : versionWarning(version);
+
+        if (warning !== undefined) {
+            writeWarning(warning);
+        }
 
         return version;
     }

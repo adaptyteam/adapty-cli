@@ -3,6 +3,7 @@ import { ApiError, isSdkError } from '../../../sdk/core/errors.js';
 import { toFontsCliError } from '../../errors/fonts.js';
 import { CliError, exitCode } from '../../errors.js';
 import { isUuid } from '../../input/uuid.js';
+import { writeWarning } from '../../output/warning.js';
 
 import { AdaptyCommand } from './adapty-command.js';
 
@@ -151,7 +152,7 @@ export abstract class FontsCommand extends AdaptyCommand {
         const text = `${reason.message}\n${reason.next_step}`;
 
         if (this.jsonEnabled()) {
-            process.stderr.write(`Warning: ${text}\n`);
+            writeWarning(text);
         } else {
             this.warn(text);
         }
