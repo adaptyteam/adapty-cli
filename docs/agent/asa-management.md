@@ -449,8 +449,9 @@ currency is sent with it: pass `--currency` as `candidates` shows it on the row;
 currency. `reset-target` returns the app and country to the estimated target. Both ask for confirmation
 like every write. Keyword autopilot bids take the change from each keyword's next check, moving their target in effect by at most 15% per check (a reset sends them back to the target each keyword was enrolled with); budgets take it from the next weekly review. Setting or resetting a target changes no budget by
 itself, and a target that moves by 15 % or more from the stored one makes the campaigns of that app and country skip
-one review before the new target counts. A company that is not connected is refused with a 404
-(`budget_autopilot_not_enrolled_error`): run `asa budget-autopilot enroll` first.
+one review before the new target counts. Both work without the budget autopilot while the company has a keyword
+enrolled in the keyword autopilot, and neither connects the budget autopilot. A company that has neither is refused
+with a 404 (`budget_autopilot_not_enrolled_error`).
 
 **Campaigns in `candidates`.** `skip_kind` says why a campaign is not eligible. `skipped_unsupported_setup` means the
 campaign runs on Maximize Conversions or shows ads outside Search results; the autopilot leaves its budget alone and it
