@@ -921,10 +921,26 @@ adapty virtual-currencies profiles transactions create --app UUID (--profile UUI
                                                        [--idempotency-key UUID] [--yes]
 ```
 
-`--file` is a JSON array of full mapping items: `{product_id, product_type: "one-time", credit_per_purchase}` or
-`{product_id, product_type: "subscription", credit_per_cycle, expiring, credit_on_trial_start}`; a file that is not a
-list with at least one object exits 2 with nothing sent. `mappings upsert` never removes a mapping that the file does
-not name; `mappings delete` removes one, and the purchases of that product then give no coins and leave no ledger record.
+`--file` is a JSON array of full mapping items: `{product_id, product_type, rules}`, where each rule is
+`{id, trigger, amount, expires}` with the trigger `purchase` (one-time), `purchase_or_renewal` or `free_period_start`
+(subscription), or `{id, trigger: "schedule", credit_schedule: {interval, amount, expires}, stopped}` (subscription:
+`amount` coins every `day`, `week` or `month` of the paid time, not longer than the billing period of the product).
+`expires` is optional (none: never): `{type: "duration", value}` (ISO 8601, for example `P12M`) on `purchase`,
+`{type: "period_end"}` on `purchase_or_renewal` and `free_period_start`, and `{type: "intervals", value}` in
+`credit_schedule`. The rules of one trigger share one `expires`, and a mapping has at most one schedule rule that is
+not stopped for each interval. `rules` is the full list of the mapping: keep the `id` of a rule from `get --json` to
+change or stop that rule, a rule with no `id` is new, and a stored rule that the list leaves out is deleted. The server
+refuses a rule with 400 (exit 4) and its message at the path of the field, for example
+`upsert.0.subscription.rules.1.expires`. Its `error_code` names the refusal: `mapping_requires_rules`, `trigger_not_allowed`, `duplicate_rule_id`, `duplicate_schedule_interval`, `rule_expires_conflict`, `invalid_mapping_shape`, `invalid_rule_shape`, `expires_type_not_allowed`, `invalid_expires_value` or `reserved_key` (with several refused fields the code is the first one, and every field is listed); a wrong type, an unknown key or trigger or a missing key is `base_error`. Also `grant_rules_not_enabled` when the app cannot take these rules yet, and
+`schedule_interval_longer_than_billing_period`. The old fields
+`{product_id, product_type: "one-time", credit_per_purchase}` and
+`{product_id, product_type: "subscription", credit_per_cycle, expiring, credit_on_trial_start}` are still accepted;
+on a read they are null when the rules cannot be said in them, and a write of them to such a mapping fails with 409
+`mapping_rules_not_expressible` (exit 4) and changes nothing. A file that is not a list with at least one object exits 2
+with nothing sent. `mappings upsert` never removes a mapping that the file does not name; `mappings delete` removes one,
+and the purchases of that product then give no coins and leave no ledger record. `get` prints one sentence for each
+rule (`Scheduled credit: 20 coins every week`), and the transaction lists print the type of each row, with the slot of
+a `scheduled_credit`.
 
 `create`, `mappings upsert` and `mappings delete` ask: in a terminal `Apply? [y/N]` after the change (a currency cannot be
 deleted and its code cannot change; each product as new or old → new), with `--json`, a pipe or no terminal exit 6. The

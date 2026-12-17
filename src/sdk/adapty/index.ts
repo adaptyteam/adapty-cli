@@ -315,6 +315,8 @@ export type {
     Balance,
     Balances,
     CreateVirtualCurrencyInput,
+    GrantExpires,
+    GrantRule,
     LedgerPage,
     LedgerQuery,
     LedgerRow,
