@@ -770,6 +770,34 @@ answer in time, a failed request, or no valid version in the answer), it prints
 `Could not check for a newer version.` on stderr (human output only; stderr stays empty with `--json`). A CLI older than this command has no `version`
 command: `adapty version --json` exits 2 with empty stdout.
 
+## Native screenshots
+
+Use a native render to inspect a screen with the iOS and Android SDKs. Each order takes one shared slot.
+Nothing is saved to the flow or published. Use the same app and flow for every command.
+
+```sh
+adapty flows renders capacity "$FLOW" --app "$APP" --json
+adapty flows renders create "$FLOW" --app "$APP" --screen "$SCREEN" --json
+# Keep id from create as RENDER. Resume this job even after a timeout.
+adapty flows renders get "$FLOW" "$RENDER" --app "$APP" --wait --timeout 60s --output-dir "renders/$SCREEN-1" --json
+```
+
+- Check queue.blocked, platforms and estimate.total_seconds. Null means unknown. Capacity reserves no slot.
+- 403 flow_native_screenshots_disabled (exit 3): native screenshots are off for this account; nothing to retry.
+  create needs edit rights (403 edit_rights_required for a viewer). 503 flow_lab_not_configured or
+  flow_native_screenshot_transformer_unavailable on create ordered nothing: you may try again later.
+- Use a screen ID from config.screens. By default create reads the current config (draft first).
+  Use --config-file PATH or --config-file - for a full unsaved config or the config get envelope. --locale is optional.
+- Position is a snapshot at submission. On queued or running, read the same ID again. Never loop on create.
+  For several screens, create each order first, then wait for each ID. Limit: 10 orders per minute per account.
+  If the POST loses its response, the order may exist. Respect Retry-After on 429.
+- Stop on completed, cancelled or failed. Inspect each platform's status, SDK version, warnings and error.
+  --output-dir takes a new or empty folder (exit 2 otherwise) and saves each captured image of a finished render
+  as ios.<ext> and android.<ext>. An image that failed to download is listed in missing (exit 4); run get again
+  into a new folder. Never order again for a missing image.
+  Inspect every saved image. A captured image alone says nothing about layout quality.
+  A client can only download the authenticated image through the same API. Do not paste a token into a link.
+
 ## Preview
 
 | Command                                    | Required flags |
@@ -779,7 +807,7 @@ command: `adapty version --json` exits 2 with empty stdout.
 Takes a **local** flow config JSON file, normalizes it, and builds a render URL that carries the whole config
 in its gzipped fragment. **Treat it as a quick-look escape hatch for small configs:** past roughly **32KB of
 pretty-printed JSON** the render page turns slow and unreliable, so trim to the screen you are working on
-rather than throwing a whole 600KB flow at it. **No API call and no `--app`.** The CLI does not screenshot anything — it owns the
+rather than throwing a whole 600KB flow at it. **No API call and no `--app`.** This command does not take a screenshot — it owns the
 fragment format, capture is yours: open the URL with your browser/computer-use tool and screenshot the
 `[data-screen-content]` element.
 

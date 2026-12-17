@@ -4,12 +4,14 @@ import { assertValid } from '../core/validation.js';
 import { flowDraft } from './flow-draft.js';
 import { toFlowFunnelRequest } from './flow-funnel.js';
 import { MEDIA_HEAD_BYTES, mediaExtension, validateVideoUpload, videoMimeTypes } from './flow-media.js';
+import { flowRenders } from './flow-renders.js';
 import { flowVersions } from './flow-versions.js';
 import { timezoneHeaders, toMetricsRequest, validateMetricsInput } from './metrics.js';
 
 import type { FlowFunnelAnswer, FlowFunnelInput } from './flow-funnel.js';
 import type { FlowVideo, FlowVideoUpload } from './flow-media.js';
 import type { FilterValues, FlowMetricsRows, MetricsInput, MetricsTree } from './metrics.js';
+import type { Clock } from '../core/clock.js';
 import type { Http } from '../core/http/index.js';
 
 /** A flow as the developer API gives it. */
@@ -176,7 +178,9 @@ const settleLimited = async <T, R>(
  * A media upload is a POST of one multipart field, `file`, and is never retried: a video upload
  * transcodes the file in the request. What it takes lives in `flow-media.ts`.
  */
-export const flows = (http: Http) => ({
+export const flows = (http: Http, clock: Clock) => ({
+    renders: flowRenders(http, clock),
+
     config: {
         /** The server reports a missing flow version until the config is written for the first time. */
         get: (appId: string, flowId: string) => configAnswer(http.get(`/apps/${appId}/flows/${flowId}/config`)),
