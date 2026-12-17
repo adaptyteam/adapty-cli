@@ -84,7 +84,8 @@ src/
     hypotheses/      # list, get, summary, by-ab-test, create (from a JSON file, always the batch route, client-minted
                      # hypothesis_id), accept, link, resolve, reresolve, unaccept, dismiss, restore, unlink — the backlog
                      # of changes per placement; implementation in src/cli/commands/hypotheses
-    retention-messaging/ # setup-status, realtime-url (get, configure — asks; another server's URL needs
+    retention-messaging/ # report (the metrics of a period by message, product, country and date, --csv; a read with no
+                     # effect: no question), setup-status, realtime-url (get, configure — asks; another server's URL needs
                      # --replace-other-url with no terminal), performance-test start, messages (list, get, create, update,
                      # set-status, retry, resubmit, discard-locale, discard-images — every write asks in both modes; the
                      # last four share cli/base/adapty/retention-action-command.ts), products|promo-offers|plan-switches

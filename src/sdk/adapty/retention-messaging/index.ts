@@ -12,6 +12,7 @@ export {
     retentionStatusActions,
     retentionStatusFilters,
 } from './model.js';
+export { retentionReportBreakdowns, validateRetentionReport } from './report.js';
 export { retentionMessaging } from './resource.js';
 export { planUpdate, validateUpdateImages } from './update.js';
 
@@ -31,5 +32,6 @@ export type {
     RetentionSetupStatus,
     RetentionStatusAction,
 } from './model.js';
+export type { RetentionReport, RetentionReportBreakdown, RetentionReportInput, RetentionReportRow } from './report.js';
 export type { RetentionMessagingApi } from './resource.js';
 export type { UpdateMessageImages } from './update.js';

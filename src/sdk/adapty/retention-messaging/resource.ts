@@ -1,6 +1,8 @@
+import { assertValid } from '../../core/validation.js';
 import { pageQuery } from '../pagination.js';
 
 import { messageForm } from './form.js';
+import { readReport, shouldRetryReport, toReportQuery, validateRetentionReport } from './report.js';
 
 import type {
     ListRetentionMessagesParams,
@@ -17,6 +19,7 @@ import type {
     RetentionStatusAction,
     SuggestParams,
 } from './model.js';
+import type { RetentionReport, RetentionReportInput } from './report.js';
 import type { Http } from '../../core/http/index.js';
 
 /**
@@ -26,7 +29,8 @@ import type { Http } from '../../core/http/index.js';
  * Apple review again, and a second create makes a second message. The four actions that fix a failed send
  * or a rejection (`retry` to `discardImages`) have no body and are sent once too. The reads of the setup status,
  * of the list and of one message are reads with an effect, as in the dashboard: the server asks Apple
- * for the review results and saves them, and can start to show an approved message.
+ * for the review results and saves them, and can start to show an approved message. The report has no such
+ * effect: it asks Apple nothing and changes no message.
  */
 export const retentionMessaging = (http: Http) => {
     const base = (appId: string): string => `/apps/${appId}/retention-messaging`;
@@ -45,6 +49,13 @@ export const retentionMessaging = (http: Http) => {
         /** 204, no body. The performance test runs only in sandbox. */
         startPerformanceTest: (appId: string) =>
             http.post<undefined>(`${base(appId)}/performance-test/start`, { mode: 'sandbox' }),
+
+        /** The whole report in one answer: it has no pages. */
+        report: async (appId: string, input: RetentionReportInput): Promise<RetentionReport> => {
+            assertValid(validateRetentionReport(input));
+
+            return readReport(await http.get(`${base(appId)}/report`, { query: toReportQuery(input), shouldRetry: shouldRetryReport }));
+        },
 
         messages: {
             list: (appId: string, params: ListRetentionMessagesParams) => http.get<RetentionMessageList>(`${base(appId)}/messages`, {
