@@ -9,7 +9,7 @@ export const FAILED_BY_AGE_NOTE
     = 'An operation that has not finished 90 minutes after it was created also reads as failed.';
 
 export function operationLines(operation: AsaKeywordEnrollmentOperationDTO): string[] {
-    const lines = [`Operation ${operation.operation_id}: ${operation.status}`, `Scope: ${operation.scope_type} ${operation.scope_id}`];
+    const lines = [`Operation ${operation.operation_id}: ${operation.status}`, `Scope: ${operation.scope_id === null ? operation.scope_type : `${operation.scope_type} ${operation.scope_id}`}`];
 
     if (operation.status === 'failed') {
         lines.push(`The operation failed. ${FAILED_BY_AGE_NOTE} Keywords it connected before that stay connected.`);
