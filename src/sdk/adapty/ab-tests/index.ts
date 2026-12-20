@@ -3,6 +3,7 @@
  * directory imports from here. Only what a consumer uses passes through — the request builders stay
  * private to their operation.
  */
+export { pValueReasons, probabilityReasons } from './metrics.js';
 export { abTestStates, abTestTypes } from './model.js';
 export { abTests } from './resource.js';
 export { stopContent } from './stop.js';
@@ -15,6 +16,8 @@ export type {
     AbTestMetricsRow,
     AbTestMetricsRows,
     AbTestMetricsTotal,
+    ProbabilityReason,
+    PValueReason,
 } from './metrics.js';
 export type {
     AbTestDetail,

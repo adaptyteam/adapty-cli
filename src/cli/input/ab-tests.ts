@@ -1,6 +1,6 @@
 import { Args, Flags } from '@oclif/core';
 
-import { stopContent } from '../../sdk/adapty/index.js';
+import { probabilityReasons, pValueReasons, stopContent } from '../../sdk/adapty/index.js';
 import { usageError } from '../errors.js';
 
 import { uuidParser } from './uuid.js';
@@ -25,7 +25,11 @@ export const metricsNumbersHelp = {
         + 'or the model gave no number. The revenue per 1,000 viewers and its range stay. '
         + 'In a period this holds for each period on its own. '
         + 'P2BB 0 on one arm beside an arm above 0 is a real 0. '
-        + 'The same P2BB on every arm with no purchase on any arm is no result: there is nothing to tell apart. ',
+        + 'The same P2BB on every arm with no purchase on any arm is no result: there is nothing to tell apart. '
+        + 'Why a value is empty is a code next to it, probability_reason and p_value_reason (null when the value is there), '
+        + 'in --json and --csv; the table marks the empty cell (— [1]) and explains each mark under the table. '
+        + `P2BB: ${probabilityReasons.join(', ')}; p-value: ${pValueReasons.join(', ')}. `
+        + 'A code this version does not know reads as not computed. ',
     range: 'The range is the 99 % range of revenue per 1,000 unique viewers (low / mean / high). Revenue is net of refunds, '
         + 'so the mean is below 0 where refunds outweigh purchases. The range is always ordered and holds the mean: '
         + 'with 50 payers (users of the arm whose net revenue is at least 0.01 USD) or more it is the model\'s range, stretched to the mean '

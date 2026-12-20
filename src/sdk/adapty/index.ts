@@ -50,7 +50,7 @@ import type { VirtualCurrenciesApi } from './virtual-currencies/index.js';
 import type { Clock } from '../core/clock.js';
 import type { RetryAttempt } from '../core/http/index.js';
 
-export { abTestStates, abTestTypes, stopContent } from './ab-tests/index.js';
+export { abTestStates, abTestTypes, probabilityReasons, pValueReasons, stopContent } from './ab-tests/index.js';
 export {
     finishedRateConversions,
     periodTypes,
@@ -113,6 +113,8 @@ export type {
     ListAbTestsParams,
     PaywallArm,
     PaywallArmView,
+    ProbabilityReason,
+    PValueReason,
     StartAbTestInput,
     StopAbTestInput,
 } from './ab-tests/index.js';

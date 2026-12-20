@@ -269,6 +269,36 @@ describe('ab-tests metrics', () => {
         expect(lines.at(-1)).to.contain('0 / mean / 2 × mean');
     });
 
+    it('total explains an empty P2BB and p-value under the table, and --json keeps the codes as the server sends them', async () => {
+        const lone = {
+            data: {
+                ...TOTAL.data,
+                metrics: TOTAL.data.metrics.map((item, index) => ({
+                    ...item,
+                    p_value: null,
+                    p_value_reason: 'not_compared',
+                    probability: null,
+                    probability_reason: 'one_viewed_arm',
+                    views: index === 0 ? 10 : 0,
+                })),
+            },
+        };
+
+        fetchStub = mockFetch([lone, lone]);
+
+        const total = `ab-tests metrics total ${TEST_ID} --app ${TEST_APP_ID} --type flow`;
+        const lines = (await runCommand(total)).stdout.trimEnd().split('\n');
+
+        expect(lines[2]).to.match(/^ {2}Variant A +50 +241\.93 +0 +10 +— \[1\] +0\.00 \/ 24193\.00 \/ 48386\.00 +— \[2\]$/);
+        expect(lines[3]).to.match(/^ {2}Variant B .* +— \[1\] .* +— \[2\]$/);
+        expect(lines[4]).to.equal('[1] P2BB not computed: only one arm has viewers: there is nothing to compare it with (one_viewed_arm)');
+        expect(lines[5]).to.equal('[2] p-value not computed: the arms are not compared (see the P2BB) (not_compared)');
+
+        const json = await runCommand(`${total} --json`);
+
+        expect(JSON.parse(json.stdout)).to.deep.equal(lone);
+    });
+
     it('values asks the filter values of the test with the type', async () => {
         fetchStub = mockFetch([{ data: [{ children: [{ label: 'App Store', value: 'app_store' }], label: 'Store', value: 'store' }], meta: null }]);
 
