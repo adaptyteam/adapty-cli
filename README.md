@@ -352,6 +352,7 @@ adapty flows get --app UUID FLOW_ID
 adapty flows create --app UUID --name "Name"
 adapty flows config get --app UUID FLOW_ID
 adapty flows config update --app UUID FLOW_ID (--file PATH|- | (--config JSON | --config-file PATH|-) --remote-configs JSON) [--expected-updated-at MS]
+adapty flows config validate --app UUID FLOW_ID (--config JSON | --config-file PATH|-)
 adapty flows publish --app UUID FLOW_ID [--yes]
 adapty flows archive --app UUID FLOW_ID [--yes]
 adapty flows restore --app UUID FLOW_ID
@@ -386,6 +387,18 @@ adapty flows config update --app UUID FLOW_ID --config-file config.json --remote
 A freshly created flow has no config until the first `flows config update`; `flows config get` returns 404
 until then. Pass `--expected-updated-at` (the `updated_at` from a prior `config get`) to fail instead of
 overwriting a concurrent dashboard edit.
+
+`flows config validate` checks whether a config can be published and saves nothing. It prints `valid`, `issues`
+and `warnings` and exits 1 when `valid` is false. `issues` holds only the errors that block publishing, so it is empty
+exactly when `valid` is true. `warnings` never change `valid`. They hold the transformer's warnings (for a rejected
+config, those on the parts it read before it stopped) and then the values the Flow Builder schema does not allow
+(`schema_*` codes). Each entry has `severity`, `message` and, when the transformer reports them, `code` and `path`.
+Two warning codes are about element props the Builder schema does not declare:
+
+- `dropped_unknown_prop`: a prop the element does not have and that draws nothing, often a typo (the message names a
+  close known prop when there is one). The published config leaves it out.
+- `deprecated_prop_still_drawn`: a prop the schema does not declare that the device still draws for now. The Flow
+  Builder drops it when it loads the flow, so deleting the key changes the published look.
 
 `flows config` reads and writes the shared content and the default layout only; the other layouts of the flow stay
 as they are (a screen that it adds, renames or deletes still reaches them). To see or change every layout, use the
