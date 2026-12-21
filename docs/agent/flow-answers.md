@@ -111,8 +111,9 @@ An untracked question is still listed in the report, with zeros, and is not usab
 
 Exit 4 with the server's text, the refused part named as the flag you typed:
 
-- `profile_fact_key_not_of_flow`: a key that is not a question of this flow (`--answer` or `--split-by-answer`).
-  Take the keys from the catalog.
+- `profile_fact_key_not_of_flow`: a key of another flow, or not a flow answer key at all (`--answer` or
+  `--split-by-answer`). A key of this flow that names no question is not refused: it matches nobody (all zeros, every
+  user in "No answer" in a split). Take the keys from the catalog.
 - `profile_fact_not_groupable`: `--split-by-answer` with a number question. Split by a choice or toggle question;
   filter a number question with `--answer`.
 - With two or more refused keys the code is `base_error`. In `--json` read `error.errors`: one entry per refused part,
@@ -130,4 +131,6 @@ users, share and outcome), every row with the question's `fact_key`; under `--an
 figures for all users.
 
 The split table of `flows funnel get --split-by-answer` shows, per step, the users who reached it and the drop rate
-there, for all users and for each answer (two columns per answer, the label over them, cut at 20 characters).
+there, for all users and for each answer (two columns per answer, the label over them, cut at 20 characters). It grows
+by one column group per answer, so a question with many answers makes a wide table: read `--json` (every segment's
+`summary`, `steps` and `outcome`), or `flows answers get --csv` for what each answer bought.

@@ -324,7 +324,8 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-09-01 --date-t
 - **By answer.** `--answer` keeps the users whose answers match and `--split-by-answer` shows the funnel once more for
   each answer to one choice or toggle question; see [Flow quiz answers](#flow-quiz-answers). With the split, the
   table is what each segment bought (users, CR purchases, CR trials, ARPU, revenue; `All users` first) and, per step,
-  the users of each segment who reached it and its drop rate there (two columns per segment); `--json` adds `group_by_fact`, `fact_segments[]` (each with `value`, `summary`,
+  the users of each segment who reached it and its drop rate there (two columns per segment, so a question with many
+  answers makes a wide table: read `--json`, or `flows answers get --csv` for what each answer bought); `--json` adds `group_by_fact`, `fact_segments[]` (each with `value`, `summary`,
   `steps`, `outcome`) and `outcome`. `--csv` is the whole funnel only, so it does not go with `--split-by-answer`.
 
 ## Flow quiz answers
@@ -374,9 +375,10 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-t
   `ineligible_duplicate_ids`, `ineligible_empty_ids`, `ineligible_other`: its ids cannot be counted; the meanings are in
   the agent guide). `has_catalog:
   false`: a version published before answers were collected; `get` still lists answered questions under their ids.
-- **Refusals** (exit 4). A key that is not a question of this flow (`profile_fact_key_not_of_flow`), a split by a
-  number question (`profile_fact_not_groupable`): the text names the flag and the key the server refused, read from the
-  `errors` keys (`fact_filters.<i>.fact_key` is the i-th question given, `group_by_fact` the split). With two or more
+- **Refusals** (exit 4). A key of another flow or not a flow answer key at all (`profile_fact_key_not_of_flow`; a key
+  of this flow that names no question is not refused, it matches nobody), a split by a number question
+  (`profile_fact_not_groupable`): the text names the flag and the key the server refused, read from the `errors` keys
+  (`fact_filters.<i>.fact_key` is the i-th distinct key of the `--answer` flags, from 0; `group_by_fact` the split). With two or more
   refused keys the code is `base_error`: read `errors` in `--json`, never only `error_code`.
 
 ## Flow version history
