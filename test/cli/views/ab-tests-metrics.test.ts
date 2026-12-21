@@ -132,7 +132,7 @@ describe('A/B test metrics views', () => {
 
             expect(lines.slice(4, 7)).to.deep.equal([
                 '[1] P2BB not computed: this arm has more payers than viewers, so no arm is compared (payers_exceed_viewers)',
-                '[2] p-value not computed: not compared (see the P2BB of the arm) (not_compared)',
+                '[2] p-value not computed: the arms are not compared (see the P2BB) (not_compared)',
                 '[3] P2BB not computed: another arm has more payers than viewers, so no arm is compared (other_arm_payers_exceed_viewers)',
             ]);
 
@@ -140,23 +140,29 @@ describe('A/B test metrics views', () => {
         });
 
         it('an arm without viewers is left out: its dash and 0 / 0 / 0 range beside the arms that are compared', () => {
+            // Three arms, as the server needs two compared arms beside it: no arm has a p-value
+            const pair = { p_value: null, p_value_reason: 'more_than_two_arms' };
+
             const unseen: AbMetricsNode = {
-                average_per_1000: 0, low_boundary: 0, p_value: null, p_value_reason: 'not_compared', probability: null,
+                ...pair, average_per_1000: 0, low_boundary: 0, probability: null,
                 probability_reason: 'arm_without_views', purchases: 0, revenue: 0, title: 'Variant C', unique_paid_subscribers: 0,
                 upper_boundary: 0, views: 0, weight: 20,
             };
 
             const lines = renderAbTestTotal({
-                data: { ...TOTAL.data, metrics: [{ ...positive, probability: 70 }, { ...positive, probability: 30, title: 'Variant D' }, unseen] },
+                data: {
+                    ...TOTAL.data,
+                    metrics: [{ ...positive, ...pair, probability: 70 }, { ...positive, ...pair, probability: 30, title: 'Variant D' }, unseen],
+                },
             }).split('\n');
 
-            expect(lines[2]).to.match(/^ {2}Variant B +50 .* +70\.00 +0\.00 \/ 500\.00 \/ 1000\.00 +—$/);
-            expect(lines[3]).to.match(/^ {2}Variant D +50 .* +30\.00 /);
-            expect(lines[4]).to.match(/^ {2}Variant C +20 +0\.00 +0 +0 +— \[1\] +0\.00 \/ 0\.00 \/ 0\.00 +— \[2\]$/);
+            expect(lines[2]).to.match(/^ {2}Variant B +50 .* +70\.00 +0\.00 \/ 500\.00 \/ 1000\.00 +— \[1\]$/);
+            expect(lines[3]).to.match(/^ {2}Variant D +50 .* +30\.00 .* +— \[1\]$/);
+            expect(lines[4]).to.match(/^ {2}Variant C +20 +0\.00 +0 +0 +— \[2\] +0\.00 \/ 0\.00 \/ 0\.00 +— \[1\]$/);
 
             expect(lines.filter(line => line.startsWith('['))).to.deep.equal([
-                '[1] P2BB not computed: this arm has no viewers, so it is left out; the other arms are compared among themselves (arm_without_views)',
-                '[2] p-value not computed: not compared (see the P2BB of the arm) (not_compared)',
+                '[1] p-value not computed: three or more arms and no control arm (more_than_two_arms)',
+                '[2] P2BB not computed: this arm has no viewers, so it is left out; the other arms are compared among themselves (arm_without_views)',
             ]);
         });
 
@@ -195,6 +201,8 @@ describe('A/B test metrics views', () => {
                     metrics: [
                         { ...refunded, p_value_reason: '\u001B[31mred', probability_reason: 'brand_new_reason' },
                         { ...positive, probability_reason: 'constructor' },
+                        { ...positive, probability_reason: 'X bad' },
+                        { ...positive, probability_reason: 'Y_bad' },
                     ],
                 },
             }).split('\n');
@@ -205,7 +213,10 @@ describe('A/B test metrics views', () => {
                 '[1] P2BB not computed (brand_new_reason)',
                 '[2] p-value not computed',
                 '[3] P2BB not computed (constructor)',
+                '[4] P2BB not computed',
             ]);
+
+            expect(lines.slice(4, 6).every(line => line.includes('— [4]'))).to.equal(true);
 
             expect(lines.join('\n')).to.not.contain('\u001B');
         });

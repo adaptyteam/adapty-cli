@@ -62,7 +62,7 @@ const PROBABILITY_REASON_TEXTS: Record<(typeof probabilityReasons)[number], stri
 const P_VALUE_REASON_TEXTS: Record<(typeof pValueReasons)[number], string> = {
     more_than_two_arms: 'three or more arms and no control arm',
     no_conversion_rate: 'this arm or the arm it is compared with has no conversion rate',
-    not_compared: 'not compared (see the P2BB of the arm)',
+    not_compared: 'the arms are not compared (see the P2BB)',
     same_extreme_rate: 'both arms converted at 0 % or both at 100 %',
 };
 
@@ -91,12 +91,13 @@ class Reasons {
             return value;
         }
 
-        const key = `${column}:${reason}`;
-        let entry = this.marks.get(key);
+        // Keyed on the printed line: two strings that are not codes both read "not computed" under one mark
+        const text = reasonLine(column, reason);
+        let entry = this.marks.get(text);
 
         if (entry === undefined) {
-            entry = { mark: `[${String(this.marks.size + 1)}]`, text: reasonLine(column, reason) };
-            this.marks.set(key, entry);
+            entry = { mark: `[${String(this.marks.size + 1)}]`, text };
+            this.marks.set(text, entry);
         }
 
         return `${MISSING} ${entry.mark}`;
