@@ -132,11 +132,32 @@ describe('A/B test metrics views', () => {
 
             expect(lines.slice(4, 7)).to.deep.equal([
                 '[1] P2BB not computed: this arm has more payers than viewers, so no arm is compared (payers_exceed_viewers)',
-                '[2] p-value not computed: the arms are not compared (see the P2BB) (not_compared)',
+                '[2] p-value not computed: not compared (see the P2BB of the arm) (not_compared)',
                 '[3] P2BB not computed: another arm has more payers than viewers, so no arm is compared (other_arm_payers_exceed_viewers)',
             ]);
 
             expect(lines.at(-1)).to.contain('2 × mean / mean / 0 for a negative mean');
+        });
+
+        it('an arm without viewers is left out: its dash and 0 / 0 / 0 range beside the arms that are compared', () => {
+            const unseen: AbMetricsNode = {
+                average_per_1000: 0, low_boundary: 0, p_value: null, p_value_reason: 'not_compared', probability: null,
+                probability_reason: 'arm_without_views', purchases: 0, revenue: 0, title: 'Variant C', unique_paid_subscribers: 0,
+                upper_boundary: 0, views: 0, weight: 20,
+            };
+
+            const lines = renderAbTestTotal({
+                data: { ...TOTAL.data, metrics: [{ ...positive, probability: 70 }, { ...positive, probability: 30, title: 'Variant D' }, unseen] },
+            }).split('\n');
+
+            expect(lines[2]).to.match(/^ {2}Variant B +50 .* +70\.00 +0\.00 \/ 500\.00 \/ 1000\.00 +—$/);
+            expect(lines[3]).to.match(/^ {2}Variant D +50 .* +30\.00 /);
+            expect(lines[4]).to.match(/^ {2}Variant C +20 +0\.00 +0 +0 +— \[1\] +0\.00 \/ 0\.00 \/ 0\.00 +— \[2\]$/);
+
+            expect(lines.filter(line => line.startsWith('['))).to.deep.equal([
+                '[1] P2BB not computed: this arm has no viewers, so it is left out; the other arms are compared among themselves (arm_without_views)',
+                '[2] p-value not computed: not compared (see the P2BB of the arm) (not_compared)',
+            ]);
         });
 
         it('the same code on the periods and on the arms of every test keeps one mark', () => {

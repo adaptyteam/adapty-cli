@@ -19,13 +19,15 @@ const contentParser = idParser('content', 'Run `adapty paywalls list --app <app>
 /** What the numbers of the A/B metrics mean, in the help of the commands that print them. */
 export const metricsNumbersHelp = {
     notComputed: 'P2BB is the chance, in percent, that an arm is the best by revenue per viewer. '
-        + 'When it is not computed it is empty (null in --json) on every arm, and so is the p-value, for any one of three reasons: '
-        + 'fewer than two arms have viewers (a lone arm, as in a period or a filter where only one arm has rows, an arm with no viewers '
-        + 'next to one with viewers, or no views on any arm); an arm has more payers than viewers (purchases counted while the view was never logged); '
-        + 'or the model gave no number. The revenue per 1,000 viewers and its range stay. '
-        + 'In a period this holds for each period on its own. '
+        + 'When the arms are not compared it is empty (null in --json) on every arm, and so is the p-value, for any one of three reasons: '
+        + 'fewer than two arms have viewers (a lone arm, as in a period or a filter where only one arm has rows, or no views on any arm); '
+        + 'an arm has more payers than viewers (purchases counted while the view was never logged); or the model gave no number. '
+        + 'The revenue per 1,000 viewers and its range stay. '
+        + 'Otherwise only an arm without viewers is empty: it is left out, its P2BB and p-value are empty (never 0) and its range is 0 / 0 / 0, '
+        + 'while the other arms are compared among themselves. '
+        + 'In a period all of this holds for each period on its own: an arm with no views in a period is empty there, not 0. '
         + 'P2BB 0 on one arm beside an arm above 0 is a real 0. '
-        + 'The same P2BB on every arm with no purchase on any arm is no result: there is nothing to tell apart. '
+        + 'The same P2BB on every arm with viewers, with no purchase on any arm, is no result: there is nothing to tell apart. '
         + 'Why a value is empty is a code next to it, probability_reason and p_value_reason (null when the value is there), '
         + 'in --json and --csv; the table marks the empty cell (— [1]) and explains each mark under the table. '
         + `P2BB: ${probabilityReasons.join(', ')}; p-value: ${pValueReasons.join(', ')}. `

@@ -292,7 +292,7 @@ describe('ab-tests metrics', () => {
         expect(lines[2]).to.match(/^ {2}Variant A +50 +241\.93 +0 +10 +— \[1\] +0\.00 \/ 24193\.00 \/ 48386\.00 +— \[2\]$/);
         expect(lines[3]).to.match(/^ {2}Variant B .* +— \[1\] .* +— \[2\]$/);
         expect(lines[4]).to.equal('[1] P2BB not computed: only one arm has viewers: there is nothing to compare it with (one_viewed_arm)');
-        expect(lines[5]).to.equal('[2] p-value not computed: the arms are not compared (see the P2BB) (not_compared)');
+        expect(lines[5]).to.equal('[2] p-value not computed: not compared (see the P2BB of the arm) (not_compared)');
 
         const json = await runCommand(`${total} --json`);
 

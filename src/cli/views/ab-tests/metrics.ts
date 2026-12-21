@@ -51,7 +51,7 @@ const fixed = (digits: number) => (value: null | number | undefined): string =>
 
 /** What each known code means; a new code on the server needs a text here, or the type check fails. */
 const PROBABILITY_REASON_TEXTS: Record<(typeof probabilityReasons)[number], string> = {
-    arm_without_views: 'this arm has no viewers; the other arms are compared',
+    arm_without_views: 'this arm has no viewers, so it is left out; the other arms are compared among themselves',
     calculation_failed: 'the model failed or gave no number',
     no_views: 'no arm has viewers',
     one_viewed_arm: 'only one arm has viewers: there is nothing to compare it with',
@@ -62,7 +62,7 @@ const PROBABILITY_REASON_TEXTS: Record<(typeof probabilityReasons)[number], stri
 const P_VALUE_REASON_TEXTS: Record<(typeof pValueReasons)[number], string> = {
     more_than_two_arms: 'three or more arms and no control arm',
     no_conversion_rate: 'this arm or the arm it is compared with has no conversion rate',
-    not_compared: 'the arms are not compared (see the P2BB)',
+    not_compared: 'not compared (see the P2BB of the arm)',
     same_extreme_rate: 'both arms converted at 0 % or both at 100 %',
 };
 
