@@ -1,0 +1,122 @@
+# Flow quiz answers: agent guide
+
+How the users of a flow answered its quiz questions, as the Answers tab of the Adapty dashboard shows it, and how a
+flow starts collecting the answers. The reads are `adapty flows answers catalog`, `adapty flows answers get` and
+`adapty flows funnel get` with `--answer` / `--split-by-answer`; they change nothing. Turning collection on is a write
+of the flow draft and a publish: ask the user first.
+
+## Commands
+
+| Command | Flags | What it answers |
+|---------|-------|-----------------|
+| `flows answers catalog <flow_id>` | `--app`; `--flow-version-id` | The questions of one version (the published one when omitted), in screen order: `fact_key`, `question_type`, `title`, `screen_caption`, `options` (`id`, `title`), `tracked` and `untracked_reason`, `reach`. Also `collect_answers` and `has_catalog` of the version. |
+| `flows answers get <flow_id>` | `--app`, `--date-from`, `--date-to`, `--date-type purchase_date\|profile_install_date` (required); `--flow-version-id`, `--filter key=value[,value]`, `--answer <fact_key>=<value>[,<value>]`, `--timezone`, `--csv` | Per question: `reached`, `answered`, `defaulted`, `skipped`, `respondents`, `response_rate`, `reached_outcome`, `respondent_outcome`, `number_stats`; per answer (`options[]`): `answered`, `defaulted`, `share_of_respondents`, `outcome`. Also `entered`, `screens[]` and, with `--answer`, `baseline`. |
+| `flows funnel get <flow_id>` | the funnel flags, plus `--answer` and `--split-by-answer <fact_key>` | The screen funnel of the users with these answers; with the split, the funnel of each answer (`fact_segments[]`) and what each segment bought (`outcome`). |
+
+`--filter` takes the keys and values of `adapty flows funnel values` (platform, store, country, attribution, placement
+audience, subscription state); the answers report and the funnel share them.
+
+## Workflow
+
+1. `adapty flows answers catalog FLOW --app APP --json`. Check `collect_answers` and each question's `tracked`. If
+   the flow collects nothing yet, see "Collecting answers" below; there is nothing to read until a version that
+   collects is published and used.
+2. Take each `fact_key` from the catalog. **Never build a key** (`flow_answer:<flow_id>:<question_id>` is how it looks,
+   not a rule to rely on): a key that is not a question of this flow is refused.
+3. `adapty flows answers get FLOW --app APP --date-from … --date-to … --date-type purchase_date --json`.
+4. To compare groups: `--answer <fact_key>=<value>` narrows the report to the users with that answer ("among the
+   users who chose X, how did they answer the rest, and did they buy"); `baseline` gives the same figures for all
+   users. To see where each group leaves the flow: `flows funnel get … --split-by-answer <fact_key>`.
+
+The values of `--answer`: an option `id` from the catalog for a choice, `true` or `false` for a toggle, a number as
+text for a Number Picker (`34`, `12.5`, as the report's `options[].value` writes it). Several values of one question
+are OR; several `--answer` flags are AND; the same key given twice keeps all its values. At most 10 questions.
+
+## Reading the numbers
+
+- All counts are unique users (profiles) of the period: the users with a session of the version in the period
+  (`purchase_date`), or the profiles installed in it (`profile_install_date`), after the filters. One population for
+  every question; `entered` is its size and equals the funnel's entered for the same flags.
+- `reached`: users who saw the question's screen, or answered (`reach_basis: "question"`: users who could see the
+  question itself, for a question that can be hidden on its screen). `answered`: touched it. `defaulted`: left the
+  default and moved on. `skipped = reached - answered - defaulted`. `respondents = answered + defaulted`;
+  `response_rate = respondents / reached`.
+- The answer counted is the user's latest answer to the question in that version, from any session, also one before
+  the period. A default never replaces a real answer.
+- Outcomes (`reached_outcome`, `respondent_outcome`, each answer's `outcome`, each funnel segment's `outcome`):
+  `trials` new trials, `purchases` initial purchases net of refunds, `revenue` their gross revenue in USD, all of
+  the version; `purchase_conversion` and `trial_conversion` are the users with one over `profiles`, in percent; `arpu =
+  revenue / profiles`. They are exact totals of the group, never sums of the answers.
+- A multi choice user counts in every chosen answer: shares can add up to more than 100%, and answer outcomes and
+  funnel segments do not add up to the totals.
+- `null` (`—` in the table) is a rate with nothing to divide, never 0.
+- A funnel segment `__no_answer__` ("No answer" in the table) is the users with no answer to the split question,
+  including a multi choice they emptied; the report counts an emptied multi choice as answered, so the two differ by
+  those users.
+- `screens[]` gives, per screen with questions, its exact `viewers` and `step_orders`, the steps at which the funnel of
+  the same flags shows it (none or several is valid).
+- A user who logs in to an existing account in the middle of the flow is two profiles, and a purchase after the login
+  is not linked to the answers before it. Answers exist only for versions published with collection on.
+
+## Collecting answers
+
+A flow collects answers only when its config says so, and only from the next published version on. Earlier versions
+have no answers (`has_catalog: false` for a version published before the feature). Which questions count:
+
+- **The flow**: `analytics.collectAnswers: true` in the shared config. Absent, `false` or malformed is off: no question
+  sends answers, and the catalog marks every question `flow_collection_off`.
+- **A choice or toggle question** (a selectable group of a screen): counted by default when the flow collects.
+  `analytics.track: false` on the group leaves it out (`disabled_by_author`); `analytics.title` is its title in the
+  catalog (trimmed, at most 120 characters). The question id is the group's id; the answer ids are its options'
+  `customId`s (Element ID in the Flow Builder).
+- **A Number Picker** (element `type: "wheel-range-picker"`, also when `props.display` is `"stepper"`): the same keys in
+  the element's `props.analytics` (`track`, `title`); the question id is `props.customId`.
+- Text, email, phone, password and number fields and date or time pickers are not questions.
+
+With the CLI, through the whole draft (every layout in one write):
+
+1. `adapty flows draft get FLOW --app APP --json > draft.json`.
+2. Set `shared_config.analytics.collectAnswers` to `true` (keep any other key of `shared_config.analytics`; when it
+   is `null`, write `{"collectAnswers": true}`).
+3. Per question, only where the default is not wanted: in **every** layout (`layouts[].config.screens[]`), set
+   `selectableGroups[].analytics` (`{"track": false}`, or `{"title": "…"}`) for a choice or toggle group, and
+   `elements.map.<element_id>.props.analytics` for a Number Picker. Keep a question's settings the same in every
+   layout: the Flow Builder copies the default layout's on save, the CLI writes what you send. A question counts when
+   any layout counts it.
+4. `adapty flows draft update FLOW --app APP --file draft.json` (it asks first; pass `--yes` only after the user's yes).
+5. `adapty flows publish FLOW --app APP` (it asks first, like the draft write; publishing changes what real users
+   see). The publish runs on the server: wait until `adapty flows get FLOW --app APP` shows `published` (or
+   `publication_failed`). Counting starts with this new version: the users of older versions have no answers.
+6. `adapty flows answers catalog FLOW --app APP` (the published version): `collect_answers` must be on and each
+   question `tracked`.
+
+`untracked_reason` of a question that does not count:
+
+| Reason | Meaning | Fix |
+|--------|---------|-----|
+| `flow_collection_off` | the flow does not collect answers | `analytics.collectAnswers: true`, publish |
+| `disabled_by_author` | the question is switched off | remove `analytics.track: false` from it in every layout, publish |
+| `ineligible_empty_ids` | an option of a choice question has no `customId` | give every option an Element ID, publish |
+| `ineligible_duplicate_ids` | two options share an id, the group id is used on more than one screen, or two questions share an id | make the ids unique, publish |
+| `ineligible_other` | an id longer than 128 characters, or a group the answers cannot be read from | shorten the id or rebuild the group, publish |
+
+An untracked question is still listed in the report, with zeros, and is not usable as a funnel filter.
+
+## Refusals
+
+Exit 4 with the server's text, the refused part named as the flag you typed:
+
+- `profile_fact_key_not_of_flow`: a key that is not a question of this flow (`--answer` or `--split-by-answer`).
+  Take the keys from the catalog.
+- `profile_fact_not_groupable`: `--split-by-answer` with a number question. Split by a choice or toggle question;
+  filter a number question with `--answer`.
+- With two or more refused keys the code is `base_error`. In `--json` read `error.errors`: one entry per refused part,
+  under `fact_filters.<i>.fact_key` (the i-th distinct question of your `--answer` flags, from 0) or `group_by_fact`.
+  Never decide from `error_code` alone.
+- The period, filters and version fail as for the funnel: no published version and no `--flow-version-id` (400), an
+  unknown flow or a version of another flow (404).
+
+`--csv` of `flows funnel get` is the server's file of the whole funnel and does not go with `--split-by-answer`
+(exit 2). `--csv` of `flows answers get` is built by the CLI: a `total` row, a `question` row per question (its
+counts and its respondents' outcome) and an `answer` row per answer, every row with the question's `fact_key`;
+under `--answer`, `baseline.*` columns carry the figures for all users.
