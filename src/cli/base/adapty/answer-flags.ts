@@ -47,7 +47,8 @@ export const splitByAnswerFlag = {
     'split-by-answer': Flags.string({
         description: 'Show the funnel once more for each answer to this question: the fact_key of a choice or toggle '
             + 'question, as `flows answers catalog` gives it (a key of this flow that names no question puts every user '
-            + 'in "No answer")',
+            + 'in "No answer"). The table grows by two columns per answer: for a question with many answers read --json, '
+            + 'or `flows answers get --csv` for what each answer bought',
         parse: parseSplitByAnswer,
     }),
 };

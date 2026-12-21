@@ -351,6 +351,23 @@ describe('flows answers', () => {
             ].join('\n'));
         });
 
+        it('gives a toggle the values true (On) and false (Off), not the toggle title its catalog options carry', async () => {
+            const toggle = {
+                ...CATALOG.data.questions[0],
+                fact_key: `flow_answer:${FLOW_ID}:terms`,
+                options: [{ id: 'true', title: 'Accept terms' }, { id: 'false', title: null }],
+                question_id: 'terms',
+                question_type: 'toggle',
+                title: 'Accept terms',
+            };
+
+            fetchStub = mockFetch([{ data: { ...CATALOG.data, questions: [toggle] }, meta: null }]);
+
+            const { stdout } = await runCommand(CATALOG_CMD);
+
+            expect(stdout).to.match(/^ +answers: true \(On\), false \(Off\)$/m);
+        });
+
         it('says when the version has no catalog, and when answer collection is off', async () => {
             fetchStub = mockFetch([
                 { data: { ...CATALOG.data, collect_answers: false, has_catalog: false, questions: [] }, meta: null },
@@ -808,6 +825,54 @@ describe('flows answers', () => {
                 '2 Goal           8       —',
                 '',
             ]);
+        });
+
+        it('names the segments of a toggle On and Off', async () => {
+            const terms = `flow_answer:${FLOW_ID}:terms`;
+
+            const toggle = {
+                ...CATALOG.data.questions[0],
+                fact_key: terms,
+                options: [{ id: 'true', title: 'Accept terms' }, { id: 'false', title: null }],
+                question_id: 'terms',
+                question_type: 'toggle',
+            };
+
+            const segments = SPLIT_FUNNEL.data.fact_segments.slice(0, 2).map((segment, index) => ({ ...segment, value: index === 0 ? 'true' : 'false' }));
+            const data = { ...SPLIT_FUNNEL.data, fact_segments: segments, group_by_fact: terms };
+            const funnel = { ...SPLIT_FUNNEL, data };
+
+            fetchStub = routedFetch({
+                '/answers/catalog/': () => json({ data: { ...CATALOG.data, questions: [toggle] }, meta: null }),
+                '/screen-funnel/': () => json(funnel),
+            });
+
+            const { stdout } = await runCommand(`${FUNNEL} --split-by-answer ${terms}`);
+
+            expect(stdout).to.match(/^On +6 /m);
+            expect(stdout).to.match(/^Off +4 /m);
+            expect(stdout).to.match(/^ +All users +On +Off$/m);
+        });
+
+        it('cuts a long answer title in the split header by characters, never inside an emoji', async () => {
+            // A family emoji is one character of several code points joined: it stays whole too
+            const title = `${'A'.repeat(18)}👨‍👩‍👧😴😴`;
+
+            const catalog = {
+                data: {
+                    ...CATALOG.data,
+                    questions: [{ ...CATALOG.data.questions[0], options: [{ id: 'lose_weight', title }] }],
+                },
+                meta: null,
+            };
+
+            fetchStub = routedFetch({ '/answers/catalog/': () => json(catalog), '/screen-funnel/': () => json(SPLIT_FUNNEL) });
+
+            const { stdout } = await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`);
+            const header = stdout.split('\n').find(line => line.includes('All users') && !line.startsWith('All users')) ?? '';
+
+            expect(header).to.contain(`${'A'.repeat(18)}👨‍👩‍👧…  sleep_better`);
+            expect(header).to.not.contain('\uFFFD');
         });
 
         it('exits 2 and sends nothing for an empty --split-by-answer', async () => {

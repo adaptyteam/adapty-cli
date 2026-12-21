@@ -67,14 +67,15 @@ export const answerLabel = (questionType: string | undefined, value: string, tit
 
 /** What `--answer <fact_key>=…` takes for this question. */
 const answerValues = (question: CatalogQuestion): string => {
+    // A toggle's catalog options carry the toggle's own title on `true`, not a label of the answer
+    if (question.question_type === 'toggle') {
+        return 'true (On), false (Off)';
+    }
+
     if (question.options.length > 0) {
         return question.options
             .map(option => (option.title === null || option.title === option.id ? option.id : `${option.id} (${option.title})`))
             .join(', ');
-    }
-
-    if (question.question_type === 'toggle') {
-        return 'true (On), false (Off)';
     }
 
     return question.question_type === 'number' ? 'a number as text, e.g. 34 or 12.5' : MISSING;

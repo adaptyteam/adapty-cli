@@ -109,8 +109,21 @@ const outcomeRow = (label: string, outcome: FlowOutcome | null | undefined, ente
 const LABEL_LIMIT = 20;
 const GROUP_HEADER = ['Reached', 'Drop'] as const;
 
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** Characters as a reader counts them (grapheme clusters), so an emoji is one and is never cut in half. */
+const charactersOf = (text: string): string[] => Array.from(GRAPHEMES.segment(text), ({ segment }) => segment);
+
+const widthOf = (text: string): number => charactersOf(text).length;
+
+const padEnd = (text: string, width: number): string => text + ' '.repeat(Math.max(0, width - widthOf(text)));
+
 /** A label cut to the width of a column group, so a long answer title does not push the table off the terminal. */
-const shortLabel = (label: string): string => (label.length > LABEL_LIMIT ? `${label.slice(0, LABEL_LIMIT - 1)}…` : label);
+const shortLabel = (label: string): string => {
+    const characters = charactersOf(label);
+
+    return characters.length > LABEL_LIMIT ? `${characters.slice(0, LABEL_LIMIT - 1).join('')}…` : label;
+};
 
 type ColumnGroup = {
     /** One `[reached, drop rate]` pair per step. */
@@ -123,21 +136,25 @@ type ColumnGroup = {
  * the step titles left-aligned, the numbers right-aligned.
  */
 const groupedTable = (titles: readonly string[], groups: readonly ColumnGroup[]): string[] => {
-    const first = Math.max('Step'.length, ...titles.map(title => title.length));
+    const first = Math.max('Step'.length, ...titles.map(title => widthOf(title)));
 
     const widths = groups.map(({ cells, label }) => {
         const reached = Math.max(GROUP_HEADER[0].length, ...cells.map(([cell]) => cell.length));
         const drop = Math.max(GROUP_HEADER[1].length, ...cells.map(([, cell]) => cell.length));
 
         // A label wider than its two columns widens the drop column
-        return [reached, Math.max(drop, shortLabel(label).length - reached - SEPARATOR.length)] as const;
+        return [reached, Math.max(drop, widthOf(shortLabel(label)) - reached - SEPARATOR.length)] as const;
     });
 
     const line = (start: string, parts: readonly string[]): string =>
-        [start.padEnd(first), ...parts].join(SEPARATOR).trimEnd();
+        [padEnd(start, first), ...parts].join(SEPARATOR).trimEnd();
 
     return [
-        line('', groups.map(({ label }, index) => shortLabel(label).padEnd((widths[index]?.[0] ?? 0) + SEPARATOR.length + (widths[index]?.[1] ?? 0)))),
+        line('', groups.map(({ label }, index) => {
+            const [reached = 0, drop = 0] = widths[index] ?? [];
+
+            return padEnd(shortLabel(label), reached + SEPARATOR.length + drop);
+        })),
         line('Step', widths.flatMap(([reached, drop]) => [GROUP_HEADER[0].padStart(reached), GROUP_HEADER[1].padStart(drop)])),
         ...titles.map((title, row) => line(title, groups.flatMap(({ cells }, index) => {
             const [reached = '', drop = ''] = cells[row] ?? [];
