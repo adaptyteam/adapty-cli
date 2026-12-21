@@ -14,6 +14,8 @@ const HINTS: Readonly<Record<string, string>> = {
     hypothesis_variant_mismatch: 'Check the arms with `adapty ab-tests get --app <app> <ab_test_id>`: they must be the flow of the '
         + 'hypothesis and its variant. To change the variant, unaccept and accept again with --variant-flow.',
     hypothesis_payload_conflict: 'Leave hypothesis_id out to create a new hypothesis, or resend the payload stored under it.',
+    profile_fact_key_not_of_flow: 'Take the question keys of this flow from `adapty flows answers catalog`; never build one.',
+    profile_fact_not_groupable: '--split-by-answer takes a choice or toggle question; filter a number question with --answer.',
     target_app_is_source_app: 'To copy a flow inside its app, run `adapty flows duplicate FLOW_ID --app <app>` with no --to-app.',
 };
 

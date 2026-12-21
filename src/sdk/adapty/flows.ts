@@ -1,12 +1,14 @@
 import { ApiError } from '../core/errors.js';
 import { assertValid } from '../core/validation.js';
 
+import { toFlowAnswersRequest } from './flow-answers.js';
 import { flowDraft } from './flow-draft.js';
 import { toFlowFunnelRequest } from './flow-funnel.js';
 import { MEDIA_HEAD_BYTES, mediaExtension, validateVideoUpload, videoMimeTypes } from './flow-media.js';
 import { flowVersions } from './flow-versions.js';
 import { timezoneHeaders, toMetricsRequest, validateMetricsInput } from './metrics.js';
 
+import type { FlowAnswersAnswer, FlowAnswersCatalogAnswer, FlowAnswersInput } from './flow-answers.js';
 import type { FlowFunnelAnswer, FlowFunnelInput } from './flow-funnel.js';
 import type { FlowVideo, FlowVideoUpload } from './flow-media.js';
 import type { FilterValues, FlowMetricsRows, MetricsInput, MetricsTree } from './metrics.js';
@@ -163,15 +165,15 @@ const settleLimited = async <T, R>(
 
 /**
  * The flows of an app. The read of one flow, the config read and write, the draft with every layout, the publish,
- * the duplicate, the version history, the metrics and the
- * screen funnel are here: the other flow operations still live in the old stack and move here when
+ * the duplicate, the version history, the metrics, the
+ * screen funnel and the quiz answers are here: the other flow operations still live in the old stack and move here when
  * the topic is ported.
  *
  * Metrics and the funnel are reads, though `get` is a POST: the body only describes the question.
  * Like the other analytics queries (`attribution report`) it is never retried: it is heavy, and a
  * 429 (the routes are rate limited per app) leaves the server's `Retry-After` on the error for the
  * caller. What a metrics `get` takes lives in `metrics.ts`, what a funnel `get` takes in
- * `flow-funnel.ts`.
+ * `flow-funnel.ts`, what an answers `get` takes in `flow-answers.ts`.
  *
  * A media upload is a POST of one multipart field, `file`, and is never retried: a video upload
  * transcodes the file in the request. What it takes lives in `flow-media.ts`.
@@ -236,6 +238,24 @@ export const flows = (http: Http) => ({
     publish: (appId: string, flowId: string) => http.post<Flow>(`/apps/${appId}/flows/${flowId}/publish`, undefined, { idempotent: false }),
 
     versions: flowVersions(http, (appId, flowId) => `/apps/${appId}/flows/${flowId}`),
+
+    answers: {
+        /**
+         * The questions of a version (the published one without `flowVersionId`), tracked or not, with their
+         * `fact_key`.
+         */
+        catalog: (appId: string, flowId: string, flowVersionId?: string): Promise<FlowAnswersCatalogAnswer> =>
+            http.get<FlowAnswersCatalogAnswer>(`/apps/${appId}/flows/${flowId}/answers/catalog`, {
+                query: flowVersionId === undefined ? undefined : { flow_version_id: flowVersionId },
+            }),
+
+        /** The answers report: a POST that only reads, never retried, like the funnel. */
+        get: (appId: string, flowId: string, input: FlowAnswersInput): Promise<FlowAnswersAnswer> =>
+            http.post<FlowAnswersAnswer>(`/apps/${appId}/flows/${flowId}/answers`, toFlowAnswersRequest(input), {
+                headers: timezoneHeaders(input.timezone),
+                idempotent: false,
+            }),
+    },
 
     funnel: {
         /** The dashboard's CSV of the same funnel, as text: the server writes it, the CLI adds nothing. */
