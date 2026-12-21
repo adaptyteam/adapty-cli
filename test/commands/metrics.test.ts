@@ -1043,17 +1043,17 @@ describe('paywalls metrics and paywall placements metrics', () => {
 
             expect(shallow.stdout).to.equal([
                 'Total           views 9  purchases 6  trials 0  revenue 59.40',
-                '  All Users     views 5  purchases 3  trials 0  revenue 29.70',
-                '    2026-12-19  views 5  purchases 3  trials 0  revenue 29.70',
                 '  Audience A    views 4  purchases 3  trials 0  revenue 29.70',
                 '    2026-12-19  views 4  purchases 3  trials 0  revenue 29.70',
+                '  All Users     views 5  purchases 3  trials 0  revenue 29.70',
+                '    2026-12-19  views 5  purchases 3  trials 0  revenue 29.70',
                 '',
             ].join('\n'));
 
             const deep = await runCommand(`${PLACEMENT_GET} --depth 6`);
 
             // a content paywall node has the title of its paywall, never an empty name
-            expect(deep.stdout).to.contain('\n    Paywall G ');
+            expect(deep.stdout).to.contain('\n    Paywall A ');
             expect(deep.stdout).to.not.contain('—  ');
         });
 
@@ -1067,7 +1067,7 @@ describe('paywalls metrics and paywall placements metrics', () => {
             expect(lines[1]?.startsWith('Total,root,Total,59.4,')).to.equal(true);
             // the path cell is quoted when a title has a comma (a store product title does)
             expect(lines.slice(2).every(line => /^(?:"(?:[^"]|"")*"|[^,"]+),,/.test(line))).to.equal(true);
-            expect(lines.some(line => line.startsWith('"Total > Audience A > A/B test A > Paywall H > Store: app_store, ID: monthly.premium.999",,'))).to.equal(true);
+            expect(lines.some(line => line.startsWith('"Total > Audience A > A/B test A > Paywall A > Store: app_store, ID: monthly.premium.999",,'))).to.equal(true);
         });
 
         it('splits by paywall, and the server refusal of a flow placement or a missing date is the error (exit 4)', async () => {
@@ -1137,9 +1137,12 @@ describe('paywalls metrics and paywall placements metrics', () => {
                 [null, 'arm_without_views'],
             ]);
 
-            for (const arm of cross) {
-                expect(arm.predicted_probability === null, arm.title ?? undefined).to.equal(typeof arm.predicted_probability_reason === 'string');
-            }
+            // The model answered but does not call the prediction certain: no predicted P2BB on any variant
+            expect(cross.map(arm => [arm.predicted_probability, arm.predicted_probability_reason])).to.deep.equal([
+                [null, 'not_certain'],
+                [null, 'not_certain'],
+                [null, 'not_certain'],
+            ]);
 
             for (const arm of regular) {
                 expect(arm, arm.title ?? undefined).to.include.keys('weight');

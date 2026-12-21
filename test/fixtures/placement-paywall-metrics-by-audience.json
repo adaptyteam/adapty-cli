@@ -25,11 +25,355 @@
     "placement": {
       "placement_id": "00000000-0000-4000-8000-000000000101",
       "title": "Placement A",
-      "created_at": "2026-12-21T11:42:31.895531Z"
+      "created_at": "2026-12-21T12:01:56.690522Z"
     },
     "based_on": "audience",
     "segmentation_by": "product",
     "items": [
+      {
+        "revenue": 29.700000000000003,
+        "proceeds": 20.79,
+        "net_revenue": 20.79,
+        "purchases": 3,
+        "trials": 0,
+        "trials_cancelled": 0,
+        "refunds": 0,
+        "unique_subscribers": 3,
+        "unique_paid_subscribers": 3,
+        "in_current_state": true,
+        "arppu": 9.9,
+        "arpas": 9.9,
+        "apppu": 6.93,
+        "appas": 6.93,
+        "conversion_rate_refunds": 0.0,
+        "views": 4,
+        "unique_profiles_views": 4,
+        "conversion_rate_purchases": 75.0,
+        "conversion_rate_trials": 0.0,
+        "conversion_rate_purchases_by_users": 75.0,
+        "conversion_rate_trials_by_users": 0.0,
+        "audience": {
+          "audience_id": "00000000-0000-4000-8000-000000000102",
+          "title": "Audience A",
+          "is_default": false
+        },
+        "title": "Audience A",
+        "values": [
+          {
+            "revenue": 29.700000000000003,
+            "proceeds": 20.79,
+            "net_revenue": 20.79,
+            "purchases": 3,
+            "trials": 0,
+            "trials_cancelled": 0,
+            "refunds": 0,
+            "unique_subscribers": 3,
+            "unique_paid_subscribers": 3,
+            "in_current_state": true,
+            "arppu": 9.9,
+            "arpas": 9.9,
+            "apppu": 6.93,
+            "appas": 6.93,
+            "conversion_rate_refunds": 0.0,
+            "views": 4,
+            "unique_profiles_views": 4,
+            "conversion_rate_purchases": 75.0,
+            "conversion_rate_trials": 0.0,
+            "conversion_rate_purchases_by_users": 75.0,
+            "conversion_rate_trials_by_users": 0.0,
+            "period": "2026-12-19T00:00:00Z"
+          }
+        ],
+        "items": [
+          {
+            "revenue": 0.0,
+            "proceeds": 0.0,
+            "net_revenue": 0.0,
+            "purchases": 0,
+            "trials": 0,
+            "trials_cancelled": 0,
+            "refunds": 0,
+            "unique_subscribers": 0,
+            "unique_paid_subscribers": 0,
+            "in_current_state": true,
+            "arppu": 0.0,
+            "arpas": 0.0,
+            "apppu": 0.0,
+            "appas": 0.0,
+            "conversion_rate_refunds": 0.0,
+            "views": 0,
+            "unique_profiles_views": 0,
+            "conversion_rate_purchases": 0.0,
+            "conversion_rate_trials": 0.0,
+            "conversion_rate_purchases_by_users": 0.0,
+            "conversion_rate_trials_by_users": 0.0,
+            "paywall": {
+              "paywall_id": "00000000-0000-4000-8000-000000000103",
+              "title": "Paywall A",
+              "use_paywall_builder": false,
+              "use_paywall_builder_v4": false,
+              "screenshot": null,
+              "builder_screenshot": null,
+              "main_screenshot": null
+            },
+            "title": "Paywall A",
+            "content_type": "paywall",
+            "state": "inactive",
+            "started_at": "2026-12-21T12:01:56.696525Z",
+            "stopped_at": "2026-12-21T12:01:57.567977Z",
+            "items": [
+              {
+                "revenue": 0.0,
+                "proceeds": 0.0,
+                "net_revenue": 0.0,
+                "purchases": 0,
+                "trials": 0,
+                "trials_cancelled": 0,
+                "refunds": 0,
+                "unique_subscribers": 0,
+                "unique_paid_subscribers": 0,
+                "in_current_state": true,
+                "arppu": 0.0,
+                "arpas": 0.0,
+                "apppu": 0.0,
+                "appas": 0.0,
+                "conversion_rate_refunds": 0.0,
+                "views": 0,
+                "unique_profiles_views": 0,
+                "conversion_rate_purchases": 0.0,
+                "conversion_rate_trials": 0.0,
+                "conversion_rate_purchases_by_users": 0.0,
+                "conversion_rate_trials_by_users": 0.0,
+                "title": "Product A",
+                "product_set": "uncategorised",
+                "product_id": "00000000-0000-4000-8000-000000000104",
+                "store_product_id": ""
+              }
+            ]
+          },
+          {
+            "revenue": 29.700000000000003,
+            "proceeds": 20.79,
+            "net_revenue": 20.79,
+            "purchases": 3,
+            "trials": 0,
+            "trials_cancelled": 0,
+            "refunds": 0,
+            "unique_subscribers": 3,
+            "unique_paid_subscribers": 3,
+            "in_current_state": true,
+            "arppu": 9.9,
+            "arpas": 9.9,
+            "apppu": 6.93,
+            "appas": 6.93,
+            "conversion_rate_refunds": 0.0,
+            "views": 4,
+            "unique_profiles_views": 4,
+            "conversion_rate_purchases": 75.0,
+            "conversion_rate_trials": 0.0,
+            "conversion_rate_purchases_by_users": 75.0,
+            "conversion_rate_trials_by_users": 0.0,
+            "title": "A/B test A",
+            "ab_test": {
+              "ab_test_id": "00000000-0000-4000-8000-000000000105",
+              "title": "A/B test A",
+              "goal": "conversion",
+              "paywalls_group": {
+                "paywalls_group_id": "00000000-0000-4000-8000-000000000106",
+                "title": "A/B test A"
+              },
+              "vars": {},
+              "created_at": "2026-12-21T12:01:57.181213Z"
+            },
+            "content_type": "ab_test",
+            "state": "live",
+            "started_at": "2026-12-21T12:01:57.566962Z",
+            "stopped_at": null,
+            "items": [
+              {
+                "revenue": 0.0,
+                "proceeds": 0.0,
+                "net_revenue": 0.0,
+                "purchases": 0,
+                "trials": 0,
+                "trials_cancelled": 0,
+                "refunds": 0,
+                "unique_subscribers": 0,
+                "unique_paid_subscribers": 0,
+                "in_current_state": true,
+                "arppu": 0.0,
+                "arpas": 0.0,
+                "apppu": 0.0,
+                "appas": 0.0,
+                "conversion_rate_refunds": 0.0,
+                "views": 0,
+                "unique_profiles_views": 0,
+                "conversion_rate_purchases": 0.0,
+                "conversion_rate_trials": 0.0,
+                "conversion_rate_purchases_by_users": 0.0,
+                "conversion_rate_trials_by_users": 0.0,
+                "title": "Paywall A",
+                "paywall": {
+                  "paywall_id": "00000000-0000-4000-8000-000000000103",
+                  "title": "Paywall A",
+                  "use_paywall_builder": false,
+                  "use_paywall_builder_v4": false,
+                  "screenshot": null,
+                  "builder_screenshot": null,
+                  "main_screenshot": null
+                },
+                "weight": 53,
+                "items": [
+                  {
+                    "revenue": 0.0,
+                    "proceeds": 0.0,
+                    "net_revenue": 0.0,
+                    "purchases": 0,
+                    "trials": 0,
+                    "trials_cancelled": 0,
+                    "refunds": 0,
+                    "unique_subscribers": 0,
+                    "unique_paid_subscribers": 0,
+                    "in_current_state": true,
+                    "arppu": 0.0,
+                    "arpas": 0.0,
+                    "apppu": 0.0,
+                    "appas": 0.0,
+                    "conversion_rate_refunds": 0.0,
+                    "views": 2,
+                    "unique_profiles_views": 2,
+                    "conversion_rate_purchases": 0.0,
+                    "conversion_rate_trials": 0.0,
+                    "conversion_rate_purchases_by_users": 0.0,
+                    "conversion_rate_trials_by_users": 0.0,
+                    "title": "Product A",
+                    "product_set": "uncategorised",
+                    "product_id": "00000000-0000-4000-8000-000000000104",
+                    "store_product_id": ""
+                  },
+                  {
+                    "revenue": 19.8,
+                    "proceeds": 13.86,
+                    "net_revenue": 13.86,
+                    "purchases": 2,
+                    "trials": 0,
+                    "trials_cancelled": 0,
+                    "refunds": 0,
+                    "unique_subscribers": 2,
+                    "unique_paid_subscribers": 2,
+                    "in_current_state": true,
+                    "arppu": 9.9,
+                    "arpas": 9.9,
+                    "apppu": 6.93,
+                    "appas": 6.93,
+                    "conversion_rate_refunds": 0.0,
+                    "views": 2,
+                    "unique_profiles_views": 2,
+                    "conversion_rate_purchases": 100.0,
+                    "conversion_rate_trials": 0.0,
+                    "conversion_rate_purchases_by_users": 100.0,
+                    "conversion_rate_trials_by_users": 0.0,
+                    "title": "Store: app_store, ID: monthly.premium.999",
+                    "product_set": "uncategorised",
+                    "product_id": "app_store:monthly.premium.999",
+                    "store_product_id": ""
+                  }
+                ]
+              },
+              {
+                "revenue": 0.0,
+                "proceeds": 0.0,
+                "net_revenue": 0.0,
+                "purchases": 0,
+                "trials": 0,
+                "trials_cancelled": 0,
+                "refunds": 0,
+                "unique_subscribers": 0,
+                "unique_paid_subscribers": 0,
+                "in_current_state": true,
+                "arppu": 0.0,
+                "arpas": 0.0,
+                "apppu": 0.0,
+                "appas": 0.0,
+                "conversion_rate_refunds": 0.0,
+                "views": 0,
+                "unique_profiles_views": 0,
+                "conversion_rate_purchases": 0.0,
+                "conversion_rate_trials": 0.0,
+                "conversion_rate_purchases_by_users": 0.0,
+                "conversion_rate_trials_by_users": 0.0,
+                "title": "Paywall B",
+                "paywall": {
+                  "paywall_id": "00000000-0000-4000-8000-000000000107",
+                  "title": "Paywall B",
+                  "use_paywall_builder": false,
+                  "use_paywall_builder_v4": false,
+                  "screenshot": null,
+                  "builder_screenshot": null,
+                  "main_screenshot": null
+                },
+                "weight": 47,
+                "items": [
+                  {
+                    "revenue": 0.0,
+                    "proceeds": 0.0,
+                    "net_revenue": 0.0,
+                    "purchases": 0,
+                    "trials": 0,
+                    "trials_cancelled": 0,
+                    "refunds": 0,
+                    "unique_subscribers": 0,
+                    "unique_paid_subscribers": 0,
+                    "in_current_state": true,
+                    "arppu": 0.0,
+                    "arpas": 0.0,
+                    "apppu": 0.0,
+                    "appas": 0.0,
+                    "conversion_rate_refunds": 0.0,
+                    "views": 2,
+                    "unique_profiles_views": 2,
+                    "conversion_rate_purchases": 0.0,
+                    "conversion_rate_trials": 0.0,
+                    "conversion_rate_purchases_by_users": 0.0,
+                    "conversion_rate_trials_by_users": 0.0,
+                    "title": "Product A",
+                    "product_set": "uncategorised",
+                    "product_id": "00000000-0000-4000-8000-000000000104",
+                    "store_product_id": ""
+                  },
+                  {
+                    "revenue": 9.9,
+                    "proceeds": 6.93,
+                    "net_revenue": 6.93,
+                    "purchases": 1,
+                    "trials": 0,
+                    "trials_cancelled": 0,
+                    "refunds": 0,
+                    "unique_subscribers": 1,
+                    "unique_paid_subscribers": 1,
+                    "in_current_state": true,
+                    "arppu": 9.9,
+                    "arpas": 9.9,
+                    "apppu": 6.93,
+                    "appas": 6.93,
+                    "conversion_rate_refunds": 0.0,
+                    "views": 2,
+                    "unique_profiles_views": 2,
+                    "conversion_rate_purchases": 50.0,
+                    "conversion_rate_trials": 0.0,
+                    "conversion_rate_purchases_by_users": 50.0,
+                    "conversion_rate_trials_by_users": 0.0,
+                    "title": "Store: app_store, ID: monthly.premium.999",
+                    "product_set": "uncategorised",
+                    "product_id": "app_store:monthly.premium.999",
+                    "store_product_id": ""
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
       {
         "revenue": 29.700000000000003,
         "proceeds": 20.79,
@@ -53,7 +397,7 @@
         "conversion_rate_purchases_by_users": 60.0,
         "conversion_rate_trials_by_users": 0.0,
         "audience": {
-          "audience_id": "00000000-0000-4000-8000-000000000102",
+          "audience_id": "00000000-0000-4000-8000-000000000108",
           "title": "All Users",
           "is_default": true
         },
@@ -109,10 +453,10 @@
             "conversion_rate_trials_by_users": 0.0,
             "title": "Cross test A child-0",
             "ab_test": {
-              "ab_test_id": "00000000-0000-4000-8000-000000000103",
+              "ab_test_id": "00000000-0000-4000-8000-000000000109",
               "title": "Cross test A child-0",
               "cross_ab_test": {
-                "ab_test_id": "00000000-0000-4000-8000-000000000104",
+                "ab_test_id": "00000000-0000-4000-8000-000000000110",
                 "title": "Cross test A",
                 "goal": "conversion",
                 "paywalls_group": null,
@@ -120,28 +464,28 @@
                   "variants": [
                     {
                       "title": "Variant A",
-                      "weight": 84
+                      "weight": 21
                     },
                     {
                       "title": "Variant B",
-                      "weight": 9
+                      "weight": 13
                     },
                     {
                       "title": "Variant C",
-                      "weight": 7
+                      "weight": 66
                     }
                   ],
                   "placements": [
                     "00000000-0000-4000-8000-000000000101",
-                    "00000000-0000-4000-8000-000000000105"
+                    "00000000-0000-4000-8000-000000000111"
                   ]
                 },
-                "created_at": "2026-12-21T11:42:36.975097Z"
+                "created_at": "2026-12-21T12:02:02.707927Z"
               }
             },
             "content_type": "cross_ab_test",
             "state": "live",
-            "started_at": "2026-12-21T11:42:37.497337Z",
+            "started_at": "2026-12-21T12:02:03.523900Z",
             "stopped_at": null,
             "items": [
               {
@@ -168,14 +512,14 @@
                 "conversion_rate_trials_by_users": 0.0,
                 "title": "Variant A",
                 "position": 0,
-                "weight": 84,
+                "weight": 21,
                 "low_boundary": 0.0,
                 "average_per_1000": 6600.000000000001,
                 "upper_boundary": 13200.000000000002,
                 "probability": 58.87,
                 "probability_reason": null,
                 "predicted_probability": null,
-                "predicted_probability_reason": "unavailable",
+                "predicted_probability_reason": "not_certain",
                 "items": [
                   {
                     "revenue": 0.0,
@@ -200,21 +544,21 @@
                     "conversion_rate_purchases_by_users": 0.0,
                     "conversion_rate_trials_by_users": 0.0,
                     "placement": {
-                      "placement_id": "00000000-0000-4000-8000-000000000105",
+                      "placement_id": "00000000-0000-4000-8000-000000000111",
                       "title": "Placement B",
-                      "created_at": "2026-12-21T11:42:34.143057Z"
+                      "created_at": "2026-12-21T12:01:59.160869Z"
                     },
                     "paywall": {
-                      "paywall_id": "00000000-0000-4000-8000-000000000106",
-                      "title": "Paywall A",
+                      "paywall_id": "00000000-0000-4000-8000-000000000112",
+                      "title": "Paywall C",
                       "use_paywall_builder": false,
                       "use_paywall_builder_v4": false,
                       "screenshot": null,
                       "builder_screenshot": null,
                       "main_screenshot": null
                     },
-                    "title": "Paywall A",
-                    "ab_test_id": "00000000-0000-4000-8000-000000000107",
+                    "title": "Paywall C",
+                    "ab_test_id": "00000000-0000-4000-8000-000000000113",
                     "items": [
                       {
                         "revenue": 0.0,
@@ -240,7 +584,7 @@
                         "conversion_rate_trials_by_users": 0.0,
                         "title": "Product A",
                         "product_set": "uncategorised",
-                        "product_id": "00000000-0000-4000-8000-000000000108",
+                        "product_id": "00000000-0000-4000-8000-000000000104",
                         "store_product_id": ""
                       }
                     ]
@@ -270,19 +614,19 @@
                     "placement": {
                       "placement_id": "00000000-0000-4000-8000-000000000101",
                       "title": "Placement A",
-                      "created_at": "2026-12-21T11:42:31.895531Z"
+                      "created_at": "2026-12-21T12:01:56.690522Z"
                     },
                     "paywall": {
-                      "paywall_id": "00000000-0000-4000-8000-000000000109",
-                      "title": "Paywall B",
+                      "paywall_id": "00000000-0000-4000-8000-000000000114",
+                      "title": "Paywall D",
                       "use_paywall_builder": false,
                       "use_paywall_builder_v4": false,
                       "screenshot": null,
                       "builder_screenshot": null,
                       "main_screenshot": null
                     },
-                    "title": "Paywall B",
-                    "ab_test_id": "00000000-0000-4000-8000-000000000103",
+                    "title": "Paywall D",
+                    "ab_test_id": "00000000-0000-4000-8000-000000000109",
                     "items": [
                       {
                         "revenue": 0.0,
@@ -308,7 +652,7 @@
                         "conversion_rate_trials_by_users": 0.0,
                         "title": "Product A",
                         "product_set": "uncategorised",
-                        "product_id": "00000000-0000-4000-8000-000000000108",
+                        "product_id": "00000000-0000-4000-8000-000000000104",
                         "store_product_id": ""
                       },
                       {
@@ -366,14 +710,14 @@
                 "conversion_rate_trials_by_users": 0.0,
                 "title": "Variant B",
                 "position": 1,
-                "weight": 9,
+                "weight": 13,
                 "low_boundary": 0.0,
                 "average_per_1000": 4950.0,
                 "upper_boundary": 9900.0,
                 "probability": 41.13,
                 "probability_reason": null,
                 "predicted_probability": null,
-                "predicted_probability_reason": "unavailable",
+                "predicted_probability_reason": "not_certain",
                 "items": [
                   {
                     "revenue": 0.0,
@@ -398,21 +742,21 @@
                     "conversion_rate_purchases_by_users": 0.0,
                     "conversion_rate_trials_by_users": 0.0,
                     "placement": {
-                      "placement_id": "00000000-0000-4000-8000-000000000105",
+                      "placement_id": "00000000-0000-4000-8000-000000000111",
                       "title": "Placement B",
-                      "created_at": "2026-12-21T11:42:34.143057Z"
+                      "created_at": "2026-12-21T12:01:59.160869Z"
                     },
                     "paywall": {
-                      "paywall_id": "00000000-0000-4000-8000-000000000110",
-                      "title": "Paywall C",
+                      "paywall_id": "00000000-0000-4000-8000-000000000115",
+                      "title": "Paywall E",
                       "use_paywall_builder": false,
                       "use_paywall_builder_v4": false,
                       "screenshot": null,
                       "builder_screenshot": null,
                       "main_screenshot": null
                     },
-                    "title": "Paywall C",
-                    "ab_test_id": "00000000-0000-4000-8000-000000000107",
+                    "title": "Paywall E",
+                    "ab_test_id": "00000000-0000-4000-8000-000000000113",
                     "items": [
                       {
                         "revenue": 0.0,
@@ -438,7 +782,7 @@
                         "conversion_rate_trials_by_users": 0.0,
                         "title": "Product A",
                         "product_set": "uncategorised",
-                        "product_id": "00000000-0000-4000-8000-000000000108",
+                        "product_id": "00000000-0000-4000-8000-000000000104",
                         "store_product_id": ""
                       }
                     ]
@@ -468,19 +812,19 @@
                     "placement": {
                       "placement_id": "00000000-0000-4000-8000-000000000101",
                       "title": "Placement A",
-                      "created_at": "2026-12-21T11:42:31.895531Z"
+                      "created_at": "2026-12-21T12:01:56.690522Z"
                     },
                     "paywall": {
-                      "paywall_id": "00000000-0000-4000-8000-000000000111",
-                      "title": "Paywall D",
+                      "paywall_id": "00000000-0000-4000-8000-000000000116",
+                      "title": "Paywall F",
                       "use_paywall_builder": false,
                       "use_paywall_builder_v4": false,
                       "screenshot": null,
                       "builder_screenshot": null,
                       "main_screenshot": null
                     },
-                    "title": "Paywall D",
-                    "ab_test_id": "00000000-0000-4000-8000-000000000103",
+                    "title": "Paywall F",
+                    "ab_test_id": "00000000-0000-4000-8000-000000000109",
                     "items": [
                       {
                         "revenue": 0.0,
@@ -506,7 +850,7 @@
                         "conversion_rate_trials_by_users": 0.0,
                         "title": "Product A",
                         "product_set": "uncategorised",
-                        "product_id": "00000000-0000-4000-8000-000000000108",
+                        "product_id": "00000000-0000-4000-8000-000000000104",
                         "store_product_id": ""
                       },
                       {
@@ -564,14 +908,14 @@
                 "conversion_rate_trials_by_users": 0.0,
                 "title": "Variant C",
                 "position": 2,
-                "weight": 7,
+                "weight": 66,
                 "low_boundary": 0.0,
                 "average_per_1000": 0.0,
                 "upper_boundary": 0.0,
                 "probability": null,
                 "probability_reason": "arm_without_views",
                 "predicted_probability": null,
-                "predicted_probability_reason": "unavailable",
+                "predicted_probability_reason": "not_certain",
                 "items": [
                   {
                     "revenue": 0.0,
@@ -596,21 +940,21 @@
                     "conversion_rate_purchases_by_users": 0.0,
                     "conversion_rate_trials_by_users": 0.0,
                     "placement": {
-                      "placement_id": "00000000-0000-4000-8000-000000000105",
+                      "placement_id": "00000000-0000-4000-8000-000000000111",
                       "title": "Placement B",
-                      "created_at": "2026-12-21T11:42:34.143057Z"
+                      "created_at": "2026-12-21T12:01:59.160869Z"
                     },
                     "paywall": {
-                      "paywall_id": "00000000-0000-4000-8000-000000000112",
-                      "title": "Paywall E",
+                      "paywall_id": "00000000-0000-4000-8000-000000000117",
+                      "title": "Paywall G",
                       "use_paywall_builder": false,
                       "use_paywall_builder_v4": false,
                       "screenshot": null,
                       "builder_screenshot": null,
                       "main_screenshot": null
                     },
-                    "title": "Paywall E",
-                    "ab_test_id": "00000000-0000-4000-8000-000000000107",
+                    "title": "Paywall G",
+                    "ab_test_id": "00000000-0000-4000-8000-000000000113",
                     "items": [
                       {
                         "revenue": 0.0,
@@ -636,7 +980,7 @@
                         "conversion_rate_trials_by_users": 0.0,
                         "title": "Product A",
                         "product_set": "uncategorised",
-                        "product_id": "00000000-0000-4000-8000-000000000108",
+                        "product_id": "00000000-0000-4000-8000-000000000104",
                         "store_product_id": ""
                       }
                     ]
@@ -666,19 +1010,19 @@
                     "placement": {
                       "placement_id": "00000000-0000-4000-8000-000000000101",
                       "title": "Placement A",
-                      "created_at": "2026-12-21T11:42:31.895531Z"
+                      "created_at": "2026-12-21T12:01:56.690522Z"
                     },
                     "paywall": {
-                      "paywall_id": "00000000-0000-4000-8000-000000000113",
-                      "title": "Paywall F",
+                      "paywall_id": "00000000-0000-4000-8000-000000000118",
+                      "title": "Paywall H",
                       "use_paywall_builder": false,
                       "use_paywall_builder_v4": false,
                       "screenshot": null,
                       "builder_screenshot": null,
                       "main_screenshot": null
                     },
-                    "title": "Paywall F",
-                    "ab_test_id": "00000000-0000-4000-8000-000000000103",
+                    "title": "Paywall H",
+                    "ab_test_id": "00000000-0000-4000-8000-000000000109",
                     "items": [
                       {
                         "revenue": 0.0,
@@ -704,7 +1048,7 @@
                         "conversion_rate_trials_by_users": 0.0,
                         "title": "Product A",
                         "product_set": "uncategorised",
-                        "product_id": "00000000-0000-4000-8000-000000000108",
+                        "product_id": "00000000-0000-4000-8000-000000000104",
                         "store_product_id": ""
                       }
                     ]
@@ -736,18 +1080,18 @@
             "conversion_rate_purchases_by_users": 0.0,
             "conversion_rate_trials_by_users": 0.0,
             "paywall": {
-              "paywall_id": "00000000-0000-4000-8000-000000000114",
-              "title": "Paywall G",
+              "paywall_id": "00000000-0000-4000-8000-000000000107",
+              "title": "Paywall B",
               "use_paywall_builder": false,
               "use_paywall_builder_v4": false,
               "screenshot": null,
               "builder_screenshot": null,
               "main_screenshot": null
             },
-            "title": "Paywall G",
+            "title": "Paywall B",
             "content_type": "paywall",
             "state": "live",
-            "started_at": "2026-12-21T11:42:31.902180Z",
+            "started_at": "2026-12-21T12:01:56.698150Z",
             "stopped_at": null,
             "items": [
               {
@@ -774,351 +1118,7 @@
                 "conversion_rate_trials_by_users": 0.0,
                 "title": "Product A",
                 "product_set": "uncategorised",
-                "product_id": "00000000-0000-4000-8000-000000000108",
-                "store_product_id": ""
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "revenue": 29.700000000000003,
-        "proceeds": 20.79,
-        "net_revenue": 20.79,
-        "purchases": 3,
-        "trials": 0,
-        "trials_cancelled": 0,
-        "refunds": 0,
-        "unique_subscribers": 3,
-        "unique_paid_subscribers": 3,
-        "in_current_state": true,
-        "arppu": 9.9,
-        "arpas": 9.9,
-        "apppu": 6.93,
-        "appas": 6.93,
-        "conversion_rate_refunds": 0.0,
-        "views": 4,
-        "unique_profiles_views": 4,
-        "conversion_rate_purchases": 75.0,
-        "conversion_rate_trials": 0.0,
-        "conversion_rate_purchases_by_users": 75.0,
-        "conversion_rate_trials_by_users": 0.0,
-        "audience": {
-          "audience_id": "00000000-0000-4000-8000-000000000115",
-          "title": "Audience A",
-          "is_default": false
-        },
-        "title": "Audience A",
-        "values": [
-          {
-            "revenue": 29.700000000000003,
-            "proceeds": 20.79,
-            "net_revenue": 20.79,
-            "purchases": 3,
-            "trials": 0,
-            "trials_cancelled": 0,
-            "refunds": 0,
-            "unique_subscribers": 3,
-            "unique_paid_subscribers": 3,
-            "in_current_state": true,
-            "arppu": 9.9,
-            "arpas": 9.9,
-            "apppu": 6.93,
-            "appas": 6.93,
-            "conversion_rate_refunds": 0.0,
-            "views": 4,
-            "unique_profiles_views": 4,
-            "conversion_rate_purchases": 75.0,
-            "conversion_rate_trials": 0.0,
-            "conversion_rate_purchases_by_users": 75.0,
-            "conversion_rate_trials_by_users": 0.0,
-            "period": "2026-12-19T00:00:00Z"
-          }
-        ],
-        "items": [
-          {
-            "revenue": 29.700000000000003,
-            "proceeds": 20.79,
-            "net_revenue": 20.79,
-            "purchases": 3,
-            "trials": 0,
-            "trials_cancelled": 0,
-            "refunds": 0,
-            "unique_subscribers": 3,
-            "unique_paid_subscribers": 3,
-            "in_current_state": true,
-            "arppu": 9.9,
-            "arpas": 9.9,
-            "apppu": 6.93,
-            "appas": 6.93,
-            "conversion_rate_refunds": 0.0,
-            "views": 4,
-            "unique_profiles_views": 4,
-            "conversion_rate_purchases": 75.0,
-            "conversion_rate_trials": 0.0,
-            "conversion_rate_purchases_by_users": 75.0,
-            "conversion_rate_trials_by_users": 0.0,
-            "title": "A/B test A",
-            "ab_test": {
-              "ab_test_id": "00000000-0000-4000-8000-000000000116",
-              "title": "A/B test A",
-              "goal": "conversion",
-              "paywalls_group": {
-                "paywalls_group_id": "00000000-0000-4000-8000-000000000117",
-                "title": "A/B test A"
-              },
-              "vars": {},
-              "created_at": "2026-12-21T11:42:32.620256Z"
-            },
-            "content_type": "ab_test",
-            "state": "live",
-            "started_at": "2026-12-21T11:42:32.963513Z",
-            "stopped_at": null,
-            "items": [
-              {
-                "revenue": 0.0,
-                "proceeds": 0.0,
-                "net_revenue": 0.0,
-                "purchases": 0,
-                "trials": 0,
-                "trials_cancelled": 0,
-                "refunds": 0,
-                "unique_subscribers": 0,
-                "unique_paid_subscribers": 0,
-                "in_current_state": true,
-                "arppu": 0.0,
-                "arpas": 0.0,
-                "apppu": 0.0,
-                "appas": 0.0,
-                "conversion_rate_refunds": 0.0,
-                "views": 0,
-                "unique_profiles_views": 0,
-                "conversion_rate_purchases": 0.0,
-                "conversion_rate_trials": 0.0,
-                "conversion_rate_purchases_by_users": 0.0,
-                "conversion_rate_trials_by_users": 0.0,
-                "title": "Paywall H",
-                "paywall": {
-                  "paywall_id": "00000000-0000-4000-8000-000000000118",
-                  "title": "Paywall H",
-                  "use_paywall_builder": false,
-                  "use_paywall_builder_v4": false,
-                  "screenshot": null,
-                  "builder_screenshot": null,
-                  "main_screenshot": null
-                },
-                "weight": 48,
-                "items": [
-                  {
-                    "revenue": 0.0,
-                    "proceeds": 0.0,
-                    "net_revenue": 0.0,
-                    "purchases": 0,
-                    "trials": 0,
-                    "trials_cancelled": 0,
-                    "refunds": 0,
-                    "unique_subscribers": 0,
-                    "unique_paid_subscribers": 0,
-                    "in_current_state": true,
-                    "arppu": 0.0,
-                    "arpas": 0.0,
-                    "apppu": 0.0,
-                    "appas": 0.0,
-                    "conversion_rate_refunds": 0.0,
-                    "views": 2,
-                    "unique_profiles_views": 2,
-                    "conversion_rate_purchases": 0.0,
-                    "conversion_rate_trials": 0.0,
-                    "conversion_rate_purchases_by_users": 0.0,
-                    "conversion_rate_trials_by_users": 0.0,
-                    "title": "Product A",
-                    "product_set": "uncategorised",
-                    "product_id": "00000000-0000-4000-8000-000000000108",
-                    "store_product_id": ""
-                  },
-                  {
-                    "revenue": 19.8,
-                    "proceeds": 13.86,
-                    "net_revenue": 13.86,
-                    "purchases": 2,
-                    "trials": 0,
-                    "trials_cancelled": 0,
-                    "refunds": 0,
-                    "unique_subscribers": 2,
-                    "unique_paid_subscribers": 2,
-                    "in_current_state": true,
-                    "arppu": 9.9,
-                    "arpas": 9.9,
-                    "apppu": 6.93,
-                    "appas": 6.93,
-                    "conversion_rate_refunds": 0.0,
-                    "views": 2,
-                    "unique_profiles_views": 2,
-                    "conversion_rate_purchases": 100.0,
-                    "conversion_rate_trials": 0.0,
-                    "conversion_rate_purchases_by_users": 100.0,
-                    "conversion_rate_trials_by_users": 0.0,
-                    "title": "Store: app_store, ID: monthly.premium.999",
-                    "product_set": "uncategorised",
-                    "product_id": "app_store:monthly.premium.999",
-                    "store_product_id": ""
-                  }
-                ]
-              },
-              {
-                "revenue": 0.0,
-                "proceeds": 0.0,
-                "net_revenue": 0.0,
-                "purchases": 0,
-                "trials": 0,
-                "trials_cancelled": 0,
-                "refunds": 0,
-                "unique_subscribers": 0,
-                "unique_paid_subscribers": 0,
-                "in_current_state": true,
-                "arppu": 0.0,
-                "arpas": 0.0,
-                "apppu": 0.0,
-                "appas": 0.0,
-                "conversion_rate_refunds": 0.0,
-                "views": 0,
-                "unique_profiles_views": 0,
-                "conversion_rate_purchases": 0.0,
-                "conversion_rate_trials": 0.0,
-                "conversion_rate_purchases_by_users": 0.0,
-                "conversion_rate_trials_by_users": 0.0,
-                "title": "Paywall G",
-                "paywall": {
-                  "paywall_id": "00000000-0000-4000-8000-000000000114",
-                  "title": "Paywall G",
-                  "use_paywall_builder": false,
-                  "use_paywall_builder_v4": false,
-                  "screenshot": null,
-                  "builder_screenshot": null,
-                  "main_screenshot": null
-                },
-                "weight": 52,
-                "items": [
-                  {
-                    "revenue": 0.0,
-                    "proceeds": 0.0,
-                    "net_revenue": 0.0,
-                    "purchases": 0,
-                    "trials": 0,
-                    "trials_cancelled": 0,
-                    "refunds": 0,
-                    "unique_subscribers": 0,
-                    "unique_paid_subscribers": 0,
-                    "in_current_state": true,
-                    "arppu": 0.0,
-                    "arpas": 0.0,
-                    "apppu": 0.0,
-                    "appas": 0.0,
-                    "conversion_rate_refunds": 0.0,
-                    "views": 2,
-                    "unique_profiles_views": 2,
-                    "conversion_rate_purchases": 0.0,
-                    "conversion_rate_trials": 0.0,
-                    "conversion_rate_purchases_by_users": 0.0,
-                    "conversion_rate_trials_by_users": 0.0,
-                    "title": "Product A",
-                    "product_set": "uncategorised",
-                    "product_id": "00000000-0000-4000-8000-000000000108",
-                    "store_product_id": ""
-                  },
-                  {
-                    "revenue": 9.9,
-                    "proceeds": 6.93,
-                    "net_revenue": 6.93,
-                    "purchases": 1,
-                    "trials": 0,
-                    "trials_cancelled": 0,
-                    "refunds": 0,
-                    "unique_subscribers": 1,
-                    "unique_paid_subscribers": 1,
-                    "in_current_state": true,
-                    "arppu": 9.9,
-                    "arpas": 9.9,
-                    "apppu": 6.93,
-                    "appas": 6.93,
-                    "conversion_rate_refunds": 0.0,
-                    "views": 2,
-                    "unique_profiles_views": 2,
-                    "conversion_rate_purchases": 50.0,
-                    "conversion_rate_trials": 0.0,
-                    "conversion_rate_purchases_by_users": 50.0,
-                    "conversion_rate_trials_by_users": 0.0,
-                    "title": "Store: app_store, ID: monthly.premium.999",
-                    "product_set": "uncategorised",
-                    "product_id": "app_store:monthly.premium.999",
-                    "store_product_id": ""
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "revenue": 0.0,
-            "proceeds": 0.0,
-            "net_revenue": 0.0,
-            "purchases": 0,
-            "trials": 0,
-            "trials_cancelled": 0,
-            "refunds": 0,
-            "unique_subscribers": 0,
-            "unique_paid_subscribers": 0,
-            "in_current_state": true,
-            "arppu": 0.0,
-            "arpas": 0.0,
-            "apppu": 0.0,
-            "appas": 0.0,
-            "conversion_rate_refunds": 0.0,
-            "views": 0,
-            "unique_profiles_views": 0,
-            "conversion_rate_purchases": 0.0,
-            "conversion_rate_trials": 0.0,
-            "conversion_rate_purchases_by_users": 0.0,
-            "conversion_rate_trials_by_users": 0.0,
-            "paywall": {
-              "paywall_id": "00000000-0000-4000-8000-000000000118",
-              "title": "Paywall H",
-              "use_paywall_builder": false,
-              "use_paywall_builder_v4": false,
-              "screenshot": null,
-              "builder_screenshot": null,
-              "main_screenshot": null
-            },
-            "title": "Paywall H",
-            "content_type": "paywall",
-            "state": "inactive",
-            "started_at": "2026-12-21T11:42:31.900807Z",
-            "stopped_at": "2026-12-21T11:42:32.964184Z",
-            "items": [
-              {
-                "revenue": 0.0,
-                "proceeds": 0.0,
-                "net_revenue": 0.0,
-                "purchases": 0,
-                "trials": 0,
-                "trials_cancelled": 0,
-                "refunds": 0,
-                "unique_subscribers": 0,
-                "unique_paid_subscribers": 0,
-                "in_current_state": true,
-                "arppu": 0.0,
-                "arpas": 0.0,
-                "apppu": 0.0,
-                "appas": 0.0,
-                "conversion_rate_refunds": 0.0,
-                "views": 0,
-                "unique_profiles_views": 0,
-                "conversion_rate_purchases": 0.0,
-                "conversion_rate_trials": 0.0,
-                "conversion_rate_purchases_by_users": 0.0,
-                "conversion_rate_trials_by_users": 0.0,
-                "title": "Product A",
-                "product_set": "uncategorised",
-                "product_id": "00000000-0000-4000-8000-000000000108",
+                "product_id": "00000000-0000-4000-8000-000000000104",
                 "store_product_id": ""
               }
             ]
