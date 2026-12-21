@@ -323,8 +323,8 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-09-01 --date-t
   another app and a version of another flow are a 404. Each exits 4 with the route's text.
 - **By answer.** `--answer` keeps the users whose answers match and `--split-by-answer` shows the funnel once more for
   each answer to one choice or toggle question; see [Flow quiz answers](#flow-quiz-answers). With the split, the
-  table is what each segment bought (users, CR purchases, CR trials, ARPU, revenue; `All users` first) and the users
-  of each segment at each step; `--json` adds `group_by_fact`, `fact_segments[]` (each with `value`, `summary`,
+  table is what each segment bought (users, CR purchases, CR trials, ARPU, revenue; `All users` first) and, per step,
+  the users of each segment who reached it and its drop rate there (two columns per segment); `--json` adds `group_by_fact`, `fact_segments[]` (each with `value`, `summary`,
   `steps`, `outcome`) and `outcome`. `--csv` is the whole funnel only, so it does not go with `--split-by-answer`.
 
 ## Flow quiz answers
@@ -347,18 +347,21 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-t
 ```
 
 - **Catalog first.** A question is named by its `fact_key` (`flow_answer:<flow_id>:<question_id>`). Take it from
-  `flows answers catalog --json`; never build one. The values `--answer` takes: an option `id` of the catalog,
-  `true` / `false` for a toggle, a number as text (`34`, `12.5`) for a Number Picker.
+  `flows answers catalog --json`; never build one. The server checks only that a key belongs to this flow: a key of
+  this flow that names no question is accepted and matches nobody (zeros in the report, every user in "No answer" in
+  a split). The values `--answer` takes: an option `id` of the catalog, `true` / `false` for a toggle (On / Off in the
+  tables), a number as text (`34`, `12.5`) for a Number Picker.
 - **`--answer`.** `--answer <fact_key>=<value>[,<value>]` keeps the users whose latest answer in the version is any of
   the values (OR); several `--answer` flags must all match (AND); the same key twice keeps all its values. Up to 10
   questions. It narrows the whole report, and also the filtered question's own card. With `--answer` the report adds
   `baseline` (the same figures for all users), shown as `Share (all)` beside each answer.
-- **Output.** `get` prints the users who entered, then for each question its counts (reached, answered, left the
-  default, skipped, response rate), what its respondents bought, and a table of its answers (users, share, CR
+- **Output.** `get` prints the users who entered, then for each question its counts (saw the screen, or saw the
+  question when `reach_basis` is `question`; answered, left the default, skipped, response rate), what its respondents bought, and a table of its answers (users, share, CR
   purchases, CR trials, ARPU, revenue). A multi choice user counts in each chosen answer, so the shares can add up to
-  more than 100%. `--json` is the answer unchanged; `--csv` is built by the CLI: a `total` row (`entered`), a `question`
-  row per question and an `answer` row per answer, all with the question's `fact_key`, and `baseline.*` columns under
-  `--answer`. `—` (null in `--json`) is a rate with nothing to divide, never 0.
+  more than 100%. `--json` is the answer unchanged; `--csv` is built by the CLI and has every field: a `total` row
+  (`entered` and the version fields), a `question` row per question (with `reached_outcome.*`, `number_stats.*`,
+  `reach_basis` and its screen's viewers and funnel steps) and an `answer` row per answer, all with the question's
+  `fact_key`, and `baseline.*` columns under `--answer`. `—` (null in `--json`) is a rate with nothing to divide, never 0.
 - **Collecting.** A flow collects answers only with `analytics.collectAnswers: true` in the draft's `shared_config`,
   and only from the next published version on (`flows draft get --json`, edit, `flows draft update`, `flows publish`;
   ask the user first). Every choice, toggle and Number Picker question then counts, unless its `analytics.track` is
@@ -368,7 +371,8 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-t
   `docs/agent/flow-answers.md`.
 - **Not counted.** A question with `tracked: false` sends no answers; `untracked_reason` says why
   (`flow_collection_off`: the flow does not collect answers; `disabled_by_author`: the question is switched off;
-  `ineligible_duplicate_ids`, `ineligible_empty_ids`, `ineligible_other`: its option ids cannot be counted). `has_catalog:
+  `ineligible_duplicate_ids`, `ineligible_empty_ids`, `ineligible_other`: its ids cannot be counted; the meanings are in
+  the agent guide). `has_catalog:
   false`: a version published before answers were collected; `get` still lists answered questions under their ids.
 - **Refusals** (exit 4). A key that is not a question of this flow (`profile_fact_key_not_of_flow`), a split by a
   number question (`profile_fact_not_groupable`): the text names the flag and the key the server refused, read from the

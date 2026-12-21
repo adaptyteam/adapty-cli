@@ -22,7 +22,9 @@ audience, subscription state); the answers report and the funnel share them.
    the flow collects nothing yet, see "Collecting answers" below; there is nothing to read until a version that
    collects is published and used.
 2. Take each `fact_key` from the catalog. **Never build a key** (`flow_answer:<flow_id>:<question_id>` is how it looks,
-   not a rule to rely on): a key that is not a question of this flow is refused.
+   not a rule to rely on). The server checks only that a key belongs to this flow: a key of another flow is refused,
+   but a key of this flow that names no question is accepted and matches nobody, so a typo gives zeros in the report
+   (and every user in "No answer" when it is the split), not an error.
 3. `adapty flows answers get FLOW --app APP --date-from … --date-to … --date-type purchase_date --json`.
 4. To compare groups: `--answer <fact_key>=<value>` narrows the report to the users with that answer ("among the
    users who chose X, how did they answer the rest, and did they buy"); `baseline` gives the same figures for all
@@ -38,8 +40,10 @@ are OR; several `--answer` flags are AND; the same key given twice keeps all its
   (`purchase_date`), or the profiles installed in it (`profile_install_date`), after the filters. One population for
   every question; `entered` is its size and equals the funnel's entered for the same flags.
 - `reached`: users who saw the question's screen, or answered (`reach_basis: "question"`: users who could see the
-  question itself, for a question that can be hidden on its screen). `answered`: touched it. `defaulted`: left the
-  default and moved on. `skipped = reached - answered - defaulted`. `respondents = answered + defaulted`;
+  question itself, for a question that can be hidden on its screen). The table says `Saw the screen N` or `Saw the
+  question N` by `reach_basis`. `answered`: touched it. `defaulted`: left the
+  default and moved on. A toggle's answers are `true` and `false` in `--json` and `--answer`; the tables show them as
+  On and Off, as the dashboard does. `skipped = reached - answered - defaulted`. `respondents = answered + defaulted`;
   `response_rate = respondents / reached`.
 - The answer counted is the user's latest answer to the question in that version, from any session, also one before
   the period. A default never replaces a real answer.
@@ -71,7 +75,8 @@ have no answers (`has_catalog: false` for a version published before the feature
   `customId`s (Element ID in the Flow Builder).
 - **A Number Picker** (element `type: "wheel-range-picker"`, also when `props.display` is `"stepper"`): the same keys in
   the element's `props.analytics` (`track`, `title`); the question id is `props.customId`.
-- Text, email, phone, password and number fields and date or time pickers are not questions.
+- Text, email, phone, password and number fields and date or time pickers are not questions. A Number Picker with an
+  empty `customId` is not a question either: it is missing from the catalog, not listed as untracked.
 
 With the CLI, through the whole draft (every layout in one write):
 
@@ -98,7 +103,7 @@ With the CLI, through the whole draft (every layout in one write):
 | `disabled_by_author` | the question is switched off | remove `analytics.track: false` from it in every layout, publish |
 | `ineligible_empty_ids` | an option of a choice question has no `customId` | give every option an Element ID, publish |
 | `ineligible_duplicate_ids` | two options share an id, the group id is used on more than one screen, or two questions share an id | make the ids unique, publish |
-| `ineligible_other` | an id longer than 128 characters, or a group the answers cannot be read from | shorten the id or rebuild the group, publish |
+| `ineligible_other` | an id longer than 128 characters; more than 100 options; an option id `__all__` or `__no_answer__` (reserved); a group the answers cannot be read from; a Number Picker that `flow_user_input` does not report | shorten or rename the ids, split the options, or rebuild the question, publish |
 
 An untracked question is still listed in the report, with zeros, and is not usable as a funnel filter.
 
@@ -117,6 +122,12 @@ Exit 4 with the server's text, the refused part named as the flag you typed:
   unknown flow or a version of another flow (404).
 
 `--csv` of `flows funnel get` is the server's file of the whole funnel and does not go with `--split-by-answer`
-(exit 2). `--csv` of `flows answers get` is built by the CLI: a `total` row, a `question` row per question (its
-counts and its respondents' outcome) and an `answer` row per answer, every row with the question's `fact_key`;
-under `--answer`, `baseline.*` columns carry the figures for all users.
+(exit 2). `--csv` of `flows answers get` is built by the CLI and has every field of the answer: a `total` row
+(`entered` and the version: `flow_id`, `flow_version_id`, `version`, `has_catalog`, `collect_answers`), a `question` row
+per question (its catalog fields, `reach_basis`, its screen's `screen_viewers` and `screen_step_orders`, its counts, its
+respondents' outcome in the outcome columns, `reached_outcome.*`, `number_stats.*`) and an `answer` row per answer (its
+users, share and outcome), every row with the question's `fact_key`; under `--answer`, `baseline.*` columns carry the
+figures for all users.
+
+The split table of `flows funnel get --split-by-answer` shows, per step, the users who reached it and the drop rate
+there, for all users and for each answer (two columns per answer, the label over them, cut at 20 characters).
