@@ -1,14 +1,9 @@
 import { csvLine } from '../csv.js';
 import { DATE_LENGTH, INDENT, MISSING, nodeTitle, PATH_SEPARATOR, SEPARATOR, TOTAL, valueOf } from '../metrics.js';
 
-import type {
-    AbMetricsNode,
-    AbTestMetricsDetail,
-    AbTestMetricsRows,
-    AbTestMetricsTotal,
-    probabilityReasons,
-    pValueReasons,
-} from '../../../sdk/adapty/index.js';
+import { P_VALUE_REASON_TEXTS, PROBABILITY_REASON_TEXTS } from './reasons.js';
+
+import type { AbMetricsNode, AbTestMetricsDetail, AbTestMetricsRows, AbTestMetricsTotal } from '../../../sdk/adapty/index.js';
 import type { Cell } from '../csv.js';
 
 /**
@@ -48,23 +43,6 @@ const isNumber = (value: unknown): value is number => typeof value === 'number';
 
 const fixed = (digits: number) => (value: null | number | undefined): string =>
     (isNumber(value) ? value.toFixed(digits) : MISSING);
-
-/** What each known code means; a new code on the server needs a text here, or the type check fails. */
-const PROBABILITY_REASON_TEXTS: Record<(typeof probabilityReasons)[number], string> = {
-    arm_without_views: 'this arm has no viewers, so it is left out; the other arms are compared among themselves',
-    calculation_failed: 'the model failed or gave no number',
-    no_views: 'no arm has viewers',
-    one_viewed_arm: 'only one arm has viewers: there is nothing to compare it with',
-    other_arm_payers_exceed_viewers: 'another arm has more payers than viewers, so no arm is compared',
-    payers_exceed_viewers: 'this arm has more payers than viewers, so no arm is compared',
-};
-
-const P_VALUE_REASON_TEXTS: Record<(typeof pValueReasons)[number], string> = {
-    more_than_two_arms: 'three or more arms and no control arm',
-    no_conversion_rate: 'this arm or the arm it is compared with has no conversion rate',
-    not_compared: 'the arms are not compared (see the P2BB)',
-    same_extreme_rate: 'both arms converted at 0 % or both at 100 %',
-};
 
 /** The code is printed only when it looks like one: the text of the server never reaches the terminal as is. */
 const CODE = /^[a-z][a-z0-9_]{0,63}$/;

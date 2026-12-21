@@ -513,7 +513,10 @@ adapty placements metrics get PLACEMENT_ID --app UUID --type paywall \
 `get` prints a `Total` line and the first level of the tree under it (`--depth N` for more); `--json` prints the
 whole answer unchanged and `--csv` one row for each node. For a flow that was never published, `flows metrics get`
 adds "No data: the flow was never published." over the numbers and `flows metrics list` adds it under the table for
-that flow (`note: "never_published"` in `--json`; on stderr with `--csv`). Read
+that flow (`note: "never_published"` in `--json`; on stderr with `--csv`). In `placements metrics get --json` an arm of
+an A/B test carries its weight, range and P2BB with `probability_reason` (a flow placement also `p_value` with
+`p_value_reason`; a variant of a paywall cross A/B test also `predicted_probability` with `predicted_probability_reason`;
+an arm of a regular paywall A/B test has no P2BB); the help of the command names every code. Read
 `values` first for the keys and values that `--filter key=value` takes. `--based-on` is required on every `get` command, and `--date-type` on `flows metrics get` and `paywalls metrics get`; there are no defaults. A flow placement takes the date range and `--date-type` only together (neither: lifetime); the server refuses one without the other. A paywall and a paywall placement need a date range (the server refuses a `get` without one). The paywall answers have 21 metrics and no `level` on a node: the root is the `Total` row, its children are in `items`, and the CSV `level` cell is empty for a child. The server checks
 every value and answers a wrong one with the valid ones (exit 4).
 

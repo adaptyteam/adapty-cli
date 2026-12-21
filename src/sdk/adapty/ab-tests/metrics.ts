@@ -2,7 +2,7 @@ import { assertValid } from '../../core/validation.js';
 import { timezoneHeaders, toMetricsRequest, validateMetricsInput } from '../metrics.js';
 
 import type { Http } from '../../core/http/index.js';
-import type { FilterValues, Metrics, MetricsInput } from '../metrics.js';
+import type { FilterValues, Metrics, MetricsInput, ProbabilityReason, PValueReason } from '../metrics.js';
 
 /**
  * The metrics of A/B tests, as the dashboard shows them on the test list and the results page. The
@@ -14,33 +14,6 @@ import type { FilterValues, Metrics, MetricsInput } from '../metrics.js';
  * retried, and a 429 leaves the server's `Retry-After` on the error. What a `get` takes lives in
  * `../metrics.ts`.
  */
-
-/**
- * Why `probability` (P2BB) is null on an arm. The server may add codes: a client takes any other
- * string as "not computed", so the type stays open.
- */
-export const probabilityReasons = [
-    'no_views',
-    'one_viewed_arm',
-    'arm_without_views',
-    'payers_exceed_viewers',
-    'other_arm_payers_exceed_viewers',
-    'calculation_failed',
-] as const;
-
-/** Why `p_value` is null on an arm; open like `ProbabilityReason`. */
-export const pValueReasons = [
-    'not_compared',
-    'more_than_two_arms',
-    'no_conversion_rate',
-    'same_extreme_rate',
-] as const;
-
-// `string & {}` keeps the known codes in the editor and still takes a code added on the server
-type OpenCode<Known extends string> = Known | (string & {});
-
-export type ProbabilityReason = OpenCode<(typeof probabilityReasons)[number]>;
-export type PValueReason = OpenCode<(typeof pValueReasons)[number]>;
 
 /**
  * A node of any kind (test, arm, period, product, screen). Only an arm has `weight`, `probability`

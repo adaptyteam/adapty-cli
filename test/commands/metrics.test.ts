@@ -5,9 +5,10 @@ import { runCommand } from '@oclif/test';
 import { expect } from 'chai';
 
 import { exitCode } from '../../src/cli/errors.js';
+import { predictReasons, probabilityReasons, pValueReasons } from '../../src/sdk/adapty/index.js';
 import { mockFetch, mockFetchFailure, restoreFetch, TEST_APP_ID } from '../helpers/mock-fetch.js';
 
-import type { FilterValueNode, FilterValues, MetricsNode, PaywallMetricsTree } from '../../src/sdk/adapty/index.js';
+import type { FilterValueNode, FilterValues, MetricsNode, PaywallMetricsNode, PaywallMetricsTree } from '../../src/sdk/adapty/index.js';
 import type * as sinon from 'sinon';
 
 const BASE = 'https://api-admin.adapty.io/api/v1/developer';
@@ -1039,6 +1040,56 @@ describe('paywalls metrics and paywall placements metrics', () => {
             expect(error?.oclif?.exit).to.equal(exitCode.usage);
             expect(error?.message).to.contain('Missing required flag based-on');
             expect(fetchStub.callCount).to.equal(0);
+        });
+
+        it('a cross variant with the reasons of an empty P2BB and predicted P2BB: --json keeps them, the table and --csv do not change', async () => {
+            const reasoned = structuredClone(placementByAudience);
+
+            // Every variant of the cross test in the tree: a null P2BB and a null predicted P2BB, each with its code
+            const visit = (node: PaywallMetricsNode, cross: boolean): void => {
+                if (cross) {
+                    Object.assign(node, {
+                        predicted_probability: null,
+                        predicted_probability_reason: 'nothing_to_compare',
+                        probability: null,
+                        probability_reason: 'no_views',
+                    });
+                }
+
+                for (const child of node.items ?? []) {
+                    visit(child, node.content_type === 'cross_ab_test');
+                }
+            };
+
+            visit(reasoned.data, false);
+            expect(JSON.stringify(reasoned)).to.contain('"predicted_probability_reason":"nothing_to_compare"');
+
+            fetchStub = mockFetch([placementByAudience, reasoned, placementByAudience, reasoned, reasoned]);
+
+            const plain = await runCommand(`${PLACEMENT_GET} --depth 4`);
+            const withReasons = await runCommand(`${PLACEMENT_GET} --depth 4`);
+
+            expect(withReasons.stdout).to.equal(plain.stdout);
+
+            const plainCsv = await runCommand(`${PLACEMENT_GET} --csv`);
+            const csv = await runCommand(`${PLACEMENT_GET} --csv`);
+
+            expect(csv.stdout).to.equal(plainCsv.stdout);
+
+            const json = await runCommand(`${PLACEMENT_GET} --json`);
+
+            expect(JSON.parse(json.stdout)).to.deep.equal(reasoned);
+        });
+
+        it('the help names every code of an empty P2BB, p-value and predicted P2BB, with what it means', async () => {
+            const { stdout } = await runCommand('placements metrics get --help');
+            const help = stdout.replaceAll(/\s+/g, ' ');
+
+            for (const code of [...probabilityReasons, ...pValueReasons, ...predictReasons]) {
+                expect(help, code).to.match(new RegExp(`${code} \\([a-z]`));
+            }
+
+            expect(help).to.contain('an arm of a regular paywall A/B test has only its weight');
         });
     });
 

@@ -132,7 +132,7 @@ describe('A/B test metrics views', () => {
 
             expect(lines.slice(4, 7)).to.deep.equal([
                 '[1] P2BB not computed: this arm has more payers than viewers, so no arm is compared (payers_exceed_viewers)',
-                '[2] p-value not computed: the arms are not compared (see the P2BB) (not_compared)',
+                '[2] p-value not computed: the arms are not compared, see the P2BB (not_compared)',
                 '[3] P2BB not computed: another arm has more payers than viewers, so no arm is compared (other_arm_payers_exceed_viewers)',
             ]);
 

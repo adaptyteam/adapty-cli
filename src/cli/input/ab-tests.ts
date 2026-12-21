@@ -1,7 +1,8 @@
 import { Args, Flags } from '@oclif/core';
 
-import { probabilityReasons, pValueReasons, stopContent } from '../../sdk/adapty/index.js';
+import { predictReasons, probabilityReasons, pValueReasons, stopContent } from '../../sdk/adapty/index.js';
 import { usageError } from '../errors.js';
+import { glossary, P_VALUE_REASON_TEXTS, PREDICT_REASON_TEXTS, PROBABILITY_REASON_TEXTS } from '../views/ab-tests/reasons.js';
 
 import { uuidParser } from './uuid.js';
 
@@ -42,6 +43,22 @@ export const metricsNumbersHelp = {
     pValue: 'The p-value exists only for a flow test with exactly two arms; it is empty (null in --json) when it is not computed '
         + 'or with three or more arms.',
 };
+
+/**
+ * What the arms of an A/B test carry in a placement tree, for the help of `placements metrics get`:
+ * the table and `--csv` show none of it, so the help names every code with its meaning.
+ */
+export const placementArmsHelp = 'In --json, an arm of an A/B test in the tree carries its weight, the 99 % range of revenue per 1,000 viewers '
+    + '(low_boundary, average_per_1000, upper_boundary) and probability, the P2BB (the chance, in percent, that the arm is the best by revenue per viewer); '
+    + 'the table and --csv show none of these. A flow placement has them on every variation, with p_value (a flow test with exactly two arms); '
+    + 'a flow shown alone, with no weight, has a null P2BB and a null reason: it is compared with nothing. '
+    + 'A paywall placement has them only on a variant of a cross A/B test, with predicted_probability, the P2BB the revenue prediction gives it; '
+    + 'an arm of a regular paywall A/B test has only its weight. '
+    + 'An empty P2BB is null, never 0, and the code next to it says why (null while the value is a number): '
+    + `probability_reason: ${glossary(probabilityReasons, PROBABILITY_REASON_TEXTS)}; `
+    + `p_value_reason: ${glossary(pValueReasons, P_VALUE_REASON_TEXTS)}; `
+    + `predicted_probability_reason: ${glossary(predictReasons, PREDICT_REASON_TEXTS)}. `
+    + 'A code not named here means the value is not computed.';
 
 export const abTestIdArg = {
     ab_test_id: Args.string({
