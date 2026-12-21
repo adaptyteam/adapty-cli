@@ -4,6 +4,7 @@ import { validateChart } from '../../../sdk/adapty/index.js';
 import { assertValid } from '../../../sdk/core/validation.js';
 import {
     AdaptyCommand,
+    chartRevenueBasisFlag,
     compareFlags,
     compareParams,
     csvFlag,
@@ -13,7 +14,6 @@ import {
     groupingParams,
     periodFlags,
     queryParams,
-    revenueBasisFlag,
 } from '../../base/adapty/index.js';
 import { appIdFlag } from '../../input/app.js';
 import { analyticsView, chartTable } from '../../views/analytics/human.js';
@@ -28,13 +28,15 @@ export default class AnalyticsChart extends AdaptyCommand {
     static override examples = [
         '<%= config.bin %> analytics chart --app APP_UUID --chart revenue --date-from 2026-07-01 --date-to 2026-09-30',
         '<%= config.bin %> analytics chart --app APP_UUID --chart revenue --date-from 2026-07-01 --date-to 2026-09-30 --group-by country --csv',
+        '<%= config.bin %> analytics chart --app APP_UUID --chart revenue --date-from 2026-07-01 --date-to 2026-09-30 --filter store_product_id=app_store:com.example.monthly',
         '<%= config.bin %> analytics chart --app APP_UUID --chart mrr --date-from 2026-07-01 --date-to 2026-09-30 --compare-from 2026-04-01 --compare-to 2026-06-30 --json',
     ];
 
     static override flags = {
         ...appIdFlag,
         chart: Flags.string({
-            description: 'The chart, as `adapty analytics catalog` lists it',
+            description: 'The chart, as `adapty analytics catalog` lists it (e.g. revenue, mrr, installs, subscriptions_active or '
+                + 'trials_new). A conversion, the funnel, retention, LTV and cohorts are commands of their own',
             required: true,
         }),
         ...periodFlags,
@@ -42,7 +44,7 @@ export default class AnalyticsChart extends AdaptyCommand {
         ...groupByFlag,
         ...filterFlags,
         ...granularityFlag('The period of one point (default month)'),
-        ...revenueBasisFlag,
+        ...chartRevenueBasisFlag,
         ...csvFlag,
     };
 
