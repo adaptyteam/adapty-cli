@@ -191,12 +191,12 @@ const FILTERED_REPORT = {
     },
 };
 
-const step = (order: number, reached: number, rate: null | number, title: string) => ({
+const step = (order: number, reached: number, rate: null | number, title: string, dropRate: null | number = null) => ({
     completed: 0,
     completion_rate: 0,
     conversion_from_previous: null,
     drop_off: 0,
-    drop_off_rate: 0,
+    drop_off_rate: dropRate,
     has_paywall: false,
     purchases: null,
     reached,
@@ -236,18 +236,23 @@ const SPLIT_FUNNEL = {
         fact_segments: [
             {
                 outcome: SEGMENT_OUTCOME,
-                steps: [step(1, 6, 100, 'Welcome'), step(2, 5, 83.33, 'Goal')],
+                steps: [step(1, 6, 100, 'Welcome', 16.67), step(2, 5, 83.33, 'Goal')],
                 summary: summary(6),
                 value: 'lose_weight',
             },
-            { outcome: outcome(4), steps: [step(1, 4, 100, 'Welcome')], summary: summary(4), value: 'sleep_better' },
-            { outcome: outcome(3), steps: [step(1, 3, 100, 'Welcome'), step(2, 1, 33.33, 'Goal')], summary: summary(3), value: '__no_answer__' },
+            { outcome: outcome(4), steps: [step(1, 4, 100, 'Welcome', 100)], summary: summary(4), value: 'sleep_better' },
+            {
+                outcome: outcome(3),
+                steps: [step(1, 3, 100, 'Welcome', 66.67), step(2, 1, 33.33, 'Goal')],
+                summary: summary(3),
+                value: '__no_answer__',
+            },
         ],
         flow_id: FLOW_ID,
         flow_version_id: VERSION_ID,
         group_by_fact: GOAL,
         outcome: outcome(12, { arpu: 0.83, purchase_conversion: 8.33, purchasers: 1, purchases: 1, revenue: 9.99 }),
-        steps: [step(1, 12, 100, 'Welcome'), step(2, 8, 66.67, 'Goal')],
+        steps: [step(1, 12, 100, 'Welcome', 33.33), step(2, 8, 66.67, 'Goal')],
         summary: { completed: 8, completion_rate: 66.67, drop_rate: 33.33, dropped: 4, entered: 12, revenue: 9.99 },
         version: 3,
         version_screens: [],
@@ -355,9 +360,20 @@ describe('flows answers', () => {
             const none = await runCommand(CATALOG_CMD);
             const off = await runCommand(CATALOG_CMD);
 
-            expect(none.stdout).to.contain('This version has no catalog of questions');
+            // Collection off comes first: it is what to fix before anything else
+            expect(none.stdout.split('\n').slice(0, 5)).to.deep.equal([
+                'Flow version 3 (published) · answer collection off',
+                '',
+                'Answers are not collected in this version: set analytics.collectAnswers to true in the draft '
+                + '(`flows draft update`) and publish; counting starts with the next published version.',
+                '',
+                'This version has no catalog of questions: it was published before answers were collected. '
+                + '`flows answers get` still lists the answered questions under their ids.',
+            ]);
+
             expect(off.stdout.split('\n')[0]).to.equal('Flow version 3 (published) · answer collection off');
-            expect(off.stdout).to.contain('set analytics.collectAnswers to true in the draft');
+            expect(off.stdout.split('\n')[2]).to.contain('set analytics.collectAnswers to true in the draft');
+            expect(off.stdout.split('\n')[4]).to.match(/^Screen /);
         });
     });
 
@@ -416,7 +432,7 @@ describe('flows answers', () => {
                 'Entered 4',
                 '',
                 '1. What is your goal? · multi choice · screen 1 Goal, step 2',
-                'Reached 4 · Answered 2 · Left the default 0 · Skipped 2 · Response rate 50%',
+                'Saw the screen 4 · Answered 2 · Left the default 0 · Skipped 2 · Response rate 50%',
                 'Respondents: CR purchases 50% · CR trials 0% · ARPU 5.00 · Revenue 9.99',
                 'Answer        Users  Share  CR purchases  CR trials  ARPU  Revenue',
                 'Lose weight       2   100%           50%         0%  5.00     9.99',
@@ -426,7 +442,7 @@ describe('flows answers', () => {
                 'Not counted: disabled by author',
                 '',
                 '3. How old are you? · number · screen 2 scr_age',
-                'Reached 2 · Answered 0 · Left the default 1 · Skipped 1 · Response rate 50%',
+                'Saw the screen 2 · Answered 0 · Left the default 1 · Skipped 1 · Response rate 50%',
                 'Respondents: CR purchases 0% · CR trials 0% · ARPU 0.00 · Revenue 0.00',
                 'Min 34 · Max 34 · Average 34 · Median 34',
                 'Answer  Users  Share  CR purchases  CR trials  ARPU  Revenue',
@@ -456,29 +472,42 @@ describe('flows answers', () => {
             const plain = (await runCommand(`${GET} --csv`)).stdout.split('\n');
             const filtered = (await runCommand(`${GET} --csv --answer ${GOAL}=lose_weight`)).stdout.split('\n');
 
-            expect(plain[0]).to.equal('level,fact_key,question_id,question_type,title,value,in_catalog,tracked,untracked_reason,entered,'
-                + 'reached,answered,defaulted,skipped,respondents,response_rate,share_of_respondents,profiles,trials,purchases,revenue,'
-                + 'trial_profiles,purchasers,trial_conversion,purchase_conversion,arpu');
+            const COLUMNS = 'level,fact_key,question_id,question_type,title,value,in_catalog,tracked,untracked_reason,reach_basis,'
+                + 'screen_id,screen_order,screen_caption,order,screen_viewers,screen_step_orders,entered,reached,answered,defaulted,'
+                + 'skipped,respondents,response_rate,share_of_respondents,profiles,trials,purchases,revenue,trial_profiles,purchasers,'
+                + 'trial_conversion,purchase_conversion,arpu,number_stats.min,number_stats.max,number_stats.avg,number_stats.median,'
+                + 'reached_outcome.profiles,reached_outcome.trials,reached_outcome.purchases,reached_outcome.revenue,'
+                + 'reached_outcome.trial_profiles,reached_outcome.purchasers,reached_outcome.trial_conversion,'
+                + 'reached_outcome.purchase_conversion,reached_outcome.arpu,flow_id,flow_version_id,version,has_catalog,collect_answers';
+
+            expect(plain[0]).to.equal(COLUMNS);
 
             expect(plain.slice(1, 4)).to.deep.equal([
-                'total,,,,,,,,,4,,,,,,,,,,,,,,,,',
-                `question,${GOAL},goal,multi_choice,What is your goal?,,true,true,,,4,2,0,2,2,50,,2,0,1,9.99,0,1,0,50,5`,
-                `answer,${GOAL},goal,multi_choice,Lose weight,lose_weight,true,,,,,2,0,,,,100,2,0,1,9.99,0,1,0,50,5`,
+                `total,,,,,,,,,,,,,,,,4,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,${FLOW_ID},${VERSION_ID},3,true,true`,
+                `question,${GOAL},goal,multi_choice,What is your goal?,,true,true,,screen,scr_goal,1,Goal,0,4,2,,4,2,0,2,2,50,,`
+                + '2,0,1,9.99,0,1,0,50,5,,,,,4,0,1,9.99,0,1,0,25,2.5,,,,,',
+                `answer,${GOAL},goal,multi_choice,Lose weight,lose_weight,true,,,,,,,,,,,,2,0,,,,100,`
+                + '2,0,1,9.99,0,1,0,50,5,,,,,,,,,,,,,,,,,,',
             ]);
 
-            expect(plain).to.include(`question,${PLAN},plan,single_choice,,,true,false,disabled_by_author,,0,0,0,0,0,,,0,0,0,0,0,0,,,`);
+            // A number question has its stats; a screen at two funnel steps lists both
+            expect(plain[6]).to.equal(`question,${AGE},age,number,How old are you?,,true,true,,screen,scr_age,2,,0,2,3 4,,2,0,1,1,1,50,,`
+                + '1,0,0,0,0,0,0,0,0,34,34,34,34,2,0,0,0,0,0,0,0,0,,,,,');
+
+            expect(plain).to.include(`question,${PLAN},plan,single_choice,,,true,false,disabled_by_author,question,scr_goal,1,Goal,1,4,2,,`
+                + '0,0,0,0,0,,,0,0,0,0,0,0,,,,,,,,0,0,0,0,0,0,,,,,,,,');
+
             expect(plain).to.have.length(1 + 1 + 3 + 1 + 2 + 1);
 
-            expect(filtered[0]).to.equal(`${plain[0]},baseline.entered,baseline.reached,baseline.answered,baseline.defaulted,`
-                + 'baseline.skipped,baseline.respondents,baseline.response_rate,baseline.share_of_respondents,baseline.profiles,'
-                + 'baseline.trials,baseline.purchases,baseline.revenue,baseline.trial_profiles,baseline.purchasers,'
-                + 'baseline.trial_conversion,baseline.purchase_conversion,baseline.arpu');
+            const baseColumns = ['entered', 'reached', 'answered', 'defaulted', 'skipped', 'respondents', 'response_rate',
+                'share_of_respondents', 'profiles', 'trials', 'purchases', 'revenue', 'trial_profiles', 'purchasers',
+                'trial_conversion', 'purchase_conversion', 'arpu', 'number_stats.min', 'number_stats.max', 'number_stats.avg',
+                'number_stats.median'].map(name => `baseline.${name}`);
 
-            expect(filtered.slice(1, 4)).to.deep.equal([
-                'total,,,,,,,,,4,,,,,,,,,,,,,,,,,10,,,,,,,,,,,,,,,,',
-                `question,${GOAL},goal,multi_choice,What is your goal?,,true,true,,,4,2,0,2,2,50,,2,0,1,9.99,0,1,0,50,5,,9,6,0,3,6,66.67,,6,0,0,0,0,0,0,0,0`,
-                `answer,${GOAL},goal,multi_choice,Lose weight,lose_weight,true,,,,,2,0,,,,100,2,0,1,9.99,0,1,0,50,5,,,2,0,,,,33.33,2,0,0,0,0,0,0,0,0`,
-            ]);
+            expect(filtered[0]).to.equal([COLUMNS, ...baseColumns].join(','));
+            expect(filtered[1]).to.match(/,true,true,10(?:,){20}$/);
+            expect(filtered[2]).to.match(/,,9,6,0,3,6,66\.67,,6,0,0,0,0,0,0,0,0,,,,$/);
+            expect(filtered[3]).to.match(/,,,2,0,,,,33\.33,2,0,0,0,0,0,0,0,0,,,,$/);
         });
 
         it('exits 2 and sends no request for an --answer without a key or with an empty value, and for --csv with --json', async () => {
@@ -544,6 +573,113 @@ describe('flows answers', () => {
             ].join('\n'));
         });
 
+        it('lists an answered question that the catalog does not have under its id, with no screen number', async () => {
+            const offCatalog = {
+                ...planReport,
+                fact_key: `flow_answer:${FLOW_ID}:q9`,
+                in_catalog: false,
+                order: null,
+                question_id: 'q9',
+                screen_caption: null,
+                screen_id: 'scr_quiz',
+                screen_order: null,
+                title: null,
+                tracked: true,
+                untracked_reason: null,
+            };
+
+            const data = { ...REPORT.data, has_catalog: false, questions: [offCatalog], screens: [] };
+
+            fetchStub = mockFetch([{ data, meta: null }]);
+
+            const lines = (await runCommand(GET)).stdout.split('\n');
+
+            expect(lines.slice(1, 5)).to.deep.equal([
+                'Entered 4',
+                'This version has no catalog of questions: the answered questions are listed under their ids.',
+                '',
+                '1. q9 (not in the catalog) · single choice · screen scr_quiz',
+            ]);
+
+            expect(lines[5]).to.equal('Saw the question 0 · Answered 0 · Left the default 0 · Skipped 0 · Response rate —');
+        });
+
+        it('names the answers of a toggle On and Off, and keeps true and false in --json', async () => {
+            const toggle = {
+                ...goalReport,
+                options: goalReport.options.map((option, index) => ({ ...option, title: null, value: index === 0 ? 'true' : 'false' })),
+                question_type: 'toggle',
+            };
+
+            const answer = { data: { ...REPORT.data, questions: [toggle] }, meta: null };
+
+            fetchStub = mockFetch([answer]);
+
+            const { stdout } = await runCommand(GET);
+            const json = await runCommand(`${GET} --json`);
+
+            expect(stdout).to.match(/^On +2 +100% /m);
+            expect(stdout).to.match(/^Off +1 +50% /m);
+            expect(JSON.parse(json.stdout)).to.deep.equal(answer);
+        });
+
+        it('says when no user entered and the version has no questions', async () => {
+            fetchStub = mockFetch([{ data: { ...REPORT.data, entered: 0, questions: [], screens: [] }, meta: null }]);
+
+            const { stdout } = await runCommand(GET);
+
+            expect(stdout).to.equal([
+                'Flow version 3 (published) · 2026-11-01 to 2026-11-30 · purchase date',
+                'Entered 0',
+                'No users entered this flow in this period.',
+                '',
+                'No questions.',
+                '',
+            ].join('\n'));
+        });
+
+        it('gives the catalog hint in --json too when two keys are refused under base_error', async () => {
+            fetchStub = routedFetch({
+                '/answers/': () => refusal({
+                    'fact_filters.0.fact_key': ['Not a question of this flow.'],
+                    'fact_filters.1.fact_key': ['Not a question of this flow.'],
+                }, 'base_error'),
+            });
+
+            const { stdout } = await runCommand([...GET.split(' '), '--answer', 'a=1', '--answer', 'b=2', '--json']);
+            const { error } = JSON.parse(stdout) as { error: Record<string, unknown> };
+
+            process.exitCode = 0;
+
+            expect(error.hint).to.equal('Take the question keys from `adapty flows answers catalog`; never build one.');
+            expect(error.error_code).to.equal('base_error');
+            expect(error.message).to.equal('--answer a: Not a question of this flow.\n--answer b: Not a question of this flow.');
+        });
+
+        it('names a validation_error under dotted keys and under fact_filters by the flag, with no catalog hint', async () => {
+            fetchStub = routedFetch({
+                '/answers/': () => json({
+                    error_code: 'validation_error',
+                    errors: {
+                        'fact_filters': ['Value error, Every filter must name another question'],
+                        'fact_filters.0.values': ['Value error, __no_answer__ is reserved'],
+                        'fact_filters.1.values.0': ['String should have at most 128 characters'],
+                    },
+                    status_code: 400,
+                }, 400),
+            });
+
+            const { error } = await runCommand([...GET.split(' '), '--answer', 'a=__no_answer__', '--answer', 'b=x']);
+
+            expect(error?.oclif?.exit).to.equal(exitCode.api);
+
+            expect(error?.message).to.equal([
+                '--answer: Value error, Every filter must name another question',
+                '--answer a (values): Value error, __no_answer__ is reserved',
+                '--answer b (values.0): String should have at most 128 characters',
+            ].join('\n'));
+        });
+
         it('leaves any other error as the server words it', async () => {
             fetchStub = routedFetch({
                 '/answers/': () => json({ error_code: 'not_found', errors: { non_field_errors: ['Flow does not exist.'] }, status_code: 404 }, 404),
@@ -591,9 +727,10 @@ describe('flows answers', () => {
                 'Sleep better      4            0%         0%  0.00     0.00',
                 'No answer         3            0%         0%  0.00     0.00',
                 '',
-                'Step        All users  Lose weight  Sleep better   No answer',
-                '1 Welcome   12 (100%)     6 (100%)      4 (100%)    3 (100%)',
-                '2 Goal     8 (66.67%)   5 (83.33%)             0  1 (33.33%)',
+                '           All users        Lose weight      Sleep better   No answer',
+                'Step       Reached    Drop  Reached    Drop  Reached  Drop  Reached    Drop',
+                '1 Welcome       12  33.33%        6  16.67%        4  100%        3  66.67%',
+                '2 Goal           8       —        5       —        0     —        1       —',
                 '',
             ].join('\n'));
 
@@ -609,7 +746,7 @@ describe('flows answers', () => {
 
             expect(stdout).to.contain(`Split by the answer to: ${GOAL}\n`);
             expect(stdout).to.contain('lose_weight       6        16.67%         0%  1.67     9.99');
-            expect(stdout).to.contain('Step        All users  lose_weight  sleep_better   No answer');
+            expect(stdout).to.match(/^ +All users +lose_weight +sleep_better +No answer$/m);
         });
 
         it('names a refused split by the flag', async () => {
@@ -625,6 +762,65 @@ describe('flows answers', () => {
                 `--split-by-answer ${AGE}: Only a choice or toggle question can split the funnel.`,
                 '--split-by-answer takes a choice or toggle question; filter a number question with --answer.',
             ].join('\n'));
+        });
+
+        it('--csv with --answer sends the answer filters with format=csv', async () => {
+            fetchStub = sinon.stub(globalThis, 'fetch').callsFake(() =>
+                Promise.resolve(new Response('level,title\n', { headers: { 'Content-Type': 'text/csv' }, status: 200 })));
+
+            const { stdout } = await runCommand([...FUNNEL.split(' '), '--answer', `${GOAL}=lose_weight`, '--csv']);
+            const call = callOf(fetchStub);
+
+            expect(stdout).to.equal('level,title\n');
+            expect(call.url.search).to.equal('?format=csv');
+
+            expect(call.body).to.deep.equal({
+                date_type: 'purchase_date',
+                fact_filters: [{ fact_key: GOAL, values: ['lose_weight'] }],
+                filters: { date: ['2026-11-01', '2026-11-30'] },
+            });
+        });
+
+        it('reads the catalog of the version asked for, to label the segments', async () => {
+            fetchStub = routedFetch({ '/answers/catalog/': () => json(CATALOG), '/screen-funnel/': () => json(SPLIT_FUNNEL) });
+
+            await runCommand(`${FUNNEL} --split-by-answer ${GOAL} --flow-version-id ${VERSION_ID}`);
+
+            const catalogRead = calls(fetchStub).find(call => call.method === 'GET');
+
+            expect(catalogRead?.url.searchParams.get('flow_version_id')).to.equal(VERSION_ID);
+        });
+
+        it('with no segments prints all users alone', async () => {
+            const funnel = { ...SPLIT_FUNNEL, data: { ...SPLIT_FUNNEL.data, fact_segments: [] } };
+
+            fetchStub = routedFetch({ '/answers/catalog/': () => json(CATALOG), '/screen-funnel/': () => json(funnel) });
+
+            const lines = (await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`)).stdout.split('\n');
+
+            expect(lines.slice(5)).to.deep.equal([
+                'Segment    Users  CR purchases  CR trials  ARPU  Revenue',
+                'All users     12         8.33%         0%  0.83     9.99',
+                '',
+                '           All users',
+                'Step       Reached    Drop',
+                '1 Welcome       12  33.33%',
+                '2 Goal           8       —',
+                '',
+            ]);
+        });
+
+        it('exits 2 and sends nothing for an empty --split-by-answer', async () => {
+            fetchStub = mockFetch([SPLIT_FUNNEL]);
+
+            for (const value of ['', ' ']) {
+                const { error } = await runCommand([...FUNNEL.split(' '), '--split-by-answer', value]);
+
+                expect(error?.oclif?.exit, JSON.stringify(value)).to.equal(exitCode.usage);
+                expect(error?.message, JSON.stringify(value)).to.contain('--split-by-answer');
+            }
+
+            expect(fetchStub.callCount).to.equal(0);
         });
 
         it('exits 2 for --csv with --split-by-answer: the CSV is the whole funnel only', async () => {

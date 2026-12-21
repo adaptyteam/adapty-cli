@@ -6,10 +6,12 @@ import type {
     AnswerOptionReport,
     AnswerQuestionReport,
     BaselineOption,
+    BaselineQuestion,
     CatalogQuestion,
     FlowAnswersAnswer,
     FlowAnswersCatalogAnswer,
     FlowOutcome,
+    NumberStats,
 } from '../../sdk/adapty/index.js';
 
 /**
@@ -48,6 +50,19 @@ const versionLine = (version: number, versionGiven: boolean): string => `Flow ve
 
 const questionTitle = (question: Pick<CatalogQuestion, 'question_id' | 'title'>): string => question.title ?? question.question_id;
 
+/** `2 Goal`, or only the caption (else the id) when the catalog does not place the question. */
+const screenName = (question: Pick<CatalogQuestion, 'screen_caption' | 'screen_id' | 'screen_order'>): string => {
+    const name = question.screen_caption ?? question.screen_id;
+
+    return question.screen_order === null ? name : `${question.screen_order} ${name}`;
+};
+
+const TOGGLE_LABELS: Readonly<Record<string, string>> = { false: 'Off', true: 'On' };
+
+/** An answer as the dashboard names it: On and Off for a toggle, else the option title, else the value itself. */
+export const answerLabel = (questionType: string | undefined, value: string, title?: null | string): string =>
+    (questionType === 'toggle' ? TOGGLE_LABELS[value] : undefined) ?? title ?? value;
+
 // Catalog
 
 /** What `--answer <fact_key>=…` takes for this question. */
@@ -59,7 +74,7 @@ const answerValues = (question: CatalogQuestion): string => {
     }
 
     if (question.question_type === 'toggle') {
-        return 'true, false';
+        return 'true (On), false (Off)';
     }
 
     return question.question_type === 'number' ? 'a number as text, e.g. 34 or 12.5' : MISSING;
@@ -73,6 +88,11 @@ const CATALOG_HEADER = ['Screen', 'Question', 'Type', 'Counted', 'Fact key'];
 export const renderAnswersCatalog = ({ data }: FlowAnswersCatalogAnswer, versionGiven: boolean): string => {
     const collect = data.collect_answers === true ? 'on' : 'off';
     const lines = [`${versionLine(data.version, versionGiven)} · answer collection ${collect}`, ''];
+
+    if (data.collect_answers !== true) {
+        lines.push('Answers are not collected in this version: set analytics.collectAnswers to true in the draft '
+            + '(`flows draft update`) and publish; counting starts with the next published version.', '');
+    }
 
     if (!data.has_catalog) {
         lines.push('This version has no catalog of questions: it was published before answers were collected. '
@@ -90,7 +110,7 @@ export const renderAnswersCatalog = ({ data }: FlowAnswersCatalogAnswer, version
     let screen: string | undefined;
 
     const rows = data.questions.map((question) => {
-        const name = `${question.screen_order} ${question.screen_caption ?? question.screen_id}`;
+        const name = screenName(question);
         const shown = name === screen ? '' : name;
 
         screen = name;
@@ -108,11 +128,6 @@ export const renderAnswersCatalog = ({ data }: FlowAnswersCatalogAnswer, version
         return question === undefined ? [line] : [line, `${indent}answers: ${answerValues(question)}`];
     }));
 
-    if (data.collect_answers !== true) {
-        lines.push('', 'Answers are not collected in this version: set analytics.collectAnswers to true in the draft '
-        + '(`flows draft update`) and publish; counting starts with the next published version.');
-    }
-
     return lines.join('\n');
 };
 
@@ -129,7 +144,7 @@ const outcomeCells = (outcome: FlowOutcome): string[] => [
 
 /** `screen 2 Goal, step 3`: the step only when the funnel of the same body shows the screen at exactly one. */
 const whereShown = (question: AnswerQuestionReport, steps: ReadonlyMap<string, number[]>): string => {
-    const screen = `screen ${question.screen_order} ${question.screen_caption ?? question.screen_id}`;
+    const screen = `screen ${screenName(question)}`;
     const [step, ...more] = steps.get(question.screen_id) ?? [];
 
     return step === undefined || more.length > 0 ? screen : `${screen}, step ${step}`;
@@ -147,7 +162,11 @@ const numberLine = (question: AnswerQuestionReport): string[] => {
     return [`Min ${number(stats.min)} · Max ${number(stats.max)} · Average ${number(stats.avg)} · Median ${number(stats.median)}`];
 };
 
-const optionRow = (option: AnswerOptionReport, baseline: ReadonlyMap<string, null | number> | undefined): string[] => {
+const optionRow = (
+    questionType: string,
+    option: AnswerOptionReport,
+    baseline: ReadonlyMap<string, null | number> | undefined,
+): string[] => {
     const share = [percent(option.share_of_respondents)];
 
     if (baseline !== undefined) {
@@ -156,7 +175,7 @@ const optionRow = (option: AnswerOptionReport, baseline: ReadonlyMap<string, nul
 
     const users = String(option.answered + option.defaulted);
 
-    return [option.title ?? option.value, users, ...share, ...outcomeCells(option.outcome)];
+    return [answerLabel(questionType, option.value, option.title), users, ...share, ...outcomeCells(option.outcome)];
 };
 
 const questionLines = (
@@ -180,7 +199,7 @@ const questionLines = (
 
     lines.push(
         [
-            `Reached ${question.reached}`,
+            `${question.reach_basis === 'question' ? 'Saw the question' : 'Saw the screen'} ${question.reached}`,
             `Answered ${question.answered}`,
             `Left the default ${question.defaulted}`,
             `Skipped ${question.skipped}`,
@@ -199,7 +218,7 @@ const questionLines = (
 
     const header = baseline === undefined ? REPORT_HEADER : [...REPORT_HEADER.slice(0, 3), 'Share (all)', ...REPORT_HEADER.slice(3)];
 
-    lines.push(table([header, ...question.options.map(option => optionRow(option, baseline))]));
+    lines.push(table([header, ...question.options.map(option => optionRow(question.question_type, option, baseline))]));
 
     return lines;
 };
@@ -244,9 +263,7 @@ export const renderAnswersReport = ({ data }: FlowAnswersAnswer, context: Answer
 
 // CSV
 
-const COUNT_COLUMNS = ['reached', 'answered', 'defaulted', 'skipped', 'respondents', 'response_rate', 'share_of_respondents'] as const;
-
-const OUTCOME_COLUMNS = [
+const OUTCOME_FIELDS = [
     'profiles',
     'trials',
     'purchases',
@@ -258,81 +275,117 @@ const OUTCOME_COLUMNS = [
     'arpu',
 ] as const;
 
-const NUMBER_COLUMNS = ['entered', ...COUNT_COLUMNS, ...OUTCOME_COLUMNS] as const;
+const STATS_FIELDS = ['min', 'max', 'avg', 'median'] as const;
 
-type NumberColumn = (typeof NUMBER_COLUMNS)[number];
-type Numbers = Partial<Record<NumberColumn, null | number>>;
+const TEXT_COLUMNS = [
+    'level',
+    'fact_key',
+    'question_id',
+    'question_type',
+    'title',
+    'value',
+    'in_catalog',
+    'tracked',
+    'untracked_reason',
+    'reach_basis',
+    'screen_id',
+    'screen_order',
+    'screen_caption',
+    'order',
+    'screen_viewers',
+    'screen_step_orders',
+];
 
-const TEXT_COLUMNS = ['level', 'fact_key', 'question_id', 'question_type', 'title', 'value', 'in_catalog', 'tracked', 'untracked_reason'] as const;
+/** The columns that `baseline.*` repeats for all users. */
+const FIGURE_COLUMNS = [
+    'entered',
+    'reached',
+    'answered',
+    'defaulted',
+    'skipped',
+    'respondents',
+    'response_rate',
+    'share_of_respondents',
+    ...OUTCOME_FIELDS,
+    ...STATS_FIELDS.map(name => `number_stats.${name}`),
+];
 
-type TextColumn = (typeof TEXT_COLUMNS)[number];
-type Texts = Partial<Record<TextColumn, Cell>>;
+const REACHED_COLUMNS = OUTCOME_FIELDS.map(name => `reached_outcome.${name}`);
+const VERSION_COLUMNS = ['flow_id', 'flow_version_id', 'version', 'has_catalog', 'collect_answers'];
 
-const outcomeNumbers = (outcome: FlowOutcome | undefined): Numbers => (outcome === undefined
-    ? {}
-    : Object.fromEntries(OUTCOME_COLUMNS.map(name => [name, outcome[name]])));
+type Row = Record<string, Cell>;
 
-/** The counts a question or an answer has; an answer has no `reached`, a question no share. */
-const countNumbers = (item: object): Numbers => {
+/** The fields of `item` that are cells, under their own names: a field the item lacks stays an empty cell. */
+const pick = (item: object, names: readonly string[], prefix = ''): Row => {
     const fields = item as Record<string, unknown>;
 
-    return Object.fromEntries(COUNT_COLUMNS
-        .filter(name => typeof fields[name] === 'number' || fields[name] === null)
-        .map(name => [name, fields[name] as null | number]));
+    return Object.fromEntries(names
+        .filter(name => ['boolean', 'number', 'string'].includes(typeof fields[name]) || fields[name] === null)
+        .map(name => [`${prefix}${name}`, fields[name] as Cell]));
 };
 
+const outcomeOf = (outcome: FlowOutcome | null | undefined, prefix = ''): Row =>
+    (outcome === null || outcome === undefined ? {} : pick(outcome, OUTCOME_FIELDS, prefix));
+
+const statsOf = (stats: NumberStats | null | undefined): Row =>
+    (stats === null || stats === undefined ? {} : pick(stats, STATS_FIELDS, 'number_stats.'));
+
+/** The figures of a question or an answer: its counts, its outcome (respondents' for a question), its number stats. */
+const figuresOf = (item: AnswerOptionReport | AnswerQuestionReport | BaselineOption | BaselineQuestion): Row => ({
+    ...pick(item, ['reached', 'answered', 'defaulted', 'skipped', 'respondents', 'response_rate', 'share_of_respondents']),
+    ...outcomeOf('respondent_outcome' in item ? item.respondent_outcome : item.outcome),
+    ...('number_stats' in item ? statsOf(item.number_stats) : {}),
+});
+
 /**
- * One row for the whole population (`total`, only `entered`), then for each question a `question` row (its counts,
- * the outcome of its respondents) and an `answer` row per answer (its users, share and outcome), every row with the
- * question's key. With answer filters, `baseline.*` columns carry the same numbers for all users.
+ * Every field of the answer, one row each: `total` (the population and the version), then for each question a
+ * `question` row (its catalog fields, its screen's viewers and funnel steps, its counts, its respondents' outcome in
+ * the outcome columns, `reached_outcome.*`, `number_stats.*`) and an `answer` row per answer (its users, share and
+ * outcome), every row with the question's key. With answer filters, `baseline.*` columns carry the same figures for all
+ * users.
  */
 export const answersReportCsv = ({ data }: FlowAnswersAnswer): string => {
     const baseline = data.baseline;
-    const columns: string[] = [...TEXT_COLUMNS, ...NUMBER_COLUMNS];
+    const ownColumns = [...TEXT_COLUMNS, ...FIGURE_COLUMNS, ...REACHED_COLUMNS, ...VERSION_COLUMNS];
+    const baseColumns = baseline === null ? [] : FIGURE_COLUMNS.map(name => `baseline.${name}`);
+    const screens = new Map(data.screens.map(screen => [screen.screen_id, screen]));
 
-    if (baseline !== null) {
-        columns.push(...NUMBER_COLUMNS.map(name => `baseline.${name}`));
-    }
-
-    const line = (texts: Texts, numbers: Numbers, base: Numbers | undefined): string => csvLine([
-        ...TEXT_COLUMNS.map(name => texts[name]),
-        ...NUMBER_COLUMNS.map(name => numbers[name]),
-        ...(baseline === null ? [] : NUMBER_COLUMNS.map(name => base?.[name])),
+    const line = (row: Row, base: Row | undefined): string => csvLine([
+        ...ownColumns.map(name => row[name]),
+        ...(baseline === null ? [] : FIGURE_COLUMNS.map(name => base?.[name])),
     ]);
 
-    const rows = [line({ level: 'total' }, { entered: data.entered }, baseline === null ? undefined : { entered: baseline.entered })];
+    const rows = [line(
+        { ...pick(data, ['entered', ...VERSION_COLUMNS]), level: 'total' },
+        baseline === null ? undefined : { entered: baseline.entered },
+    )];
 
     for (const question of data.questions) {
         const base = baseline?.questions.find(item => item.fact_key === question.fact_key);
-        const { fact_key: factKey, question_id: questionId, question_type: questionType } = question;
-        const key = { fact_key: factKey, question_id: questionId, question_type: questionType };
+        const key = pick(question, ['fact_key', 'question_id', 'question_type']);
+        const screen = screens.get(question.screen_id);
 
         rows.push(line(
             {
-                ...key,
-                in_catalog: question.in_catalog,
+                ...pick(question, TEXT_COLUMNS),
+                ...figuresOf(question),
+                ...outcomeOf(question.reached_outcome, 'reached_outcome.'),
                 level: 'question',
-                title: question.title,
-                tracked: question.tracked,
-                untracked_reason: question.untracked_reason,
+                screen_step_orders: screen?.step_orders.join(' '),
+                screen_viewers: screen?.viewers,
             },
-            { ...countNumbers(question), ...outcomeNumbers(question.respondent_outcome) },
-            base === undefined ? undefined : { ...countNumbers(base), ...outcomeNumbers(base.respondent_outcome) },
+            base === undefined ? undefined : figuresOf(base),
         ));
 
         for (const option of question.options) {
             const baseOption = base?.options.find(item => item.value === option.value);
 
-            const numbers = (item: BaselineOption | undefined): Numbers | undefined =>
-                (item === undefined ? undefined : { ...countNumbers(item), ...outcomeNumbers(item.outcome) });
-
             rows.push(line(
-                { ...key, in_catalog: option.in_catalog, level: 'answer', title: option.title, value: option.value },
-                numbers(option) ?? {},
-                numbers(baseOption),
+                { ...key, ...pick(option, ['in_catalog', 'title', 'value']), ...figuresOf(option), level: 'answer' },
+                baseOption === undefined ? undefined : figuresOf(baseOption),
             ));
         }
     }
 
-    return [csvLine(columns), ...rows].join('\n');
+    return [csvLine([...ownColumns, ...baseColumns]), ...rows].join('\n');
 };

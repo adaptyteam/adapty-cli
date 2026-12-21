@@ -2,7 +2,7 @@ import { Flags } from '@oclif/core';
 
 import { toFactFilters } from '../../../sdk/adapty/index.js';
 import { ApiError } from '../../../sdk/core/errors.js';
-import { usageError } from '../../errors.js';
+import { CliError, toCliError, usageError } from '../../errors.js';
 import { splitFilter } from '../../input/filter.js';
 
 import type { AnswerFilter } from '../../../sdk/adapty/index.js';
@@ -30,17 +30,25 @@ export const parseAnswer = (input: string): Promise<AnswerFilter> => {
 export const answerFlag = {
     answer: Flags.custom<AnswerFilter>({
         description: `Keep the users whose latest answer to a question is one of these values: ${ANSWER_FORMAT}, the key `
-            + 'as `flows answers catalog` gives it (never built by hand); option ids, true or false for a toggle, a number '
-            + 'as text (34, 12.5). Repeatable: every question must match (AND), any value of one question (OR)',
+            + 'as `flows answers catalog` gives it (never built by hand: a key of this flow that names no question is '
+            + 'accepted and matches nobody); option ids, true or false for a toggle, a number as text (34, 12.5). '
+            + 'Repeatable: every question must match (AND), any value of one question (OR)',
         multiple: true,
         parse: parseAnswer,
     })(),
 };
 
+/** A key with nothing in it is never a question: refused before the request, as an empty `--answer` value is. */
+export const parseSplitByAnswer = (input: string): Promise<string> => (input.trim() === ''
+    ? Promise.reject(usageError('Expected the fact_key of a question after --split-by-answer, got an empty value.'))
+    : Promise.resolve(input));
+
 export const splitByAnswerFlag = {
     'split-by-answer': Flags.string({
         description: 'Show the funnel once more for each answer to this question: the fact_key of a choice or toggle '
-            + 'question, as `flows answers catalog` gives it',
+            + 'question, as `flows answers catalog` gives it (a key of this flow that names no question puts every user '
+            + 'in "No answer")',
+        parse: parseSplitByAnswer,
     }),
 };
 
@@ -112,14 +120,26 @@ export const explainAnswerRefusal = (error: unknown, sent: Sent): unknown => {
         return messagesOf(value).map(message => (name === undefined ? message : `${name}: ${message}`));
     });
 
-    const keyRefused = entries.some(([field]) => field === 'group_by_fact' || KEY_FIELD.test(field));
-    const hint = keyRefused && !(error.code !== undefined && HINTED_CODES.has(error.code)) ? [CATALOG_HINT] : [];
-
-    return new ApiError({
+    const worded = new ApiError({
         code: error.code,
         details: error.details,
-        message: [...lines, ...hint].join('\n'),
+        message: lines.join('\n'),
         retryAfterMs: error.retryAfterMs,
         status: error.status,
+    });
+
+    // A refused key under a code without a hint of its own (`base_error`, two or more keys) gets the catalog hint
+    // here, in the text and as `hint` in --json, as the codes of errors/hints.ts get theirs
+    const keyRefused = entries.some(([field]) => field === 'group_by_fact' || KEY_FIELD.test(field));
+    const hinted = error.code !== undefined && HINTED_CODES.has(error.code);
+    const mapped = keyRefused && !hinted ? toCliError(worded) : undefined;
+
+    if (!(mapped instanceof CliError)) {
+        return worded;
+    }
+
+    return new CliError(`${worded.message}\n${CATALOG_HINT}`, mapped.exitCode, mapped.code, {
+        cause: error,
+        json: { ...mapped.json, hint: CATALOG_HINT },
     });
 };

@@ -1,6 +1,6 @@
 import { NO_ANSWER } from '../../sdk/adapty/index.js';
 
-import { money as moneyOrMissing, percent } from './flow-answers.js';
+import { answerLabel, money as moneyOrMissing, percent } from './flow-answers.js';
 import { table } from './table.js';
 
 import type {
@@ -94,7 +94,7 @@ const segmentLabel = (value: string, question: CatalogQuestion | undefined): str
         return 'No answer';
     }
 
-    return question?.options.find(option => option.id === value)?.title ?? value;
+    return answerLabel(question?.question_type, value, question?.options.find(option => option.id === value)?.title);
 };
 
 const outcomeRow = (label: string, outcome: FlowOutcome | null | undefined, entered: number): string[] => [
@@ -106,9 +106,51 @@ const outcomeRow = (label: string, outcome: FlowOutcome | null | undefined, ente
     moneyOrMissing(outcome?.revenue),
 ];
 
+const LABEL_LIMIT = 20;
+const GROUP_HEADER = ['Reached', 'Drop'] as const;
+
+/** A label cut to the width of a column group, so a long answer title does not push the table off the terminal. */
+const shortLabel = (label: string): string => (label.length > LABEL_LIMIT ? `${label.slice(0, LABEL_LIMIT - 1)}…` : label);
+
+type ColumnGroup = {
+    /** One `[reached, drop rate]` pair per step. */
+    cells: (readonly [string, string])[];
+    label: string;
+};
+
 /**
- * The split funnel: what each segment bought, then the users of each segment at each step of the whole funnel.
- * A segment's own funnel is matched by step number; a step it never reached is 0.
+ * The steps down, a group of two columns (reached, drop rate) per segment across: the segment label over its group,
+ * the step titles left-aligned, the numbers right-aligned.
+ */
+const groupedTable = (titles: readonly string[], groups: readonly ColumnGroup[]): string[] => {
+    const first = Math.max('Step'.length, ...titles.map(title => title.length));
+
+    const widths = groups.map(({ cells, label }) => {
+        const reached = Math.max(GROUP_HEADER[0].length, ...cells.map(([cell]) => cell.length));
+        const drop = Math.max(GROUP_HEADER[1].length, ...cells.map(([, cell]) => cell.length));
+
+        // A label wider than its two columns widens the drop column
+        return [reached, Math.max(drop, shortLabel(label).length - reached - SEPARATOR.length)] as const;
+    });
+
+    const line = (start: string, parts: readonly string[]): string =>
+        [start.padEnd(first), ...parts].join(SEPARATOR).trimEnd();
+
+    return [
+        line('', groups.map(({ label }, index) => shortLabel(label).padEnd((widths[index]?.[0] ?? 0) + SEPARATOR.length + (widths[index]?.[1] ?? 0)))),
+        line('Step', widths.flatMap(([reached, drop]) => [GROUP_HEADER[0].padStart(reached), GROUP_HEADER[1].padStart(drop)])),
+        ...titles.map((title, row) => line(title, groups.flatMap(({ cells }, index) => {
+            const [reached = '', drop = ''] = cells[row] ?? [];
+            const [reachedWidth = 0, dropWidth = 0] = widths[index] ?? [];
+
+            return [reached.padStart(reachedWidth), drop.padStart(dropWidth)];
+        }))),
+    ];
+};
+
+/**
+ * The split funnel: what each segment bought, then the users of each segment at each step of the whole funnel and
+ * the share of them who left there. A segment's own funnel is matched by step number; a step it never reached is 0.
  */
 const splitLines = (answer: FlowFunnelAnswer, context: FlowFunnelContext): string[] => {
     const { data } = answer;
@@ -136,20 +178,22 @@ const splitLines = (answer: FlowFunnelAnswer, context: FlowFunnelContext): strin
         return lines;
     }
 
-    const reachedAt = (steps: readonly FlowFunnelStep[], order: number): string => {
+    const cellsAt = (steps: readonly FlowFunnelStep[], order: number): [string, string] => {
         const step = steps.find(item => item.step_order === order);
 
-        return step === undefined ? '0' : withRate(step.reached, step.reached_rate);
+        return step === undefined ? ['0', MISSING] : [String(step.reached), percent(step.drop_off_rate)];
     };
 
-    lines.push(table([
-        ['Step', 'All users', ...labels],
-        ...data.steps.map(step => [
-            stepTitle(step),
-            withRate(step.reached, step.reached_rate),
-            ...segments.map(segment => reachedAt(segment.steps, step.step_order)),
-        ]),
-    ]));
+    lines.push(...groupedTable(
+        data.steps.map(step => stepTitle(step)),
+        [
+            { cells: data.steps.map(step => cellsAt(data.steps, step.step_order)), label: 'All users' },
+            ...segments.map((segment, index) => ({
+                cells: data.steps.map(step => cellsAt(segment.steps, step.step_order)),
+                label: labels[index] ?? segment.value,
+            })),
+        ],
+    ));
 
     return lines;
 };

@@ -29,14 +29,16 @@ export type CatalogOption = {
 export type CatalogQuestion = {
     fact_key: string;
     options: CatalogOption[];
-    order: number;
+    /** The position on its screen; null for an answered question that the catalog does not have. */
+    order: null | number;
     question_id: string;
     question_type: AnswerQuestionType;
     /** `question`: the question can be hidden while its screen shows, so it counts as reached only when seen. */
     reach?: string;
     screen_caption: null | string;
     screen_id: string;
-    screen_order: number;
+    /** Null for an answered question that the catalog does not have (also every question of `has_catalog: false`). */
+    screen_order: null | number;
     title: null | string;
     tracked: boolean;
     untracked_reason: null | UntrackedReason;

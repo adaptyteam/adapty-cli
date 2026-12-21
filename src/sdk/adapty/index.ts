@@ -153,11 +153,13 @@ export type {
     AnswerQuestionReport,
     AnswersBaseline,
     BaselineOption,
+    BaselineQuestion,
     CatalogQuestion,
     FlowAnswersAnswer,
     FlowAnswersCatalogAnswer,
     FlowAnswersInput,
     FlowAnswersReport,
+    NumberStats,
 } from './flow-answers.js';
 export type {
     AnswerFilter,
