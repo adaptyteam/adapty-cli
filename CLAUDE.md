@@ -36,6 +36,7 @@ src/
                      # start, stop, replace and archive ask first (cli/input/confirm.ts, --yes; exit 6 when nobody can answer).
                      # Implementation in src/cli/commands/ab-tests;
                      # metrics/ (list, get, values, total — the dashboard A/B results; implementation in src/cli/commands/ab-tests/metrics)
+    cross-ab-tests/  # list, get — crossplacement tests, read-only; implementation in src/cli/commands/cross-ab-tests
     placements/      # list (--type), get, create, update (audiences[] or deprecated --paywall-id);
                      # delete (asks first; implementation in src/cli/commands/placements/delete.ts);
                      # metrics/ (list, get, values — flow and paywall placements, --type; implementation in src/cli/commands/placements/metrics)

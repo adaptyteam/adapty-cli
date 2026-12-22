@@ -3,8 +3,8 @@
  * vocabulary of types and states. Answers pass through exactly as they arrive, in snake_case — that
  * is what --json prints. An input shape lives in the file of the operation that takes it.
  *
- * Regular tests only: the paywall type and the flow type. Crossplacement and onboarding tests are
- * not served by this resource.
+ * Regular tests only: the paywall type and the flow type. Crossplacement tests are the resource
+ * `cross-ab-tests`; onboarding tests are not served.
  */
 
 export const abTestTypes = ['paywall', 'flow'] as const;

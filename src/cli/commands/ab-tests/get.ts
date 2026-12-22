@@ -7,7 +7,9 @@ import type { AbTestDetail } from '../../../sdk/adapty/index.js';
 
 export default class AbTestsGet extends AdaptyCommand {
     static override args = { ...abTestIdArg };
-    static override description = 'Get an A/B test with its arms';
+    static override description = 'Get an A/B test with its arms. '
+        + 'For a cross_ab_test or flow_cross_ab_test entry of placements get, use cross-ab-tests get';
+
     static override examples = ['<%= config.bin %> ab-tests get --app UUID TEST_ID'];
     static override flags = { ...appIdFlag };
 
