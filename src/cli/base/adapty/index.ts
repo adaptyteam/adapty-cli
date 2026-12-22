@@ -2,6 +2,7 @@ export { AdaptyCommand } from './adapty-command.js';
 export { build } from './build.js';
 export { FontsCommand } from './fonts-command.js';
 export {
+    chartRevenueBasisFlag,
     compareFlags,
     compareParams,
     csvFlag,

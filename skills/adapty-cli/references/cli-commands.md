@@ -1065,7 +1065,13 @@ adapty analytics chart --app APP_UUID --chart revenue --date-from 2026-07-01 --d
   `[]` and the human view prints `No data for this period.`
 - **`0` is a real zero; `null` means no value** (an LTV period not reached, a cohort without a prediction).
 - **Filter** with values from `analytics values`, not with group keys: a key is not promised to be a filter
-  value. Values are exact (an empty one too); write a comma inside a value as `\,`.
+  value. Values are exact (an empty one too); write a comma inside a value as `\,`. For a product
+  copy the whole `store_product_id` value, for example `app_store:com.example.monthly` or, with its base plan,
+  `play_store:com.example.monthly:base-plan`. A value that matches nothing gives an empty answer, not an error.
+- **Group by product** with `store_product_id`, not `product`. The `installs` and `arpu` charts take neither this
+  grouping nor this filter.
+- **`--revenue-basis` on `chart`** is only for money charts (`takes_revenue_basis` in the catalog), for example `revenue`,
+  `mrr`, `arr`, `arppu`, `arpu` and `refund_money`. The API refuses it on every other chart, such as `installs`.
 - **Never add `analytics` numbers to `attribution` numbers**: ad-network questions (campaigns, spend, ROAS) belong
   to `attribution`.
 - **Compare** only with `chart` and `conversion` (`data.compare`); the other queries cannot keep two periods apart.
