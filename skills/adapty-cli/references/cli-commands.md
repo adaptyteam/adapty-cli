@@ -32,15 +32,20 @@ EU account: `adapty auth login --region eu` or `ADAPTY_REGION=eu`; after a damag
 |-----------------------------|--------------------------------------------------|
 | `products list`              | `--app`                                           |
 | `products get <product_id>`  | `--app`                                           |
-| `products create`            | `--app`, `--title`, `--period`, `--access-level-id`; optional `--price-usd` and store bindings (`--ios-product-id` / `--android-product-id` / `--stripe-product-id` / `--paddle-product-id`). Android subscriptions also need `--android-base-plan-id`. Stripe/Paddle each require the product+price pair together: `--stripe-product-id` + `--stripe-price-id`, `--paddle-product-id` + `--paddle-price-id`. To make a product in the stores, create it with `--price-usd` and no binding, then `products push`; a binding means the product already exists in that store |
+| `products create`            | `--app`, `--title`, `--period`, `--access-level-id`; optional `--price-usd` and store bindings (`--ios-product-id` / `--android-product-id` / `--stripe-product-id` / `--paddle-product-id`). Android subscriptions also need `--android-base-plan-id`; a `lifetime` or `consumable` product has no base plan. Stripe/Paddle each require the product+price pair together: `--stripe-product-id` + `--stripe-price-id`, `--paddle-product-id` + `--paddle-price-id`. To make a product in the stores, create it with `--price-usd` and no binding, then `products push`; a binding means the product already exists in that store |
 | `products update <product_id>` | `--app`, and at least one of `--title`, `--access-level-id`, `--price-usd` |
 | `products delete <product_id>` | `--app`; `--yes`                                  |
+| `products store-products list` | `--app`, `--product` |
+| `products store-products upsert` | `--app`, `--product`, `--file` (one store product as JSON, with `store`); `--yes` |
+| `products store-products delete <store_product_id>` | `--app`, `--product`; `--yes` |
 
 `products update` reads the product and writes it back whole. `--price-usd` sets the USD price once, while the product has none; a set price stays, and `--price-usd` on such a product exits 4 with the code `price_usd_not_applied` (a title or access level given with it is saved, and the error JSON says `saved: true` then). `products get` shows `price_usd` and the `store_status` of each store product (`draft`, `in_review`, `rejected`, `approved`, `action_required`). `action_required` is the person's step in the store console: in App Store Connect, for example, submit the first subscription with an app version or set the app Privacy Policy URL; in Play Console, activate the base plan.
 
 `products delete` deletes the product in Adapty only: the product in App Store or Google Play stays, and the person removes it in the store. There is no restore. The server refuses a product that a paywall or a flow uses (400 `product_used_in_paywalls`, archived flows too) or that a virtual currency maps (400 `product_used_in_virtual_currencies`); the message names them, and `--json` keeps it in `errors.title`. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `--json` prints `{"id": "<product_id>", "deleted": true}`.
 
-**Immutable on create:** `--period` and all store bindings (`--ios-product-id`, `--android-product-id`, `--android-base-plan-id`, `--stripe-product-id`, `--stripe-price-id`, `--paddle-product-id`, `--paddle-price-id`) cannot be changed after creation.
+**Immutable on create:** `--period`. The store products change with `products store-products`.
+
+`products store-products` is the store products of an existing product, as the dashboard reads and writes them. `list` prints each store product: `store`, `vendor_product_id` and the fields of its store (`app_store_id`, `subscription_group_id`, `store_status`; `play_store_id`, `base_plan_id`, `fallback_product`; `product_id`, `price_id` for Stripe and Paddle); an item is a valid upsert body. `upsert --file` sends one store product as it is (for example `{"store":"app_store","app_store_id":"com.example.pro"}` or `{"store":"play_store","play_store_id":"pro","base_plan_id":"monthly"}`) and prints the saved store product: a store with no store product gets it; a store product with other IDs (the store product ID, the Google Play base plan ID, the Stripe or Paddle price ID) is replaced, and its plans leave the product (400 `monthly_plan_used_in_paywalls` when a paywall or flow sells its App Store monthly plan). An upsert with the same IDs rewrites the stored store product: it clears store_status, the App Store subscription_group_id and the Google Play fallback product. `delete` takes the `vendor_product_id` of `list` and prints `{"id": "<store_product_id>", "deleted": true}`; the product in the store stays; an ID the product does not have exits 4 (404 `vendor_product_does_not_exist`). `upsert` and `delete` ask first (exit 6 `confirm_required` with `--json`, a pipe or no terminal): show the person the effect and wait for their yes before you pass `--yes`.
 
 ## Push to the stores, groups and prices
 
@@ -1124,10 +1129,10 @@ Before running any of these:
 
 - `--app` must be a valid UUID
 - `--product-id`, `--paywall-id`, `--access-level-id` must be valid UUIDs
-- `--period`: weekly | monthly | two_months | trimonthly | semiannual | annual | lifetime
+- `--period`: weekly | monthly | two_months | trimonthly | semiannual | annual | lifetime | consumable
 - `--platform`: ios | android (repeatable for apps create)
 - `--platform ios` requires `--apple-bundle-id`; `--platform android` requires `--google-bundle-id`
-- Android non-lifetime products require `--android-base-plan-id` with `--android-product-id`
+- Android subscription products (not `lifetime` or `consumable`) require `--android-base-plan-id` with `--android-product-id`
 - `--page` min 1, `--page-size` max 100
 - `--audiences` must be a valid JSON array; each entry has an explicit `content_type` (`paywall`, `flow`, `ab_test`, `flow_ab_test`, `cross_ab_test`, `flow_cross_ab_test`) and its required id (`paywall_id`, `flow_id`, `ab_test_id`); each entry's `segment_ids` array length 0 or 1
 - On `placements create`/`update`: exactly one of `--audiences` or `--paywall-id` (passing both or neither errors)

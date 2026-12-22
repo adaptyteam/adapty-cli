@@ -20,7 +20,9 @@ src/
     auth/            # login (device flow OAuth), logout, revoke, whoami, status
     apps/            # list, get, create, update
     products/        # list, get, create, update, push (to App Store Connect or Google Play, asks first),
-                     # delete (in Adapty only, asks first); create, get, update, push and delete are in src/cli/commands/products
+                     # delete (in Adapty only, asks first); store-products/ (list; upsert --file and delete by
+                     # vendor_product_id ask first: a plain client of the dashboard store products of a product); create,
+                     # get, update, push, delete and store-products are in src/cli/commands/products
     product-groups/  # list, create (App Store subscription groups; Google Play lists only); implementation in src/cli/commands/product-groups
     product-prices/  # list (table or --csv), set (preview, then save; --file or --country; --dry-run, --wait, asks first);
                      # implementation in src/cli/commands/product-prices

@@ -97,7 +97,10 @@ server replaces the whole offer, so `validateMergedProductOffer` checks the merg
 before the write. `products` does the same for its update, and `product-prices` previews before it saves: the CLI
 decides on the preview (`decideSave`) and saves the rows of the preview answer. `product-offers` `push.ts` is the push of
 an offer into the store, the same preview then write: the request body is the server's shape and goes out as given (every
-rule on the offer and its prices is the server's), and only the store, a part of the path, is checked here. The app,
+rule on the offer and its prices is the server's), and only the store, a part of the path, is checked here. `store-products.ts` is
+the type of a store product of an existing product, as the dashboard reads and writes it: the upsert body goes out as
+given and the answers come back as the server sends them, with no rule of the CLI; the commands ask with a fixed text and
+read nothing first. The app,
 the product and the store come only from required flags. `price-points.ts` is the read of the App Store price points for the
 rows of that push: its body goes out as given too, and its rows go into the push file unchanged (`product-prices set` also requires `--app` and `--product`,
 `products push` also requires `--app` and `--store`), so no value has two sources; the command adds no text of its own
@@ -437,7 +440,7 @@ resolve `../../base/adapty` to its index automatically. See
 | 3 | auth — no token, expired, or authorization refused |
 | 4 | api — the server rejected a well-formed request |
 | 5 | network — no whole answer came: the server was not reached, or the connection broke before the end of the answer body (a write can have gone through) |
-| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `flows draft update`, `flows layouts delete`, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `products delete`, `segments delete`, `access-levels delete`, `retention-messaging messages retry`, `resubmit`, `discard-locale`, `discard-images`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
+| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `flows draft update`, `flows layouts delete`, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `products delete`, `products store-products upsert`, `delete`, `segments delete`, `access-levels delete`, `retention-messaging messages retry`, `resubmit`, `discard-locale`, `discard-images`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
 | 130 | cancelled — Ctrl+C (128 + SIGINT) |
 
 ### The `--json` contract
@@ -479,7 +482,7 @@ use. Global flags belong to the base command; shared subsets stay composable obj
 
 The pre-sdk stack (`src/lib` + the commands written against it) is still there and still serves
 most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `asa budget-advisor`, `attribution`, `auth`, `cross-ab-tests`, `fallbacks`, `feedback`, `flows draft`, `flows duplicate`, `flows funnel`, `flows layouts`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
-`paywalls metrics`, `placements metrics`, `product-groups`, `product-offers`, `product-prices`, `products create|get|update|push`, `refund-saver`,
+`paywalls metrics`, `placements metrics`, `product-groups`, `product-offers`, `product-prices`, `products create|get|update|push|store-products`, `refund-saver`,
 `skills`, `stores`, `virtual-currencies`, and the archive, restore and delete commands: `flows archive|restore`,
 `paywalls archive|restore`, `placements delete`, `products delete`, `segments delete` and `access-levels delete`.
 
