@@ -289,6 +289,8 @@ export type {
     ProductPeriod,
     ProductStore,
     PushProductInput,
+    StoreProduct,
+    StoreProductList,
     UpdateProductInput,
 } from './products/index.js';
 export type {

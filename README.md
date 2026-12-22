@@ -73,6 +73,9 @@ adapty products get --app UUID PRODUCT_ID
 adapty products create --app UUID --title ... --period monthly --access-level-id UUID [--price-usd 9.99] [store binding flags]
 adapty products update --app UUID PRODUCT_ID [--title ...] [--access-level-id UUID] [--price-usd 9.99]
 adapty products delete --app UUID PRODUCT_ID [--yes]
+adapty products store-products list --app UUID --product UUID
+adapty products store-products upsert --app UUID --product UUID --file store-product.json [--yes]
+adapty products store-products delete --app UUID --product UUID STORE_PRODUCT_ID [--yes]
 ```
 
 `products delete` deletes the product in Adapty only: the product in App Store or Google Play stays, remove it in the
@@ -83,9 +86,17 @@ them; there is no restore. In a terminal it prints the effect and asks `Apply? [
 back whole. The USD price is set once, while the product has none; a set price stays, and `--price-usd` on such a
 product exits 4 with the code `price_usd_not_applied`, after saving a title or access level given with it. To make a product in the stores,
 create it without a store binding and with `--price-usd`, then run `products push`; a store binding on `create` means
-the product already exists in that store. `store_status` `action_required` is the user's step in the store console: in App
+the product already exists in that store. `--period consumable` or `lifetime` is a one-time purchase: its Google Play
+binding has no base plan. `store_status` `action_required` is the user's step in the store console: in App
 Store Connect, for example, submit the first subscription with an app version or set the app Privacy Policy URL; in Play Console,
 activate the base plan.
+
+`products store-products` is the store products of an existing product, as the dashboard reads and writes them.
+`list` prints each store product with its `vendor_product_id`; an item is a valid upsert body. `upsert --file` sends one
+store product with `store` (for example `{"store":"app_store","app_store_id":"com.example.pro"}`) as it is: a store
+with no store product gets it, and a store product with other IDs is replaced, with its plans.
+An upsert with the same IDs rewrites the stored store product: it clears store_status, the App Store subscription_group_id and the Google Play fallback product.
+`delete` takes the `vendor_product_id` and answers `{id, deleted: true}`; the product in the store stays. `upsert` and `delete` ask first (`--yes`; exit 6 without a terminal).
 
 ### Push to the stores, groups and prices
 

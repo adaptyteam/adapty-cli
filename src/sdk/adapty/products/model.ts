@@ -3,7 +3,16 @@
 export const productStores = ['app_store', 'play_store'] as const;
 export type ProductStore = (typeof productStores)[number];
 
-export const productPeriods = ['weekly', 'monthly', 'two_months', 'trimonthly', 'semiannual', 'annual', 'lifetime'] as const;
+export const productPeriods = [
+    'weekly',
+    'monthly',
+    'two_months',
+    'trimonthly',
+    'semiannual',
+    'annual',
+    'lifetime',
+    'consumable',
+] as const;
 export type ProductPeriod = (typeof productPeriods)[number];
 
 export type VendorProduct = {

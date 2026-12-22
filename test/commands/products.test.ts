@@ -101,6 +101,50 @@ describe('products', () => {
         });
     }
 
+    // External behavior: a consumable or lifetime product is a one-time purchase, so Google Play takes it with no base
+    // plan; a subscription still needs one, and the legacy periods stay out of create (PRD: consumable in CLI create).
+    const createPeriods = [
+        {
+            body: { android_product_id: 'coins_100', ios_product_id: 'coins_100', period: 'consumable' },
+            flags: '--period consumable --ios-product-id coins_100 --android-product-id coins_100',
+            name: 'a consumable with store IDs and no base plan is sent',
+        },
+        {
+            body: { android_product_id: 'pro_lifetime', period: 'lifetime' },
+            flags: '--period lifetime --android-product-id pro_lifetime',
+            name: 'a lifetime product with a Google Play ID and no base plan is sent',
+        },
+        {
+            flags: '--period monthly --android-product-id pro',
+            name: 'a monthly product with a Google Play ID and no base plan is refused',
+        },
+        { flags: '--period nonsubscriptions', has: 'consumable', name: 'the legacy period nonsubscriptions is refused with the periods' },
+        { flags: '--period uncategorised', name: 'the legacy period uncategorised is refused' },
+    ];
+
+    for (const { body, flags, has, name } of createPeriods) {
+        it(`create: ${name}`, async () => {
+            process.env.ADAPTY_TOKEN = 'test-token';
+            fetchStub = mockFetch([PRODUCT_RESPONSE]);
+            const { error } = await runCommand(`${CREATE} ${flags}`);
+
+            if (body === undefined) {
+                expect(error?.oclif?.exit).to.equal(exitCode.usage);
+                expect(fetchStub.callCount).to.equal(0);
+            } else {
+                expect(error).to.equal(undefined);
+
+                const { body: text } = fetchStub.firstCall.args[1] as { body: string };
+
+                expect(JSON.parse(text)).to.deep.equal({ access_level_id: TEST_RESOURCE_ID, title: 'Monthly', ...body });
+            }
+
+            if (has !== undefined) {
+                expect(error?.message).to.contain(has);
+            }
+        });
+    }
+
     it('create --json prints the product', async () => {
         process.env.ADAPTY_TOKEN = 'test-token';
         fetchStub = mockFetch([PRODUCT_RESPONSE]);

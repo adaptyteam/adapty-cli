@@ -87,6 +87,9 @@
       "products": {
         "description": "Manage products"
       },
+      "products:store-products": {
+        "description": "The store products of a product: list, link or replace, and remove"
+      },
       "product-offers": {
         "description": "Manage product offers"
       },

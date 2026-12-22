@@ -60,7 +60,10 @@ export const validateCreateProduct = (input: CreateProductInput): Issue[] => {
         issues.push({ fields: ['androidProductId'], message: 'needs {androidProductId}', path: 'androidBasePlanId' });
     }
 
-    if (input.androidProductId !== undefined && input.androidBasePlanId === undefined && input.period !== 'lifetime') {
+    // A one-time purchase (lifetime or consumable) is a Google Play one-time product: it has no base plan.
+    const oneTime = input.period === 'lifetime' || input.period === 'consumable';
+
+    if (input.androidProductId !== undefined && input.androidBasePlanId === undefined && !oneTime) {
         issues.push({
             fields: ['androidProductId'],
             message: 'required with {androidProductId} for a subscription',
