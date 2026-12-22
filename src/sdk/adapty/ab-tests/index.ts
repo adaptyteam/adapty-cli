@@ -3,13 +3,11 @@
  * directory imports from here. Only what a consumer uses passes through — the request builders stay
  * private to their operation.
  */
-export { listQuery } from './list.js';
 export { abTestStates, abTestTypes } from './model.js';
 export { abTests } from './resource.js';
 export { stopContent } from './stop.js';
 export { validateWrite } from './write.js';
 
-export type { ListAbTestsParams } from './list.js';
 export type {
     AbMetricsNode,
     AbTestMetricsDetail,

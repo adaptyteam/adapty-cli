@@ -1,8 +1,8 @@
-import { pageQuery } from '../pagination.js';
+import { pageQuery } from './pagination.js';
 
-import type { AbTestState, AbTestType } from './model.js';
-import type { QueryParams } from '../../core/http/index.js';
-import type { PageParams } from '../pagination.js';
+import type { AbTestState, AbTestType } from './ab-tests/model.js';
+import type { PageParams } from './pagination.js';
+import type { QueryParams } from '../core/http/index.js';
 
 export type ListAbTestsParams = PageParams & {
     /** One or more placements: the server takes the ids comma separated and matches any of them. */
@@ -20,8 +20,11 @@ export type ListAbTestsParams = PageParams & {
 const joined = (ids: readonly string[] | undefined): string | undefined =>
     (ids === undefined || ids.length === 0 ? undefined : ids.join(','));
 
-/** Camel case in, the server's names on the wire; an unset parameter is left out. */
-export const listQuery = (params: ListAbTestsParams | undefined): QueryParams => ({
+/**
+ * The list query of both kinds of A/B test: the regular tests and the cross-placement ones take the same filters.
+ * Camel case in, the server's names on the wire; an unset parameter is left out.
+ */
+export const abTestListQuery = (params: ListAbTestsParams | undefined): QueryParams => ({
     ...pageQuery(params),
     'filter[placement_id]': joined(params?.placementIds),
     'filter[search]': params?.search,

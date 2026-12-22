@@ -99,6 +99,7 @@ export {
     dashboardOnlyActions,
     withHypothesisIds,
 } from './hypotheses/index.js';
+export type { ListAbTestsParams } from './ab-test-list.js';
 export type {
     AbMetricsNode,
     AbTestDetail,
@@ -113,7 +114,6 @@ export type {
     AbTestWriteInput,
     FlowArm,
     FlowArmView,
-    ListAbTestsParams,
     PaywallArm,
     PaywallArmView,
     StartAbTestInput,

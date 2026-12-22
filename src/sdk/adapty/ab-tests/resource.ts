@@ -1,17 +1,17 @@
 import { assertValid } from '../../core/validation.js';
+import { abTestListQuery } from '../ab-test-list.js';
 
-import { listQuery } from './list.js';
 import { abTestMetrics } from './metrics.js';
 import { toStartRequest, validateStart } from './start.js';
 import { toStopRequest, validateStop } from './stop.js';
 import { toWriteRequest, validateWrite } from './write.js';
 
-import type { ListAbTestsParams } from './list.js';
 import type { AbTestDetail, AbTestSummary } from './model.js';
 import type { StartAbTestInput } from './start.js';
 import type { StopAbTestInput } from './stop.js';
 import type { AbTestWriteInput } from './write.js';
 import type { Http } from '../../core/http/index.js';
+import type { ListAbTestsParams } from '../ab-test-list.js';
 import type { Paginated } from '../pagination.js';
 
 /**
@@ -28,7 +28,7 @@ export const abTests = (http: Http) => {
     return {
         get: (appId: string, abTestId: string) => http.get<AbTestDetail>(`${base(appId)}/${abTestId}`),
         list: (appId: string, params?: ListAbTestsParams) =>
-            http.get<Paginated<AbTestSummary>>(base(appId), { query: listQuery(params) }),
+            http.get<Paginated<AbTestSummary>>(base(appId), { query: abTestListQuery(params) }),
 
         metrics: abTestMetrics(http, base),
 
