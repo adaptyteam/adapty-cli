@@ -49,7 +49,7 @@ src/
                      # upload-video — mp4 or webm, returns the video and preview URLs; implementation in
                      # src/cli/commands/flows/media/upload-video.ts, rules in src/sdk/adapty/flow-media.ts);
                      # metrics/ (list, get, values — the dashboard metrics page; implementation in src/cli/commands/flows/metrics);
-                     # renders/ (capacity, create, get — native iOS and Android screenshots through Flow Lab: create orders
+                     # renders/ (capacity, create, get — native iOS and Android screenshots through the render service: create orders
                      # one screen and is never repeated automatically, get waits by ID and with --output-dir saves the images;
                      # implementation in src/cli/commands/flows/renders, rules in src/sdk/adapty/flow-renders.ts);
                      # funnel/ (get, values — the screen funnel of one flow version, --csv is the dashboard CSV from the server;

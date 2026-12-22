@@ -355,6 +355,9 @@ adapty flows config update --app UUID FLOW_ID (--file PATH|- | (--config JSON | 
 adapty flows publish --app UUID FLOW_ID [--yes]
 adapty flows archive --app UUID FLOW_ID [--yes]
 adapty flows restore --app UUID FLOW_ID
+adapty flows renders capacity FLOW_ID --app UUID
+adapty flows renders create FLOW_ID --app UUID --screen SCREEN_ID [--config-file PATH|-] [--locale fr]
+adapty flows renders get FLOW_ID RENDER_ID --app UUID [--wait] [--timeout 1m] [--output-dir DIR]
 ```
 
 `flows archive` moves a flow to the archive. The server refuses a flow that a live, draft or completed A/B test uses.
@@ -371,6 +374,13 @@ no longer names is cleared the same way. A failed font read, a config answer tha
 before the publish, and so does a save whose answer cannot be read: that save may have gone through, so read the
 config with `adapty flows config get --app APP_ID FLOW_ID` before you publish again. A missing flow (HTTP 404) exits 4.
 Up to version 0.32.0, `flows publish` exited 1 for a missing flow.
+
+`flows renders` takes native iOS and Android screenshots of one screen, without saving or publishing the flow. `create`
+orders them and prints the render ID; do not repeat it when its answer is lost. `get --wait` waits for that ID and
+`--output-dir` (a new or empty folder) saves the images. It exits 4 when the render failed or was cancelled; a wait that
+ran out exits 0 with `timed_out: true` in `--json`: run `get` again with the same ID. What the images show and what they
+do not (test prices, the default layout only) is in
+[Native screenshots](skills/adapty-cli/references/cli-commands.md#native-screenshots).
 
 `flows config update` writes the config and the remote configs together, and both are required: a write replaces the
 whole remote config list. To keep it, send the stored list back; `[]` deletes all, so use it only on a flow that has

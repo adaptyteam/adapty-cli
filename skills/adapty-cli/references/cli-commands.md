@@ -788,13 +788,23 @@ adapty flows renders get "$FLOW" "$RENDER" --app "$APP" --wait --timeout 60s --o
   create needs edit rights (403 edit_rights_required for a viewer). 503 flow_lab_not_configured or
   flow_native_screenshot_transformer_unavailable on create ordered nothing: you may try again later.
 - Use a screen ID from config.screens. By default create reads the current config (draft first).
-  Use --config-file PATH or --config-file - for a full unsaved config or the config get envelope. --locale is optional.
+  Use --config-file PATH or --config-file - for a full unsaved config or the config get envelope, not the file of
+  flows draft get.
+- The render shows the default layout only, on a 402x874 phone in the light theme: the first viewport, no scrolling.
+  Android video is a poster.
+- --locale is a two-letter code (en, de, pt), the flow default when omitted. A locale the flow does not have renders
+  the default language without a warning.
+- Prices, periods and product titles are test data: random USD prices, every product yearly, no trial or offer. Do not
+  judge or report them, and do not change products because of them.
 - Position is a snapshot at submission. On queued or running, read the same ID again. Never loop on create.
   For several screens, create each order first, then wait for each ID. Limit: 10 orders per minute per account.
-  If the POST loses its response, the order may exist. A 429 ordered nothing: its message says which limit
+  If the POST loses its response or answers another 5xx, the order may exist and has no ID to read: check capacity and
+  ask the user before one new order. A 429 ordered nothing: its message says which limit
   (QUEUE_FULL, RATE_LIMITED, USER_RATE_LIMITED, ORDERS_PAUSED and others); wait retry_after_seconds before one new create.
 - Stop on completed, cancelled or failed. failed and cancelled exit 4. With --wait, timed_out: true means the budget
   ran out (exit 0): read the same ID again. Inspect each platform's status, SDK version, warnings and error.
+  A platform with status technical was already retried by the service: do not order the same config again more than
+  once, change it or tell the user the code and the render ID.
   --output-dir takes a new or empty folder (exit 2 otherwise) and saves each captured image of a finished render
   as ios.<ext> and android.<ext>. An image that failed to download is listed in missing (exit 4); run get again
   into a new folder. Never order again for a missing image.

@@ -6,7 +6,7 @@ import { runCommand } from '@oclif/test';
 import { expect } from 'chai';
 import * as sinon from 'sinon';
 
-import { TEST_APP_ID, TEST_RESOURCE_ID } from '../../../helpers/mock-fetch.js';
+import { mockFetchFailure, TEST_APP_ID, TEST_RESOURCE_ID } from '../../../helpers/mock-fetch.js';
 import { routeFetch } from '../../../helpers/route-fetch.js';
 
 const create = `flows renders create ${TEST_RESOURCE_ID} --app ${TEST_APP_ID} --screen s --json`;
@@ -23,10 +23,13 @@ describe('flows renders', () => {
         delete process.env.ADAPTY_TOKEN;
     });
 
-    it('shows a warning after a POST timeout or 503 without inviting another order', async () => {
+    it('shows a warning and a next step after a POST timeout or 503 without inviting another order', async () => {
+        const outage = 'Native screenshots are temporarily unavailable.';
+        const unavailable = { error_code: 'flow_lab_unavailable', errors: { non_field_errors: [outage] } };
+
         const { sent } = routeFetch([
             { answers: [{ body: { config: { screens: [{ id: 's' }] }, updated_at: 10 } }], method: 'GET', path: /config\/$/ },
-            { answers: [{ network: true }, { body: {}, status: 503 }], method: 'POST', path: /native-screenshots\/$/ },
+            { answers: [{ network: true }, { body: unavailable, status: 503 }], method: 'POST', path: /native-screenshots\/$/ },
         ]);
 
         for (const exit of [5, 4]) {
@@ -35,6 +38,8 @@ describe('flows renders', () => {
             const { error } = JSON.parse(stdout) as { error: { message: string } };
 
             expect(error.message).to.include('Do not order it again');
+            expect(error.message).to.include('flows renders capacity').and.to.include('ask the user');
+            expect(error.message.includes(outage)).to.equal(exit === 4);
             expect(process.exitCode).to.equal(exit);
         }
 
@@ -102,6 +107,20 @@ describe('flows renders', () => {
         const { stdout } = await runCommand(create);
 
         expect((JSON.parse(stdout) as { error: { message: string } }).error.message).not.to.include('Do not order it again');
+    });
+
+    it('shows the message and the wait of an order refused with 429', async () => {
+        const message = 'The iOS renderer is offline. Try again in 5 min.';
+        const body = { error_code: 'PLATFORM_OFFLINE', errors: { non_field_errors: [message] } };
+
+        const fetch = mockFetchFailure(body, { headers: { 'retry-after': '300' }, status: 429 });
+        // Any JSON object will do: the server refuses the order without a look at it
+        const { stdout } = await runCommand(`${create} --config-file package.json`);
+        const { error } = JSON.parse(stdout) as { error: Record<string, unknown> };
+
+        expect(error).to.include({ code: 'PLATFORM_OFFLINE', message, retry_after_seconds: 300 });
+        expect(fetch.callCount).to.equal(1);
+        expect(process.exitCode).to.equal(4);
     });
 
     it('exits 4 for a failed or cancelled render and still prints its status', async () => {
