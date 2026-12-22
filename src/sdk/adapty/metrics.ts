@@ -179,8 +179,8 @@ export type PredictReason = OpenCode<(typeof predictReasons)[number]>;
 /**
  * What an arm of an A/B test adds to a node of a placement tree: the weight, the 99 % range of
  * revenue per 1,000 viewers, and the P2BB with the reason it is null. A flow placement has them on
- * every variation, with `p_value`; a flow shown alone (no A/B test, no weight) has a null P2BB and
- * a null reason, as it is compared with nothing.
+ * every variation, with `p_value`; a flow shown alone (no A/B test, no weight) has a null P2BB, a
+ * null p-value and both reasons null, as it is compared with nothing.
  */
 type PlacementArm = {
     average_per_1000?: number;

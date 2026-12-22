@@ -560,8 +560,10 @@ describe('flows metrics and placements metrics', () => {
             const lone = allUsers?.items?.[0];
             const flows = audience?.items?.[0]?.items ?? [];
 
-            // A flow shown alone in its audience is compared with nothing: no weight, no P2BB and no code
-            expect(lone).to.include({ probability: null, probability_reason: null, weight: null });
+            // A flow shown alone in its audience is compared with nothing: no weight, no P2BB, no p-value and no code
+            expect(lone).to.include({
+                p_value: null, p_value_reason: null, probability: null, probability_reason: null, weight: null,
+            });
 
             // The flow nobody saw is left out with a 0 range; with 3 flows no flow has a p-value
             const codes = flows.map(flow => [

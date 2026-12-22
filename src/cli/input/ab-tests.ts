@@ -51,7 +51,7 @@ export const metricsNumbersHelp = {
 export const placementArmsHelp = 'In --json, an arm of an A/B test in the tree carries its weight, the 99 % range of revenue per 1,000 viewers '
     + '(low_boundary, average_per_1000, upper_boundary) and probability, the P2BB (the chance, in percent, that the arm is the best by revenue per viewer); '
     + 'the table and --csv show none of these. A flow placement has them on every variation, with p_value (a flow test with exactly two arms); '
-    + 'a flow shown alone, with no weight, has a null P2BB and a null reason: it is compared with nothing. '
+    + 'a flow shown alone, with no weight, has a null P2BB, a null p_value and both reasons null: it is compared with nothing. '
     + 'A paywall placement has them only on a variant of a cross A/B test, with predicted_probability, the P2BB the revenue prediction gives it; '
     + 'an arm of a regular paywall A/B test has only its weight. '
     + 'An empty P2BB is null, never 0, and the code next to it says why (null while the value is a number): '
