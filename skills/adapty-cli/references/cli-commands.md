@@ -803,8 +803,8 @@ adapty flows renders get "$FLOW" "$RENDER" --app "$APP" --wait --timeout 60s --o
   (QUEUE_FULL, RATE_LIMITED, USER_RATE_LIMITED, ORDERS_PAUSED and others); wait retry_after_seconds before one new create.
 - Stop on completed, cancelled or failed. failed and cancelled exit 4. With --wait, timed_out: true means the budget
   ran out (exit 0): read the same ID again. Inspect each platform's status, SDK version, warnings and error.
-  A platform with status technical was already retried by the service: do not order the same config again more than
-  once, change it or tell the user the code and the render ID.
+  A platform with status technical will not finish. PLATFORM_OFFLINE is an outage: keep the config, order again later.
+  Any other code: do not order the same config again more than once, change it or tell the user the code and the render ID.
   --output-dir takes a new or empty folder (exit 2 otherwise) and saves each captured image of a finished render
   as ios.<ext> and android.<ext>. An image that failed to download is listed in missing (exit 4); run get again
   into a new folder. Never order again for a missing image.

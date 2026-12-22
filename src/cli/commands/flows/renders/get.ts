@@ -26,8 +26,9 @@ export default class FlowsRendersGet extends AdaptyCommand {
     static override description = 'Read native screenshots by ID. Exit 4 when the render failed or was cancelled. A wait timeout '
         + 'returns the last status with timed_out and exits 0: resume with the same ID, do not order again. Check each platform '
         + 'even when completed. With --output-dir, save the captured images of a finished render. '
-        + 'A platform with status technical was already retried by the service: do not order the same config again more than '
-        + 'once, change it or tell the user the code and the render ID. Prices, periods and product titles are test data '
+        + 'A platform with status technical will not finish. PLATFORM_OFFLINE is an outage: keep the config, order again later. '
+        + 'Any other code: do not order the same config again more than once, change it or tell the user the code and the '
+        + 'render ID. Prices, periods and product titles are test data '
         + '(random USD prices, every product yearly, no trial or offer): do not judge or report them, and do not change '
         + 'products because of them.';
 
