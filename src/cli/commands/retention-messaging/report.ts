@@ -15,22 +15,13 @@ export default class RetentionMessagingReport extends AdaptyCommand {
     static override summary = 'Report on the retention messages for a period, split by message, product, country and day';
 
     static override description = [
-        'The metrics of the messages, counted as the dashboard counts them, in any combination of the four breakdowns; with no '
-        + '--group-by, one total row. The first day is at most 6 months ago. It prints a table, or the whole report as CSV (--csv) or JSON (--json). It asks no question, '
-        + 'changes no message and sends nothing to Apple.',
-        'shown = retained + churned + pending. retention_rate = retained / (retained + churned), save_rate = saved_users / matured '
-        + '(the shows older than 24 hours), both in percent. A rate with a zero divisor is empty (null in JSON), not 0. '
-        + 'saved_revenue is in USD before the Apple commission and is not rounded: round only a sum.',
-        'Outcomes are as of the request (calculated_at), so the same days can give other numbers later. A show belongs to its UTC '
-        + 'day, to the product of the last show of that day, and to the country of the last purchase before the show, else of the '
-        + 'nearest event of the subscription, else Unknown. The country can be wrong when the subscriber changed the store country. In '
-        + 'sandbox, outcomes can be missing: Adapty imports only production transactions for analytics.',
-        'By message, the report has each message of the mode, realtime texts too, also with no shows (zeros, and no product, '
-        + 'country or date). message_started_at can be later than the first show. promo_offer_id and plan_switch_product_id are '
-        + 'lists in JSON and are joined with ; in CSV.',
-        'Limits: 5 requests in 10 seconds and one running report for an app. When the service is busy, the command waits and tries '
-        + 'again, at most 3 attempts. A report that takes more than 7 seconds is stopped with no data: use a shorter period or '
-        + 'fewer breakdowns.',
+        'The metrics of the messages in any combination of the four breakdowns; with no --group-by, one total row. It prints a '
+        + 'table, or the whole report as CSV (--csv) or JSON (--json); in CSV, promo_offer_id and plan_switch_product_id are joined '
+        + 'with ;. It asks no question, changes no message and sends nothing to Apple.',
+        'When the service is busy with another report, the command waits and tries again, at most 3 attempts. A report that the '
+        + 'service stopped as too long is not repeated.',
+        'How the metrics are counted, the allowed period and the limits: '
+        + 'https://adapty.io/docs/developer-cli-retention-messaging#export-a-message-report',
     ].join('\n\n');
 
     static override examples = [
