@@ -23,8 +23,9 @@ const writeError = (path: string, cause: unknown): CliError =>
 
 export default class FlowsRendersGet extends AdaptyCommand {
     static override args = { ...flowIdArg, ...renderIdArg };
-    static override description = 'Read native screenshots by ID. A wait timeout returns the last status. Resume queued or running '
-        + 'with the same ID. Check each platform even when completed. With --output-dir, save the captured images of a finished render.';
+    static override description = 'Read native screenshots by ID. Exit 4 when the render failed or was cancelled. A wait timeout '
+        + 'returns the last status with timed_out and exits 0: resume with the same ID, do not order again. Check each platform '
+        + 'even when completed. With --output-dir, save the captured images of a finished render.';
 
     static override examples = [
         '<%= config.bin %> flows renders get FLOW_UUID RENDER_ID --app APP_UUID --wait --timeout 1m --output-dir renders/home --json',
@@ -39,7 +40,7 @@ export default class FlowsRendersGet extends AdaptyCommand {
         'wait': Flags.boolean({ description: 'Poll every 3s until completed, failed, cancelled or the deadline' }),
     };
 
-    async run(): Promise<RenderResult & { files?: Saved[]; missing?: Missed[] }> {
+    async run(): Promise<RenderResult & { files?: Saved[]; missing?: Missed[]; timed_out?: boolean }> {
         const { args, flags } = await this.parse(FlowsRendersGet);
         const dir = flags['output-dir'];
         const { renders } = this.adapty.flows;
@@ -103,7 +104,13 @@ export default class FlowsRendersGet extends AdaptyCommand {
             }
         }
 
-        const output = dir === undefined ? result : { ...result, files, missing };
+        const timedOut = flags.wait && !finished;
+
+        const output = {
+            ...result,
+            ...(dir === undefined ? {} : { files, missing }),
+            ...(flags.wait ? { timed_out: timedOut } : {}),
+        };
 
         this.render(output, ({ id, platforms, status }) => [
             `${status} ${id}`,
@@ -113,9 +120,10 @@ export default class FlowsRendersGet extends AdaptyCommand {
             ]),
             ...files.map(file => `${file.path} (${file.media_type}, ${file.bytes} bytes)`),
             ...missing.map(miss => `${miss.platform}: image not saved (${miss.message}). Run get again into a new folder.`),
+            ...timedOut ? [`Timed out while ${status}. Run get again later with the same ID. Do not order a new render.`] : [],
         ].join('\n'));
 
-        if (missing.length > 0) {
+        if (missing.length > 0 || result.status === 'failed' || result.status === 'cancelled') {
             process.exitCode = exitCode.api;
         }
 

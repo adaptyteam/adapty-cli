@@ -104,6 +104,33 @@ describe('flows renders', () => {
         expect((JSON.parse(stdout) as { error: { message: string } }).error.message).not.to.include('Do not order it again');
     });
 
+    it('exits 4 for a failed or cancelled render and still prints its status', async () => {
+        const failed = { error: { code: 'RUNNER_TIMEOUT', message: 'Late' }, image_url: null, sdk_version: null, status: 'technical', warnings: [] };
+
+        for (const status of ['failed', 'cancelled']) {
+            process.exitCode = undefined;
+            routeFetch([{ answers: [{ body: { id: 'signed', platforms: { android: failed, ios: failed }, status } }], method: 'GET', path: /signed\/$/ }]);
+            const { stdout } = await runCommand(`${get} --json`);
+
+            expect((JSON.parse(stdout) as { status: string }).status).to.equal(status);
+            expect(process.exitCode).to.equal(4);
+            sinon.restore();
+        }
+    });
+
+    it('marks a wait that ran out and tells to read the same ID again', async () => {
+        const pending = { error: null, image_url: null, sdk_version: null, status: 'pending', warnings: [] };
+        const body = { id: 'signed', platforms: { android: pending, ios: pending }, status: 'queued' };
+
+        routeFetch([{ answers: [{ body }, { body }], method: 'GET', path: /native-screenshots\/signed\/$/ }]);
+        const json = await runCommand(`${get} --wait --timeout 1s --json`);
+        const text = await runCommand(`${get} --wait --timeout 1s`);
+
+        expect((JSON.parse(json.stdout) as { timed_out: boolean }).timed_out).to.equal(true);
+        expect(text.stdout).to.include('Run get again later with the same ID. Do not order a new render.');
+        expect(process.exitCode).to.equal(undefined);
+    });
+
     it('saves nothing while the render is still queued', async () => {
         const dir = await mkdtemp(join(tmpdir(), 'adapty-renders-'));
         const pending = { error: null, image_url: null, sdk_version: null, status: 'pending', warnings: [] };

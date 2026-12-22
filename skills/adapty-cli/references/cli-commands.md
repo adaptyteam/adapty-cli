@@ -782,7 +782,8 @@ adapty flows renders create "$FLOW" --app "$APP" --screen "$SCREEN" --json
 adapty flows renders get "$FLOW" "$RENDER" --app "$APP" --wait --timeout 60s --output-dir "renders/$SCREEN-1" --json
 ```
 
-- Check queue.blocked, platforms and estimate.total_seconds. Null means unknown. Capacity reserves no slot.
+- Check queue.blocked, orders.accepting, platforms and estimate.total_seconds. Null means unknown. Capacity reserves
+  no slot. Agent orders wait in their own queue, apart from the Builder.
 - 403 flow_native_screenshots_disabled (exit 3): native screenshots are off for this account; nothing to retry.
   create needs edit rights (403 edit_rights_required for a viewer). 503 flow_lab_not_configured or
   flow_native_screenshot_transformer_unavailable on create ordered nothing: you may try again later.
@@ -790,8 +791,10 @@ adapty flows renders get "$FLOW" "$RENDER" --app "$APP" --wait --timeout 60s --o
   Use --config-file PATH or --config-file - for a full unsaved config or the config get envelope. --locale is optional.
 - Position is a snapshot at submission. On queued or running, read the same ID again. Never loop on create.
   For several screens, create each order first, then wait for each ID. Limit: 10 orders per minute per account.
-  If the POST loses its response, the order may exist. Respect Retry-After on 429.
-- Stop on completed, cancelled or failed. Inspect each platform's status, SDK version, warnings and error.
+  If the POST loses its response, the order may exist. A 429 ordered nothing: its message says which limit
+  (QUEUE_FULL, RATE_LIMITED, USER_RATE_LIMITED, ORDERS_PAUSED and others); wait retry_after_seconds before one new create.
+- Stop on completed, cancelled or failed. failed and cancelled exit 4. With --wait, timed_out: true means the budget
+  ran out (exit 0): read the same ID again. Inspect each platform's status, SDK version, warnings and error.
   --output-dir takes a new or empty folder (exit 2 otherwise) and saves each captured image of a finished render
   as ios.<ext> and android.<ext>. An image that failed to download is listed in missing (exit 4); run get again
   into a new folder. Never order again for a missing image.

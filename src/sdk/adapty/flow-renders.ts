@@ -11,6 +11,8 @@ type Notice = { code: string; message: string };
 
 export type RenderCapacity = {
     estimate: { run_seconds: number | null; total_seconds: number | null; wait_seconds: number | null };
+    /** Whether the queue of agent orders takes a new one now, and the code it would refuse one with. */
+    orders?: { accepting: boolean | null; code: string | null };
     platforms: Record<RenderPlatform, { available: boolean | null }>;
     queue: { blocked: boolean | null; queued: number | null; running: number | null };
 };
