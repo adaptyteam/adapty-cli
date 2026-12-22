@@ -655,6 +655,26 @@ describe('flows answers', () => {
             ].join('\n'));
         });
 
+        it('says when answer collection is off, with and without questions in the version', async () => {
+            const off = { ...REPORT.data, collect_answers: false };
+            const untracked = { ...planReport, tracked: false, untracked_reason: 'flow_collection_off' };
+
+            fetchStub = mockFetch([
+                { data: { ...off, questions: [], screens: [] }, meta: null },
+                { data: { ...off, questions: [untracked] }, meta: null },
+            ]);
+
+            const none = (await runCommand(GET)).stdout.split('\n');
+            const listed = (await runCommand(GET)).stdout.split('\n');
+
+            const note = 'Answers are not collected in this version: set analytics.collectAnswers to true in the draft '
+                + '(`flows draft update`) and publish; counting starts with the next published version.';
+
+            expect(none.slice(1)).to.deep.equal(['Entered 4', note, '', 'No questions.', '']);
+            expect(listed.slice(1, 4)).to.deep.equal(['Entered 4', note, '']);
+            expect(listed[5]).to.equal('Not counted: flow collection off');
+        });
+
         it('gives the catalog hint in --json too when two keys are refused under base_error', async () => {
             fetchStub = routedFetch({
                 '/answers/': () => refusal({
@@ -730,7 +750,9 @@ describe('flows answers', () => {
         it('prints what each segment bought and its users at each step, the answers named as the catalog names them', async () => {
             fetchStub = routedFetch({ '/answers/catalog/': () => json(CATALOG), '/screen-funnel/': () => json(SPLIT_FUNNEL) });
 
-            const { stdout } = await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`);
+            const { stderr, stdout } = await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`);
+
+            expect(stderr).to.equal('');
 
             expect(stdout).to.equal([
                 'Flow version 3 (published) · 2026-11-01 to 2026-11-30 · purchase date',
@@ -756,11 +778,32 @@ describe('flows answers', () => {
             expect(catalogRead?.url.search).to.equal('');
         });
 
-        it('labels the segments with the answer values when the catalog cannot be read', async () => {
+        const TITLES_UNREAD = 'Note: the answer titles could not be read (`flows answers catalog` failed), '
+            + 'so the table shows the answer ids.\n';
+
+        it('prints no note under --json, nor when the funnel itself is refused', async () => {
             fetchStub = routedFetch({ '/screen-funnel/': () => json(SPLIT_FUNNEL) });
 
-            const { stdout } = await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`);
+            const asJson = await runCommand(`${FUNNEL} --split-by-answer ${GOAL} --json`);
 
+            expect(asJson.stderr).to.equal('');
+            expect(JSON.parse(asJson.stdout)).to.deep.equal(SPLIT_FUNNEL);
+
+            restoreFetch(fetchStub);
+            fetchStub = routedFetch({});
+
+            const refused = await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`);
+
+            expect(refused.error?.oclif?.exit).to.equal(exitCode.api);
+            expect(refused.stderr).to.not.contain('answer titles');
+        });
+
+        it('labels the segments with the answer values and says so on stderr when the catalog cannot be read', async () => {
+            fetchStub = routedFetch({ '/screen-funnel/': () => json(SPLIT_FUNNEL) });
+
+            const { stderr, stdout } = await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`);
+
+            expect(stderr).to.equal(TITLES_UNREAD);
             expect(stdout).to.contain(`Split by the answer to: ${GOAL}\n`);
             expect(stdout).to.contain('lose_weight       6        16.67%         0%  1.67     9.99');
             expect(stdout).to.match(/^ +All users +lose_weight +sleep_better +No answer$/m);

@@ -380,6 +380,10 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-t
   (`profile_fact_not_groupable`): the text names the flag and the key the server refused, read from the `errors` keys
   (`fact_filters.<i>.fact_key` is the i-th distinct key of the `--answer` flags, from 0; `group_by_fact` the split). With two or more
   refused keys the code is `base_error`: read `errors` in `--json`, never only `error_code`.
+- **Rate limits.** The answers and funnel routes take 25 calls per 10 seconds per app and route; a throttled call exits
+  4 (`throttled`). Run the calls one after another, and do not put them in a retry loop: wait the seconds the text
+  names, then run the command once more. When `flows funnel get --split-by-answer` cannot read the catalog, its table
+  shows the answer ids instead of the titles, with a note on stderr.
 
 ## Flow version history
 

@@ -63,6 +63,9 @@ const TOGGLE_LABELS: Readonly<Record<string, string>> = { false: 'Off', true: 'O
 export const answerLabel = (questionType: string | undefined, value: string, title?: null | string): string =>
     (questionType === 'toggle' ? TOGGLE_LABELS[value] : undefined) ?? title ?? value;
 
+const COLLECTION_OFF = 'Answers are not collected in this version: set analytics.collectAnswers to true in the draft '
+    + '(`flows draft update`) and publish; counting starts with the next published version.';
+
 // Catalog
 
 /** What `--answer <fact_key>=…` takes for this question. */
@@ -91,8 +94,7 @@ export const renderAnswersCatalog = ({ data }: FlowAnswersCatalogAnswer, version
     const lines = [`${versionLine(data.version, versionGiven)} · answer collection ${collect}`, ''];
 
     if (data.collect_answers !== true) {
-        lines.push('Answers are not collected in this version: set analytics.collectAnswers to true in the draft '
-            + '(`flows draft update`) and publish; counting starts with the next published version.', '');
+        lines.push(COLLECTION_OFF, '');
     }
 
     if (!data.has_catalog) {
@@ -230,6 +232,10 @@ export const renderAnswersReport = ({ data }: FlowAnswersAnswer, context: Answer
     lines.push(data.baseline === null
         ? `Entered ${data.entered}`
         : `Entered ${data.entered} with the answers asked for, of ${data.baseline.entered} users`);
+
+    if (data.collect_answers !== true) {
+        lines.push(COLLECTION_OFF);
+    }
 
     if (!data.has_catalog) {
         lines.push('This version has no catalog of questions: the answered questions are listed under their ids.');

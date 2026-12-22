@@ -122,6 +122,20 @@ Exit 4 with the server's text, the refused part named as the flag you typed:
 - The period, filters and version fail as for the funnel: no published version and no `--flow-version-id` (400), an
   unknown flow or a version of another flow (404).
 
+## Rate limits
+
+The answers and funnel routes have the limits of the analytics routes: 25 calls per 10 seconds per app and route. A
+throttled call exits 4 (code `throttled`; the text says in how many seconds to call again, `retry_after_seconds` in
+`--json` when the server sends it). Run the calls one after another, not in parallel, and do not put them in a retry
+loop: wait the time it names, then run the command once more. `flows answers get` and `flows funnel get` are never
+sent again by the CLI; `flows answers catalog` is tried up to 3 times before it fails.
+
+The table of `flows funnel get --split-by-answer` also reads the catalog, for the answer titles. When that read fails
+(throttled, or any other error), the command still prints the funnel and exits 0: the table shows the answer ids and
+a note on stderr says so. With `--json` the catalog is not read.
+
+## Output formats
+
 `--csv` of `flows funnel get` is the server's file of the whole funnel and does not go with `--split-by-answer`
 (exit 2). `--csv` of `flows answers get` is built by the CLI and has every field of the answer: a `total` row
 (`entered` and the version: `flow_id`, `flow_version_id`, `version`, `has_catalog`, `collect_answers`), a `question` row

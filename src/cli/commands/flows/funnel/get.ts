@@ -17,6 +17,11 @@ import { renderFlowFunnel } from '../../../views/flow-funnel.js';
 
 import type { AnalyticsFilter, CatalogQuestion, FlowFunnelAnswer, FlowFunnelInput } from '../../../../sdk/adapty/index.js';
 
+const TITLES_UNREAD = 'Note: the answer titles could not be read (`flows answers catalog` failed), so the table shows the answer ids.';
+
+/** The split question of the catalog; `unread` when the catalog was asked for and could not be read. */
+type SplitTitles = { question?: CatalogQuestion | undefined; unread: boolean };
+
 export default class FlowsFunnelGet extends AdaptyCommand {
     static override args = { ...flowIdArg };
     static override description = 'Show on which screen the users of a flow leave it: the funnel of one flow version, '
@@ -81,38 +86,40 @@ export default class FlowsFunnelGet extends AdaptyCommand {
         }
 
         // The segment labels are the catalog's option titles: read at once, and only for the table. A catalog that
-        // cannot be read leaves the answer values as the labels
-        const [answer, splitQuestion] = await Promise.all([
+        // cannot be read leaves the answer values as the labels, and a note on stderr says so
+        const [answer, titles] = await Promise.all([
             this.adapty.flows.funnel.get(flags.app, args.flow_id, input).catch(explain),
-            this.splitQuestion(flags.app, args.flow_id, input),
+            this.splitTitles(flags.app, args.flow_id, input),
         ]);
+
+        if (titles.unread) {
+            this.logToStderr(TITLES_UNREAD);
+        }
 
         this.render(answer, value => renderFlowFunnel(value, {
             dateFrom: input.dateFrom,
             dateTo: input.dateTo,
             dateType: input.dateType,
-            splitQuestion,
+            splitQuestion: titles.question,
             versionGiven: input.flowVersionId !== undefined,
         }));
 
         return answer;
     }
 
-    private async splitQuestion(
-        appId: string,
-        flowId: string,
-        input: FlowFunnelInput,
-    ): Promise<CatalogQuestion | undefined> {
+    private async splitTitles(appId: string, flowId: string, input: FlowFunnelInput): Promise<SplitTitles> {
         if (input.splitByAnswer === undefined || this.jsonEnabled()) {
-            return undefined;
+            return { unread: false };
         }
 
         try {
             const { data } = await this.adapty.flows.answers.catalog(appId, flowId, input.flowVersionId);
 
-            return data.questions.find(question => question.fact_key === input.splitByAnswer);
+            const question = data.questions.find(item => item.fact_key === input.splitByAnswer);
+
+            return { question, unread: false };
         } catch {
-            return undefined;
+            return { unread: true };
         }
     }
 }
