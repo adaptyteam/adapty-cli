@@ -1,6 +1,6 @@
 import { pageQuery } from './pagination.js';
 
-import type { AbTestState, AbTestType } from './ab-tests/model.js';
+import type { AbTestState, AbTestType } from './ab-tests/index.js';
 import type { PageParams } from './pagination.js';
 import type { QueryParams } from '../core/http/index.js';
 

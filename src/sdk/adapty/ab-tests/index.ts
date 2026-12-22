@@ -18,6 +18,7 @@ export type {
 export type {
     AbTestDetail,
     AbTestPlacement,
+    AbTestState,
     AbTestSummary,
     AbTestType,
     FlowArmView,
