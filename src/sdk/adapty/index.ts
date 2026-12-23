@@ -158,6 +158,7 @@ export type {
 export type { Deletion } from './deletion.js';
 export type { FallbackInput, FallbackPlatform, FallbacksApi } from './fallbacks.js';
 export type { FeedbackApi, SendFeedbackInput, Sentiment } from './feedback/index.js';
+export type { RenderCapacity, RenderOrder, RenderPlatform, RenderResult } from './flow-renders.js';
 export type { FlowFunnelAnswer, FlowFunnelScreen, FlowFunnelStep } from './flow-funnel.js';
 export type {
     Flow,
@@ -437,7 +438,7 @@ export const createAdapty = (options: AdaptyOptions = {}): Adapty => {
         crossAbTests: crossAbTests(http),
         fallbacks: fallbacks(http),
         feedback: feedback(http),
-        flows: flows(http),
+        flows: flows(http, options.clock ?? systemClock),
         fonts: fonts(http),
         hypotheses: hypotheses(http),
         // The clock is a dependency here too, not only in the transport: `waitFor` sleeps

@@ -135,6 +135,9 @@
       "flows:metrics": {
         "description": "Metrics of flows: lifetime rows, the metrics tree of one flow and its filter values"
       },
+      "flows:renders": {
+        "description": "Check capacity, order and inspect native iOS and Android screenshots without publishing"
+      },
       "flows:versions": {
         "description": "The version history of a flow: list, view, name and restore versions, and open one on a test device"
       },
