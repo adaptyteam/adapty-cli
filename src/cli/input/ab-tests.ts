@@ -1,7 +1,10 @@
 import { Args, Flags } from '@oclif/core';
 
-import { abTestStates, abTestTypes, stopContent } from '../../sdk/adapty/index.js';
+import {
+    abTestStates, abTestTypes, predictReasons, probabilityReasons, pValueReasons, stopContent,
+} from '../../sdk/adapty/index.js';
 import { usageError } from '../errors.js';
+import { glossary, P_VALUE_REASON_TEXTS, PREDICT_REASON_TEXTS, PROBABILITY_REASON_TEXTS } from '../views/ab-tests/reasons.js';
 
 import { pageParams, paginationFlags } from './pagination.js';
 import { uuidParser } from './uuid.js';
@@ -21,13 +24,20 @@ const contentParser = idParser('content', 'Run `adapty paywalls list --app <app>
 /** What the numbers of the A/B metrics mean, in the help of the commands that print them. */
 export const metricsNumbersHelp = {
     notComputed: 'P2BB is the chance, in percent, that an arm is the best by revenue per viewer. '
-        + 'When it is not computed it is empty (null in --json) on every arm, and so is the p-value, for any one of three reasons: '
-        + 'fewer than two arms have viewers (a lone arm, as in a period or a filter where only one arm has rows, an arm with no viewers '
-        + 'next to one with viewers, or no views on any arm); an arm has more payers than viewers (purchases counted while the view was never logged); '
-        + 'or the model gave no number. The revenue per 1,000 viewers and its range stay. '
-        + 'In a period this holds for each period on its own. '
+        + 'When the arms are not compared it is empty (null in --json) on every arm, and so is the p-value, for any one of three reasons: '
+        + 'fewer than two arms have viewers (a lone arm, as in a period or a filter where only one arm has rows, or no views on any arm); '
+        + 'an arm has more payers than viewers (purchases counted while the view was never logged); or the model gave no number. '
+        + 'The revenue per 1,000 viewers and its range stay. '
+        + 'Otherwise only an arm without viewers has an empty P2BB (never 0): it is left out and its range is 0 / 0 / 0, '
+        + 'while the other arms are compared among themselves (such a test has three or more arms, so no arm has a p-value). '
+        + 'In a period all of this holds for each period on its own: an arm of a flow test with no views in that period, '
+        + 'or of a paywall test with no views from the start of the window to the end of that period, is empty there, not 0. '
         + 'P2BB 0 on one arm beside an arm above 0 is a real 0. '
-        + 'The same P2BB on every arm with no purchase on any arm is no result: there is nothing to tell apart. ',
+        + 'The same P2BB on every arm with viewers, with no purchase on any arm, is no result: there is nothing to tell apart. '
+        + 'Why a value is empty is a code next to it, probability_reason and p_value_reason (null when the value is there), '
+        + 'in --json and --csv; the table marks the empty cell (— [1]) and explains each mark under the table. '
+        + `P2BB: ${probabilityReasons.join(', ')}; p-value: ${pValueReasons.join(', ')}. `
+        + 'A code this version does not know reads as not computed. ',
     range: 'The range is the 99 % range of revenue per 1,000 unique viewers (low / mean / high). Revenue is net of refunds, '
         + 'so the mean is below 0 where refunds outweigh purchases. The range is always ordered and holds the mean: '
         + 'with 50 payers (users of the arm whose net revenue is at least 0.01 USD) or more it is the model\'s range, stretched to the mean '
@@ -37,6 +47,22 @@ export const metricsNumbersHelp = {
     pValue: 'The p-value exists only for a flow test with exactly two arms; it is empty (null in --json) when it is not computed '
         + 'or with three or more arms.',
 };
+
+/**
+ * What the arms of an A/B test carry in a placement tree, for the help of `placements metrics get`:
+ * the table and `--csv` show none of it, so the help names every code with its meaning.
+ */
+export const placementArmsHelp = 'In --json, an arm of an A/B test in the tree carries its weight, the 99 % range of revenue per 1,000 viewers '
+    + '(low_boundary, average_per_1000, upper_boundary) and probability, the P2BB (the chance, in percent, that the arm is the best by revenue per viewer); '
+    + 'the table and --csv show none of these. A flow placement has them on every variation, with p_value (a flow test with exactly two arms); '
+    + 'a flow shown alone, with no weight, has a null P2BB, a null p_value and both reasons null: it is compared with nothing. '
+    + 'A paywall placement has them only on a variant of a cross A/B test, with predicted_probability, the P2BB the revenue prediction gives it; '
+    + 'an arm of a regular paywall A/B test has only its weight. '
+    + 'An empty P2BB is null, never 0, and the code next to it says why (null while the value is a number): '
+    + `probability_reason: ${glossary(probabilityReasons, PROBABILITY_REASON_TEXTS)}; `
+    + `p_value_reason: ${glossary(pValueReasons, P_VALUE_REASON_TEXTS)}; `
+    + `predicted_probability_reason: ${glossary(predictReasons, PREDICT_REASON_TEXTS)}. `
+    + 'A code not named here means the value is not computed.';
 
 export const abTestIdArg = {
     ab_test_id: Args.string({

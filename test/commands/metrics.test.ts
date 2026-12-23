@@ -5,9 +5,10 @@ import { runCommand } from '@oclif/test';
 import { expect } from 'chai';
 
 import { exitCode } from '../../src/cli/errors.js';
+import { predictReasons, probabilityReasons, pValueReasons } from '../../src/sdk/adapty/index.js';
 import { mockFetch, mockFetchFailure, restoreFetch, TEST_APP_ID } from '../helpers/mock-fetch.js';
 
-import type { FilterValueNode, FilterValues, MetricsNode, PaywallMetricsTree } from '../../src/sdk/adapty/index.js';
+import type { FilterValueNode, FilterValues, MetricsNode, PaywallMetricsNode, PaywallMetricsTree } from '../../src/sdk/adapty/index.js';
 import type * as sinon from 'sinon';
 
 const BASE = 'https://api-admin.adapty.io/api/v1/developer';
@@ -19,6 +20,9 @@ const PAYWALL_ID = '4f4a1c3c-7a4a-4dbe-b1bc-6d6dab7a5f55';
 const OTHER_PAYWALL_ID = '5a5b2d4d-8b5b-4ecf-82cd-7e7ebc8b6a66';
 
 /** The 27 metrics in the order the server sends them: what a CSV header must say, written out on purpose. */
+/** Every code of an empty P2BB, p-value and predicted P2BB: none of them may reach a placement table or CSV. */
+const REASON_CODES = [...probabilityReasons, ...pValueReasons, ...predictReasons];
+
 const METRICS = [
     'views', 'unique_profiles_views', 'total_completions', 'total_uniq_completions', 'from_start_conversion',
     'revenue', 'proceeds', 'net_revenue', 'purchases', 'trials', 'unique_subscribers', 'unique_paid_subscribers',
@@ -550,6 +554,52 @@ describe('flows metrics and placements metrics', () => {
             expect(lines.some(line => line.startsWith(`${screen} > Yearly Premium,product,Yearly Premium,`))).to.equal(true);
         });
 
+        it('a flow A/B test of 3 flows, one never shown: --json has each P2BB and p-value code, a flow shown alone has none, the table and --csv show no code', async () => {
+            const answer = JSON.parse(await readFile(join(import.meta.dirname, '..', 'fixtures', 'placement-flow-metrics-ab-test.json'), 'utf8')) as { data: MetricsNode };
+            const [allUsers, audience] = answer.data.items ?? [];
+            const lone = allUsers?.items?.[0];
+            const flows = audience?.items?.[0]?.items ?? [];
+
+            // A flow shown alone in its audience is compared with nothing: no weight, no P2BB, no p-value and no code
+            expect(lone).to.include({
+                p_value: null, p_value_reason: null, probability: null, probability_reason: null, weight: null,
+            });
+
+            // The flow nobody saw is left out with a 0 range; with 3 flows no flow has a p-value
+            const codes = flows.map(flow => [
+                flow.title, flow.probability, flow.probability_reason, flow.p_value, flow.p_value_reason,
+            ]);
+
+            expect(codes).to.deep.equal([
+                ['Flow B', 58.87, null, null, 'more_than_two_arms'],
+                ['Flow C', null, 'arm_without_views', null, 'more_than_two_arms'],
+                ['Flow D', 41.13, null, null, 'more_than_two_arms'],
+            ]);
+
+            expect(flows[1]).to.include({ average_per_1000: 0, low_boundary: 0, upper_boundary: 0 });
+
+            fetchStub = mockFetch([answer, answer, answer]);
+
+            const command = `${PLACEMENT_GET_BARE} --based-on audience --group-by country --granularity day --depth 4`;
+            const table = await runCommand(command);
+
+            expect(table.stdout).to.contain([
+                '    A/B test B         views 5  purchases 3  trials 0  revenue 29.70',
+                '      Flow B           views 3  purchases 2  trials 0  revenue 19.80',
+            ].join('\n'));
+
+            const csv = await runCommand(`${command} --csv`);
+
+            for (const code of REASON_CODES) {
+                expect(table.stdout, code).to.not.contain(code);
+                expect(csv.stdout, code).to.not.contain(code);
+            }
+
+            const json = await runCommand(`${command} --json`);
+
+            expect(JSON.parse(json.stdout)).to.deep.equal(answer);
+        });
+
         it('prints the tree like a flow tree, and --csv gives its rows', async () => {
             fetchStub = mockFetch([PLACEMENT_TREE]);
 
@@ -787,6 +837,14 @@ const PAYWALL_COLUMNS = [
     'conversion_rate_trials_by_users',
 ];
 
+/** The same 20 numbers in a paywall placement tree, in the order that route sends them. */
+const PAYWALL_PLACEMENT_COLUMNS = [
+    'revenue', 'proceeds', 'net_revenue', 'purchases', 'trials', 'trials_cancelled', 'refunds', 'unique_subscribers',
+    'unique_paid_subscribers', 'arppu', 'arpas', 'apppu', 'appas', 'conversion_rate_refunds', 'views',
+    'unique_profiles_views', 'conversion_rate_purchases', 'conversion_rate_trials', 'conversion_rate_purchases_by_users',
+    'conversion_rate_trials_by_users',
+];
+
 const fixture = async <T>(name: string): Promise<T> =>
     JSON.parse(await readFile(join(import.meta.dirname, '..', 'fixtures', name), 'utf8')) as T;
 
@@ -794,11 +852,15 @@ describe('paywalls metrics and paywall placements metrics', () => {
     let fetchStub: sinon.SinonStub | undefined;
     let byPlacement: PaywallMetricsTree;
     let placementByAudience: PaywallMetricsTree;
+    let trialsActive: PaywallMetricsTree;
 
     before(async () => {
         // Real dashboard answers in the form of the Developer API: the Total row is the root, the other rows its items
         byPlacement = await fixture('paywall-metrics-by-placement.json');
+        // A placement with a regular A/B test on one audience and a cross test of 3 variants on All Users
         placementByAudience = await fixture('placement-paywall-metrics-by-audience.json');
+        // A cross test whose trials are mostly still active: no predicted P2BB on any variant
+        trialsActive = await fixture('placement-paywall-metrics-trials-active.json');
     });
 
     beforeEach(() => {
@@ -815,7 +877,7 @@ describe('paywalls metrics and paywall placements metrics', () => {
     const PAYWALL_GET_BARE = `paywalls metrics get ${PAYWALL_ID} --app ${TEST_APP_ID}`;
     const PAYWALL_GET = `${PAYWALL_GET_BARE} --date-from 2015-01-01 --date-to 2026-10-27 --date-type purchase_date --based-on placement`;
     const PLACEMENT_GET_BARE = `placements metrics get ${PLACEMENT_ID} --app ${TEST_APP_ID} --type paywall`;
-    const PLACEMENT_GET = `${PLACEMENT_GET_BARE} --date-from 2015-01-01 --date-to 2026-10-27 --date-type purchase_date --based-on audience`;
+    const PLACEMENT_GET = `${PLACEMENT_GET_BARE} --date-from 2026-12-19 --date-to 2026-12-21 --date-type purchase_date --based-on audience`;
     const url = (call: Call): string => call.url.origin + call.url.pathname;
 
     describe('paywalls metrics get', () => {
@@ -970,7 +1032,7 @@ describe('paywalls metrics and paywall placements metrics', () => {
             expect(call.body).to.deep.equal({
                 based_on: 'audience',
                 date_type: 'purchase_date',
-                filters: { date: ['2015-01-01', '2026-10-27'] },
+                filters: { date: ['2026-12-19', '2026-12-21'] },
                 period_unit: 'month',
                 segmentation_by: 'product',
             });
@@ -982,16 +1044,18 @@ describe('paywalls metrics and paywall placements metrics', () => {
             const shallow = await runCommand(PLACEMENT_GET);
 
             expect(shallow.stdout).to.equal([
-                'Total            views 4005  purchases 126  trials 0  revenue 1253.07',
-                '  Audience 6636  views 4000  purchases 126  trials 0  revenue 1253.07',
-                '    2015-01-01   views    0  purchases   0  trials 0  revenue    0.00',
+                'Total           views 9  purchases 6  trials 0  revenue 59.40',
+                '  Audience A    views 4  purchases 3  trials 0  revenue 29.70',
+                '    2026-12-19  views 4  purchases 3  trials 0  revenue 29.70',
+                '  All Users     views 5  purchases 3  trials 0  revenue 29.70',
+                '    2026-12-19  views 5  purchases 3  trials 0  revenue 29.70',
                 '',
             ].join('\n'));
 
             const deep = await runCommand(`${PLACEMENT_GET} --depth 6`);
 
             // a content paywall node has the title of its paywall, never an empty name
-            expect(deep.stdout).to.contain('    Video Paywall');
+            expect(deep.stdout).to.contain('\n    Paywall A ');
             expect(deep.stdout).to.not.contain('—  ');
         });
 
@@ -1001,9 +1065,11 @@ describe('paywalls metrics and paywall placements metrics', () => {
             const { stdout } = await runCommand(`${PLACEMENT_GET} --csv`);
             const lines = stdout.trimEnd().split('\n');
 
-            expect(lines[0]).to.equal(`path,level,title,${PAYWALL_COLUMNS.join(',')}`);
-            expect(lines[1]?.startsWith('Total,root,Total,1253.0700000000004,')).to.equal(true);
-            expect(lines.slice(2).every(line => /^[^,]+,,/.test(line))).to.equal(true);
+            expect(lines[0]).to.equal(`path,level,title,${PAYWALL_PLACEMENT_COLUMNS.join(',')}`);
+            expect(lines[1]?.startsWith('Total,root,Total,59.4,')).to.equal(true);
+            // the path cell is quoted when a title has a comma (a store product title does)
+            expect(lines.slice(2).every(line => /^(?:"(?:[^"]|"")*"|[^,"]+),,/.test(line))).to.equal(true);
+            expect(lines.some(line => line.startsWith('"Total > Audience A > A/B test A > Paywall A > Store: app_store, ID: monthly.premium.999",,'))).to.equal(true);
         });
 
         it('splits by paywall, and the server refusal of a flow placement or a missing date is the error (exit 4)', async () => {
@@ -1039,6 +1105,100 @@ describe('paywalls metrics and paywall placements metrics', () => {
             expect(error?.oclif?.exit).to.equal(exitCode.usage);
             expect(error?.message).to.contain('Missing required flag based-on');
             expect(fetchStub.callCount).to.equal(0);
+        });
+
+        it('a cross variant has its P2BB and predicted P2BB, each with a code when empty, a regular arm only its weight: --json keeps them, the table and --csv show none', async () => {
+            const arms = (tree: PaywallMetricsTree, type: string): PaywallMetricsNode[] => {
+                const found: PaywallMetricsNode[] = [];
+
+                const visit = (node: PaywallMetricsNode): void => {
+                    if (node.content_type === type) {
+                        found.push(...node.items ?? []);
+                    }
+
+                    for (const child of node.items ?? []) {
+                        visit(child);
+                    }
+                };
+
+                visit(tree.data);
+
+                return found;
+            };
+
+            const cross = arms(placementByAudience, 'cross_ab_test');
+            const regular = arms(placementByAudience, 'ab_test');
+
+            expect(cross).to.have.length(3);
+            expect(regular).to.have.length(2);
+
+            // The variant nobody saw is left out; the two others are compared
+            expect(cross.map(arm => [arm.probability, arm.probability_reason])).to.deep.equal([
+                [58.87, null],
+                [41.13, null],
+                [null, 'arm_without_views'],
+            ]);
+
+            // The model answered but does not call the prediction certain: no predicted P2BB on any variant
+            expect(cross.map(arm => [arm.predicted_probability, arm.predicted_probability_reason])).to.deep.equal([
+                [null, 'not_certain'],
+                [null, 'not_certain'],
+                [null, 'not_certain'],
+            ]);
+
+            for (const arm of regular) {
+                expect(arm, arm.title ?? undefined).to.include.keys('weight');
+                expect(arm, arm.title ?? undefined).to.not.have.any.keys('probability', 'probability_reason', 'predicted_probability', 'predicted_probability_reason');
+            }
+
+            fetchStub = mockFetch([placementByAudience, placementByAudience, placementByAudience]);
+
+            const table = await runCommand(`${PLACEMENT_GET} --depth 6`);
+            const csv = await runCommand(`${PLACEMENT_GET} --csv`);
+            const json = await runCommand(`${PLACEMENT_GET} --json`);
+
+            for (const code of REASON_CODES) {
+                expect(table.stdout, code).to.not.contain(code);
+                expect(csv.stdout, code).to.not.contain(code);
+            }
+
+            expect(JSON.parse(json.stdout)).to.deep.equal(placementByAudience);
+        });
+
+        it('a cross test whose trials are still active: every variant has an empty predicted P2BB with trials_active, the table shows the numbers only', async () => {
+            const variants = trialsActive.data.items?.[0]?.items?.find(node => node.content_type === 'cross_ab_test')?.items ?? [];
+
+            const codes = variants.map(arm => [
+                arm.probability_reason, arm.predicted_probability, arm.predicted_probability_reason,
+            ]);
+
+            expect(codes).to.deep.equal([
+                [null, null, 'trials_active'],
+                [null, null, 'trials_active'],
+                ['arm_without_views', null, 'trials_active'],
+            ]);
+
+            fetchStub = mockFetch([trialsActive, trialsActive]);
+
+            const { stdout } = await runCommand(`${PLACEMENT_GET} --depth 4`);
+
+            expect(stdout).to.contain('      Variant F           views 0  purchases 0  trials 0  revenue  0.00');
+            expect(stdout).to.not.contain('trials_active');
+
+            const json = await runCommand(`${PLACEMENT_GET} --json`);
+
+            expect(JSON.parse(json.stdout)).to.deep.equal(trialsActive);
+        });
+
+        it('the help names every code of an empty P2BB, p-value and predicted P2BB, with what it means', async () => {
+            const { stdout } = await runCommand('placements metrics get --help');
+            const help = stdout.replaceAll(/\s+/g, ' ');
+
+            for (const code of [...probabilityReasons, ...pValueReasons, ...predictReasons]) {
+                expect(help, code).to.match(new RegExp(`${code} \\([a-z]`));
+            }
+
+            expect(help).to.contain('an arm of a regular paywall A/B test has only its weight');
         });
     });
 

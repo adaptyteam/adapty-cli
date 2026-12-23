@@ -73,7 +73,7 @@ export { productPeriods, productStores } from './products/index.js';
 export { appStorePreferences, customPreferences, playStorePreferences, refundStores } from './refund-saver/index.js';
 export { developerErrorParser } from './errors.js';
 export { sentiments } from './feedback/index.js';
-export { validateMetricsInput } from './metrics.js';
+export { predictReasons, probabilityReasons, pValueReasons, validateMetricsInput } from './metrics.js';
 export { NO_ANSWER, toFactFilters } from './flow-funnel.js';
 export {
     addLayoutRequest,
@@ -256,6 +256,9 @@ export type {
     PaywallMetricsRows,
     PaywallMetricsTree,
     PlacementMetricsRows,
+    PredictReason,
+    ProbabilityReason,
+    PValueReason,
 } from './metrics.js';
 export type {
     Action,

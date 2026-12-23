@@ -135,12 +135,70 @@ type MetricName
 /** The same 27 numbers on every node and every row; "no data" is 0, never null. */
 export type Metrics = Record<MetricName, number>;
 
+/**
+ * Why `probability` (P2BB) is null on an arm of an A/B test. The server may add codes: a client
+ * takes any other string as "not computed", so the type stays open.
+ */
+export const probabilityReasons = [
+    'no_views',
+    'one_viewed_arm',
+    'arm_without_views',
+    'payers_exceed_viewers',
+    'other_arm_payers_exceed_viewers',
+    'calculation_failed',
+] as const;
+
+/** Why `p_value` is null on an arm; open like `ProbabilityReason`. */
+export const pValueReasons = [
+    'not_compared',
+    'more_than_two_arms',
+    'no_conversion_rate',
+    'same_extreme_rate',
+] as const;
+
+/**
+ * Why `predicted_probability` (the P2BB the revenue prediction gives) is null on a variant of a
+ * paywall cross A/B test; open like `ProbabilityReason`.
+ */
+export const predictReasons = [
+    'nothing_to_compare',
+    'trials_active',
+    'no_purchases',
+    'unavailable',
+    'not_certain',
+    'arm_without_purchases',
+] as const;
+
+// `string & {}` keeps the known codes in the editor and still takes a code added on the server
+type OpenCode<Known extends string> = Known | (string & {});
+
+export type ProbabilityReason = OpenCode<(typeof probabilityReasons)[number]>;
+export type PValueReason = OpenCode<(typeof pValueReasons)[number]>;
+export type PredictReason = OpenCode<(typeof predictReasons)[number]>;
+
+/**
+ * What an arm of an A/B test adds to a node of a placement tree: the weight, the 99 % range of
+ * revenue per 1,000 viewers, and the P2BB with the reason it is null. A flow placement has them on
+ * every variation, with `p_value`; a flow shown alone (no A/B test, no weight) has a null P2BB, a
+ * null p-value and both reasons null, as it is compared with nothing.
+ */
+type PlacementArm = {
+    average_per_1000?: number;
+    low_boundary?: number;
+    probability?: null | number;
+    probability_reason?: null | ProbabilityReason;
+    upper_boundary?: number;
+    weight?: null | number;
+};
+
 /** One node of a tree, whatever its kind: the root, a split, a period point, a screen, a product. */
-export type MetricsNode = Metrics & {
+export type MetricsNode = Metrics & PlacementArm & {
     /** Child nodes of the next level. */
     items?: MetricsNode[];
     /** Absent on the root of a flow tree. */
     level?: string;
+    p_value?: null | number;
+    p_value_reason?: null | PValueReason;
     /** On `period` nodes only: an ISO timestamp. */
     period?: string;
     title?: string;
@@ -183,13 +241,16 @@ export type PaywallMetrics = Record<PaywallMetricName, number> & { in_current_st
 /**
  * One node of a paywall or paywall placement tree, whatever its kind (placement, audience, paywall,
  * A/B test, arm, product, segment, period …). The root is the Total row with `title: "Total"`, and
- * its children are in `items`.
+ * its children are in `items`. In a paywall placement only a variant of a cross A/B test has a P2BB
+ * (`PlacementArm`) and the predicted P2BB; an arm of a regular A/B test has only its weight.
  */
-export type PaywallMetricsNode = PaywallMetrics & {
+export type PaywallMetricsNode = PaywallMetrics & PlacementArm & {
     content_type?: string;
     items?: PaywallMetricsNode[];
     /** On `period` nodes only: an ISO timestamp. */
     period?: string;
+    predicted_probability?: null | number;
+    predicted_probability_reason?: null | PredictReason;
     title?: string | null;
     /** The period points of this node, when the request asked for periods. */
     values?: PaywallMetricsNode[];
