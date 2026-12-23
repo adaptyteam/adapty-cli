@@ -897,6 +897,23 @@ A discard cannot be undone, and none of the four turns on an inactive message. T
 was nothing to fix, nothing changes and it is no error, so compare the statuses, and read the message again before the next
 action. Each is sent once: when its answer is lost (exit 5, or 4 on a 5xx) the result is unknown; read the message.
 
+### Profiles
+
+The profiles of the end users of an app: one profile with its access levels and events, the list, and the exact search.
+Reads only.
+
+```sh
+adapty profiles get --app UUID (--profile UUID | --customer-user-id ID) [--events-limit N] [--show-personal-data]
+adapty profiles list --app UUID [--country CODE]... [--page N] [--page-size N] [--show-personal-data]
+adapty profiles search --app UUID --query VALUE [--show-personal-data]
+```
+
+The CLI sends only the flags you give. The API masks the personal data (email, phone number, names, birthday,
+advertising IDs, the store account token and the integration IDs) unless `--show-personal-data` is given, returns its
+default number of the newest events unless `--events-limit` is given, and refuses a value over its limit (exit 4).
+`search` matches a profile ID, customer user ID, email or store transaction ID exactly. A profile of another app, an
+unknown or a deleted profile, and an unknown customer user ID exit 4 with `profile_does_not_exist`.
+
 ### Virtual currencies
 
 The currencies of an app, the coins that each purchase of a product gives (the mappings), and the coin ledger.
