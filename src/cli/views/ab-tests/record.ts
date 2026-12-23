@@ -1,8 +1,8 @@
 import { renderFooter } from '../list.js';
 
-import type { AbTestDetail, AbTestSummary, FlowArmView, Paginated, PaywallArmView } from '../../../sdk/adapty/index.js';
+import type { AbTestDetail, AbTestPlacement, AbTestSummary, FlowArmView, Paginated, PaywallArmView } from '../../../sdk/adapty/index.js';
 
-const NONE = '—';
+export const NONE = '—';
 
 /** `[]` is the audience that every user belongs to; no list at all is a draft with no audience planned. */
 export const audienceText = (segmentIds: null | readonly string[] | undefined): string => {
@@ -15,13 +15,8 @@ export const audienceText = (segmentIds: null | readonly string[] | undefined): 
     return first === undefined ? 'All users' : `segment ${first}`;
 };
 
-const placementText = (placement: AbTestSummary['placement']): string => {
-    if (placement === null) {
-        return NONE;
-    }
-
-    return placement.title === null ? placement.placement_id : `${placement.title} (${placement.placement_id})`;
-};
+export const placementText = (placement: AbTestPlacement): string =>
+    (placement.title === null ? placement.placement_id : `${placement.title} (${placement.placement_id})`);
 
 const armLine = (arm: FlowArmView | PaywallArmView): string => {
     const [id, name] = 'paywall_id' in arm ? [arm.paywall_id, arm.paywall_title] : [arm.flow_id, arm.flow_name];
@@ -45,7 +40,7 @@ const summaryHead = (test: AbTestSummary): string[] => [`ID: ${test.ab_test_id}`
 const summaryTail = (test: AbTestSummary): string[] => [
     `Type: ${test.type}`,
     `State: ${test.state}`,
-    `Placement: ${placementText(test.placement)}`,
+    `Placement: ${test.placement === null ? NONE : placementText(test.placement)}`,
     `Audience: ${audienceText(test.segment_ids)}`,
     `Started At: ${test.started_at ?? NONE}`,
     `Stopped At: ${test.stopped_at ?? NONE}`,
@@ -73,10 +68,12 @@ export const renderAbTest = (test: AbTestDetail): string => {
 };
 
 /** Blocks with `---` between them, then the pagination footer, as every other list of the CLI. */
-export const renderAbTestPage = (page: Paginated<AbTestSummary>): string => {
+export const renderBlocks = <T>(page: Paginated<T>, renderBlock: (item: T) => string): string => {
     const footer = renderFooter(page.meta.pagination);
 
     return page.data.length === 0
         ? footer
-        : `${page.data.map(test => renderAbTestSummary(test)).join('\n---\n')}\n\n${footer}`;
+        : `${page.data.map(item => renderBlock(item)).join('\n---\n')}\n\n${footer}`;
 };
+
+export const renderAbTestPage = (page: Paginated<AbTestSummary>): string => renderBlocks(page, renderAbTestSummary);

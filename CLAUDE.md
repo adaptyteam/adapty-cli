@@ -36,6 +36,7 @@ src/
                      # start, stop, replace and archive ask first (cli/input/confirm.ts, --yes; exit 6 when nobody can answer).
                      # Implementation in src/cli/commands/ab-tests;
                      # metrics/ (list, get, values, total — the dashboard A/B results; implementation in src/cli/commands/ab-tests/metrics)
+    cross-ab-tests/  # list, get — crossplacement tests, read-only; implementation in src/cli/commands/cross-ab-tests
     placements/      # list (--type), get, create, update (audiences[] or deprecated --paywall-id);
                      # delete (asks first; implementation in src/cli/commands/placements/delete.ts);
                      # metrics/ (list, get, values — flow and paywall placements, --type; implementation in src/cli/commands/placements/metrics)
@@ -49,6 +50,9 @@ src/
                      # upload-video — mp4 or webm, returns the video and preview URLs; implementation in
                      # src/cli/commands/flows/media/upload-video.ts, rules in src/sdk/adapty/flow-media.ts);
                      # metrics/ (list, get, values — the dashboard metrics page; implementation in src/cli/commands/flows/metrics);
+                     # renders/ (capacity, create, get — native iOS and Android screenshots through the render service: create orders
+                     # one screen and is never repeated automatically, get waits by ID and with --output-dir saves the images;
+                     # implementation in src/cli/commands/flows/renders, rules in src/sdk/adapty/flow-renders.ts);
                      # funnel/ (get, values — the screen funnel of one flow version, --csv is the dashboard CSV from the server;
                      # get takes --answer and --split-by-answer; implementation in src/cli/commands/flows/funnel);
                      # answers/ (catalog, get — the quiz questions of a version with their fact_key, and the answers

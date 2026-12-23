@@ -40,6 +40,10 @@ export const filterFlags = {
     filter: Flags.custom<AnalyticsFilter>({
         description: 'Keep the data whose dimension has one of the values: dimension=value[,value] (repeatable; `\\,` '
             + 'for a comma inside a value; values exactly as written, an empty one too, e.g. country= for no country). '
+            + 'For store_product_id copy the whole value from `adapty analytics values`, e.g. '
+            + 'store_product_id=app_store:com.example.monthly or, with its base plan, '
+            + 'store_product_id=play_store:com.example.monthly:base-plan; a value that matches nothing gives no data, not '
+            + 'an error. The installs and arpu charts do not take it. '
             + 'Dimensions: `adapty analytics catalog`; values: `adapty analytics values`',
         multiple: true,
         parse: parseExactFilter,
@@ -51,7 +55,8 @@ export const filterFlags = {
 
 export const groupByFlag = {
     'group-by': Flags.string({
-        description: 'One grouping of this operation, as `adapty analytics catalog` lists it (e.g. country)',
+        description: 'One grouping, as `adapty analytics catalog` lists it for this operation or chart (e.g. country, store or '
+            + 'store_product_id). For products use store_product_id, not product; the installs and arpu charts do not take it',
     }),
 };
 
@@ -60,9 +65,17 @@ export const granularityFlag = (description: string) => ({
     granularity: Flags.option({ description, options: periodUnits })(),
 });
 
+const REVENUE_BASIS = 'Which revenue the money values use: gross (default), proceeds (after store commission) or net (also after taxes)';
+
 export const revenueBasisFlag = {
+    'revenue-basis': Flags.option({ description: REVENUE_BASIS, options: revenueBases })(),
+};
+
+/** The API refuses the flag on a chart that is not about money. */
+export const chartRevenueBasisFlag = {
     'revenue-basis': Flags.option({
-        description: 'Which revenue the money values use: gross (default), proceeds (after store commission) or net (also after taxes)',
+        description: `${REVENUE_BASIS}. Only for a money chart (e.g. revenue, mrr, arr, arppu, arpu, refund_money; the catalog `
+            + 'marks each with "takes revenue_basis"); leave it out for every other chart, e.g. installs',
         options: revenueBases,
     })(),
 };

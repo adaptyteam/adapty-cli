@@ -6,6 +6,7 @@ import { accessLevels } from './access-levels.js';
 import { analytics } from './analytics/index.js';
 import { apps } from './apps/index.js';
 import { auth } from './auth/index.js';
+import { crossAbTests } from './cross-ab-tests/index.js';
 import { developerErrorParser } from './errors.js';
 import { fallbacks } from './fallbacks.js';
 import { feedback } from './feedback/index.js';
@@ -30,6 +31,7 @@ import type { AccessLevelsApi } from './access-levels.js';
 import type { AnalyticsApi } from './analytics/index.js';
 import type { AppsApi } from './apps/index.js';
 import type { AuthApi } from './auth/index.js';
+import type { CrossAbTestsApi } from './cross-ab-tests/index.js';
 import type { FallbacksApi } from './fallbacks.js';
 import type { FeedbackApi } from './feedback/index.js';
 import type { FlowsApi } from './flows.js';
@@ -98,6 +100,7 @@ export {
     dashboardOnlyActions,
     withHypothesisIds,
 } from './hypotheses/index.js';
+export type { ListAbTestsParams } from './ab-test-list.js';
 export type {
     AbMetricsNode,
     AbTestDetail,
@@ -105,13 +108,13 @@ export type {
     AbTestMetricsRow,
     AbTestMetricsRows,
     AbTestMetricsTotal,
+    AbTestPlacement,
     AbTestsApi,
     AbTestSummary,
     AbTestType,
     AbTestWriteInput,
     FlowArm,
     FlowArmView,
-    ListAbTestsParams,
     PaywallArm,
     PaywallArmView,
     StartAbTestInput,
@@ -145,6 +148,14 @@ export type {
 } from './analytics/index.js';
 export type { AppDetail, AppsApi, AppSummary, CreateAppInput, UpdateAppInput } from './apps/index.js';
 export type { AuthApi, IssuedToken } from './auth/index.js';
+export type {
+    CrossAbTestDetail,
+    CrossAbTestFlow,
+    CrossAbTestPaywall,
+    CrossAbTestsApi,
+    CrossAbTestSummary,
+    CrossAbTestVariant,
+} from './cross-ab-tests/index.js';
 export type { Deletion } from './deletion.js';
 export type { FallbackInput, FallbackPlatform, FallbacksApi } from './fallbacks.js';
 export type { FeedbackApi, SendFeedbackInput, Sentiment } from './feedback/index.js';
@@ -170,6 +181,7 @@ export type {
     FlowFunnelStep,
     FlowOutcome,
 } from './flow-funnel.js';
+export type { RenderCapacity, RenderOrder, RenderPlatform, RenderResult } from './flow-renders.js';
 export type {
     Flow,
     FlowConfig,
@@ -379,6 +391,7 @@ export type Adapty = {
     analytics: AnalyticsApi;
     apps: AppsApi;
     auth: AuthApi;
+    crossAbTests: CrossAbTestsApi;
     fallbacks: FallbacksApi;
     feedback: FeedbackApi;
     flows: FlowsApi;
@@ -444,9 +457,10 @@ export const createAdapty = (options: AdaptyOptions = {}): Adapty => {
         analytics: analytics(http),
         apps: apps(http),
         auth: auth(http),
+        crossAbTests: crossAbTests(http),
         fallbacks: fallbacks(http),
         feedback: feedback(http),
-        flows: flows(http),
+        flows: flows(http, options.clock ?? systemClock),
         fonts: fonts(http),
         hypotheses: hypotheses(http),
         // The clock is a dependency here too, not only in the transport: `waitFor` sleeps

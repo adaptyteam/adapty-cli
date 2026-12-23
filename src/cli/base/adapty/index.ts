@@ -3,6 +3,7 @@ export { answerFlag, explainAnswerRefusal, parseAnswer, splitByAnswerFlag } from
 export { build } from './build.js';
 export { FontsCommand } from './fonts-command.js';
 export {
+    chartRevenueBasisFlag,
     compareFlags,
     compareParams,
     csvFlag,

@@ -8,7 +8,6 @@ export { abTests } from './resource.js';
 export { stopContent } from './stop.js';
 export { validateWrite } from './write.js';
 
-export type { ListAbTestsParams } from './list.js';
 export type {
     AbMetricsNode,
     AbTestMetricsDetail,
@@ -18,6 +17,8 @@ export type {
 } from './metrics.js';
 export type {
     AbTestDetail,
+    AbTestPlacement,
+    AbTestState,
     AbTestSummary,
     AbTestType,
     FlowArmView,
