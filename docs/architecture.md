@@ -478,7 +478,7 @@ use. Global flags belong to the base command; shared subsets stay composable obj
 ## Migration state
 
 The pre-sdk stack (`src/lib` + the commands written against it) is still there and still serves
-most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `asa budget-advisor`, `attribution`, `auth`, `fallbacks`, `feedback`, `flows draft`, `flows duplicate`, `flows funnel`, `flows layouts`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
+most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `asa budget-advisor`, `attribution`, `auth`, `cross-ab-tests`, `fallbacks`, `feedback`, `flows draft`, `flows duplicate`, `flows funnel`, `flows layouts`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
 `paywalls metrics`, `placements metrics`, `product-groups`, `product-offers`, `product-prices`, `products create|get|update|push`, `refund-saver`,
 `skills`, `stores`, `virtual-currencies`, and the archive, restore and delete commands: `flows archive|restore`,
 `paywalls archive|restore`, `placements delete`, `products delete`, `segments delete` and `access-levels delete`.

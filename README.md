@@ -242,6 +242,19 @@ of create (`--placement` is required). A live or inactive test changes only its 
 placement and audience again. A completed or archived test cannot change.
 `replace` is what the dashboard calls "Modify": the live test is completed and a new test with a new id starts on the same audience.
 
+### Crossplacement A/B tests
+
+One test whose variants run on several placements at once. Read-only: create, start and stop it in the dashboard, where its results are too.
+
+```sh
+adapty cross-ab-tests list --app UUID [--type paywall|flow] [--state live|draft|completed|inactive|archived] [--placement UUID]... [--segment UUID]... [--search TEXT] [--page N] [--page-size N]
+adapty cross-ab-tests get --app UUID TEST_ID
+```
+
+`list` shows flow tests unless `--type paywall` is given: the placements and the variants with their weights. `get` shows what each
+variant shows on each placement. `placements get` shows such a test as a `cross_ab_test` or `flow_cross_ab_test` audience: its
+`ab_test_id` is the `TEST_ID`.
+
 `placements list` and `placements get` show the placement `type` (`paywall`, `flow` or `onboarding`; `--json` has `null` for a placement without one, the table leaves it out).
 
 ### Hypotheses

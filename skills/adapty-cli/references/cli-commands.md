@@ -93,7 +93,7 @@ An introductory offer (`offer_type` `introductory`, App Store only) has no `stor
 
 ## A/B tests
 
-Regular paywall and flow tests. `ab-tests list` reads one type per call: flow tests by default, `--type paywall` for paywall tests.
+Regular paywall and flow tests, and crossplacement tests (`cross-ab-tests`: one test whose variants run on several placements at once; create, start, stop and results are in the dashboard). `ab-tests list` and `cross-ab-tests list` read one type per call: flow tests by default, `--type paywall` for paywall tests.
 
 | Command                         | Required flags                                                                     |
 |--------------------------------|-----------------------------------------------------------------------------------|
@@ -105,6 +105,8 @@ Regular paywall and flow tests. `ab-tests list` reads one type per call: flow te
 | `ab-tests stop <ab_test_id>`    | `--app`, exactly one of `--winner` / `--other` / `--no-content` (refused on All users); `--yes` |
 | `ab-tests replace <ab_test_id>` | `--app`, `--title`, `--placement`, exactly one of `--paywalls` / `--flows` (the same number of variants as the live test); `--yes`; no audience flag |
 | `ab-tests archive <ab_test_id>` | `--app`; `--yes`; an archived test gives an error                                  |
+| `cross-ab-tests list`           | crossplacement tests, read-only: `--app`; the optional flags of `ab-tests list`. Each test with its placements and the weights of its variants |
+| `cross-ab-tests get <ab_test_id>` | `--app`; what each variant shows on each placement. The id is also the `ab_test_id` of a `cross_ab_test` or `flow_cross_ab_test` audience of `placements get` |
 | `ab-tests metrics list`         | `--app`, `--type paywall\|flow` (the stored type of the tests), `--ids <ab_test_id>,<ab_test_id>` (repeatable); a Total line for each test, from the test, then its arms; `--csv` |
 | `ab-tests metrics get <ab_test_id>` | `--app`, `--type`; optional `--date-from` and `--date-to` (give both), `--date-type purchase_date\|profile_install_date`, `--granularity`, `--group-by country\|store`, `--filter key=value[,value]` (repeatable), `--timezone`, `--depth N`, `--csv`. A paywall test needs the range and the date type; a flow test with no date gives lifetime |
 | `ab-tests metrics total <ab_test_id>` | `--app`, `--type`; each arm over the whole life of the test. Read the leader here |
@@ -1094,7 +1096,13 @@ adapty analytics chart --app APP_UUID --chart revenue --date-from 2026-07-01 --d
   `[]` and the human view prints `No data for this period.`
 - **`0` is a real zero; `null` means no value** (an LTV period not reached, a cohort without a prediction).
 - **Filter** with values from `analytics values`, not with group keys: a key is not promised to be a filter
-  value. Values are exact (an empty one too); write a comma inside a value as `\,`.
+  value. Values are exact (an empty one too); write a comma inside a value as `\,`. For a product
+  copy the whole `store_product_id` value, for example `app_store:com.example.monthly` or, with its base plan,
+  `play_store:com.example.monthly:base-plan`. A value that matches nothing gives an empty answer, not an error.
+- **Group by product** with `store_product_id`, not `product`. The `installs` and `arpu` charts take neither this
+  grouping nor this filter.
+- **`--revenue-basis` on `chart`** is only for money charts (`takes_revenue_basis` in the catalog), for example `revenue`,
+  `mrr`, `arr`, `arppu`, `arpu` and `refund_money`. The API refuses it on every other chart, such as `installs`.
 - **Never add `analytics` numbers to `attribution` numbers**: ad-network questions (campaigns, spend, ROAS) belong
   to `attribution`.
 - **Compare** only with `chart` and `conversion` (`data.compare`); the other queries cannot keep two periods apart.

@@ -42,6 +42,20 @@ A comma inside a value is written `\,`. Two `--filter` of one dimension become o
 `values`, not from the group keys of an answer: a group key is the raw backend value and is not always a value that
 a filter takes.
 
+### Names and values that the API refuses
+
+| Refused | Send |
+|---|---|
+| `--group-by product` | `--group-by store_product_id`. The `installs` and `arpu` charts have no grouping by product. |
+| `--filter store_product_id=com.example.monthly` | `--filter store_product_id=app_store:com.example.monthly`: always the whole value that `values` lists. A Google Play value can end with its base plan: `play_store:com.example.monthly:base-plan`. The `installs` and `arpu` charts do not take this filter. |
+| `--filter product_id=...` | `--filter store_product_id=` with the value from `values` |
+| `--chart installs --revenue-basis net` | No `--revenue-basis`. Only the money charts take it, for example `revenue`, `mrr`, `arr`, `arppu`, `arpu` and `refund_money` (`takes_revenue_basis` in the catalog). |
+| `--chart funnel`, `--chart ltv`, `--chart trial-paid` | The commands `funnel`, `ltv` and `conversion --conversion trial-paid`: only the ids under Charts in the catalog are charts. |
+
+The API does not refuse a filter value of the right form that matches nothing, such as `google_play:com.example.monthly` or a
+Google Play product without its base plan. The answer is then empty (`segments` is `[]`, `value` is 0). Copy the value from
+`values` before you report a zero.
+
 The CLI checks what needs no catalog before it sends anything, and exits 2 with the flag's name: the app UUID,
 the dates (shape, a real day, the end not before the start), a compared period with both ends, `--renewal-days`
 only with `--period-type days` and only whole days in ascending order, each day once, a `--filter` without `=`, and

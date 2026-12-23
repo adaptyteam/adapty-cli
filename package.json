@@ -1,7 +1,7 @@
 {
   "name": "adapty",
   "description": "Adapty command line interface",
-  "version": "0.51.0",
+  "version": "0.52.0",
   "author": "Adapty team <support@adapty.io>",
   "bin": {
     "adapty": "./bin/run.js"
@@ -110,6 +110,9 @@
       },
       "ab-tests:metrics": {
         "description": "Metrics of A/B tests: lifetime rows, the arms of one test for a period, its total and its filter values"
+      },
+      "cross-ab-tests": {
+        "description": "Read crossplacement A/B tests: one test on several placements"
       },
       "flows": {
         "description": "Manage flows (onboardings)"
