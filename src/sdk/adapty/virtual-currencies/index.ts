@@ -2,7 +2,6 @@
 export { validateCreateVirtualCurrency } from './create.js';
 export { validateMappingItems } from './mappings.js';
 export { virtualCurrencies } from './resource.js';
-export { validateProfileAddress } from './transactions.js';
 export { validateUpdateVirtualCurrency } from './update.js';
 
 export type { AdjustedBalance, Adjustment, AdjustmentInput } from './adjustment.js';
@@ -29,6 +28,5 @@ export type {
     LedgerPage,
     LedgerQuery,
     LedgerRow,
-    ProfileAddress,
 } from './transactions.js';
 export type { UpdateVirtualCurrencyInput } from './update.js';

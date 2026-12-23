@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 
 import { Flags } from '@oclif/core';
 
-import { validateProfileAddress } from '../../../../../sdk/adapty/virtual-currencies/index.js';
+import { validateProfileAddress } from '../../../../../sdk/adapty/profiles/index.js';
 import { assertValid } from '../../../../../sdk/core/validation.js';
 import { AdaptyCommand } from '../../../../base/adapty/index.js';
 import { withAdjustmentKey } from '../../../../errors/virtual-currencies.js';
 import { appIdFlag } from '../../../../input/app.js';
 import { confirmAction, yesFlag } from '../../../../input/confirm.js';
-import { idempotencyKeyFlag, profileAddress, profileAddressFlags } from '../../../../input/virtual-currencies.js';
+import { profileAddress, profileAddressFlags } from '../../../../input/profiles.js';
+import { idempotencyKeyFlag } from '../../../../input/virtual-currencies.js';
 import { renderAdjustment } from '../../../../views/virtual-currencies/ledger.js';
 import { adjustmentQuestion, ASK_THE_USER } from '../../../../views/virtual-currencies/questions.js';
 

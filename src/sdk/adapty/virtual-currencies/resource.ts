@@ -1,10 +1,11 @@
 import { assertValid } from '../../core/validation.js';
 import { pageQuery } from '../pagination.js';
+import { profileRoute, validateProfileAddress } from '../profiles/index.js';
 
 import { adjustmentBody, adjustmentHeaders } from './adjustment.js';
 import { createBody, validateCreateVirtualCurrency } from './create.js';
 import { upsertBody, validateMappingItems } from './mappings.js';
-import { ledgerQuery, profileRoute, validateProfileAddress } from './transactions.js';
+import { ledgerQuery } from './transactions.js';
 import { updateBody, validateUpdateVirtualCurrency } from './update.js';
 
 import type { Adjustment, AdjustmentInput } from './adjustment.js';
@@ -16,10 +17,11 @@ import type {
     VirtualCurrencyList,
     WriteToken,
 } from './model.js';
-import type { Balances, LedgerPage, LedgerQuery, ProfileAddress } from './transactions.js';
+import type { Balances, LedgerPage, LedgerQuery } from './transactions.js';
 import type { UpdateVirtualCurrencyInput } from './update.js';
 import type { Http } from '../../core/http/index.js';
 import type { PageParams } from '../pagination.js';
+import type { ProfileAddress } from '../profiles/index.js';
 
 /**
  * The currencies of an app, their product mappings and the coin ledger. No write is retried: a repeat after a
@@ -90,7 +92,7 @@ export const virtualCurrencies = (http: Http) => {
             transactions: async (appId: string, address: ProfileAddress, query: LedgerQuery): Promise<LedgerPage> => {
                 assertValid(validateProfileAddress(address));
 
-                const route = profileRoute(appId, address, 'transactions');
+                const route = profileRoute(appId, address, 'virtual-currencies/transactions');
 
                 return http.get<LedgerPage>(route.path, { query: { ...route.query, ...ledgerQuery(query) } });
             },
@@ -98,7 +100,7 @@ export const virtualCurrencies = (http: Http) => {
             balances: async (appId: string, address: ProfileAddress): Promise<Balances> => {
                 assertValid(validateProfileAddress(address));
 
-                const route = profileRoute(appId, address, 'balances');
+                const route = profileRoute(appId, address, 'virtual-currencies/balances');
 
                 return http.get<Balances>(route.path, { query: route.query });
             },
@@ -115,7 +117,7 @@ export const virtualCurrencies = (http: Http) => {
             ): Promise<Adjustment> => {
                 assertValid(validateProfileAddress(address));
 
-                const route = profileRoute(appId, address, 'transactions');
+                const route = profileRoute(appId, address, 'virtual-currencies/transactions');
 
                 return http.post<Adjustment>(route.path, adjustmentBody(input), {
                     headers: adjustmentHeaders(idempotencyKey),

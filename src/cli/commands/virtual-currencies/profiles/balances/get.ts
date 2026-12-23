@@ -1,8 +1,8 @@
-import { validateProfileAddress } from '../../../../../sdk/adapty/virtual-currencies/index.js';
+import { validateProfileAddress } from '../../../../../sdk/adapty/profiles/index.js';
 import { assertValid } from '../../../../../sdk/core/validation.js';
 import { AdaptyCommand } from '../../../../base/adapty/index.js';
 import { appIdFlag } from '../../../../input/app.js';
-import { profileAddress, profileAddressFlags } from '../../../../input/virtual-currencies.js';
+import { profileAddress, profileAddressFlags } from '../../../../input/profiles.js';
 import { renderBalances } from '../../../../views/virtual-currencies/ledger.js';
 
 import type { Balances } from '../../../../../sdk/adapty/index.js';
