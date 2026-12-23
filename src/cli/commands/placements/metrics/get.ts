@@ -12,6 +12,7 @@ import {
     placementIdArg,
     placementTypeFlag,
 } from '../../../base/adapty/index.js';
+import { placementArmsHelp } from '../../../input/ab-tests.js';
 import { appIdFlag } from '../../../input/app.js';
 import { metricsTreeCsv, renderMetricsTree } from '../../../views/metrics.js';
 
@@ -19,7 +20,9 @@ import type { MetricsTree, PaywallMetricsTree } from '../../../../sdk/adapty/ind
 
 export default class PlacementsMetricsGet extends AdaptyCommand {
     static override args = { ...placementIdArg };
-    static override description = 'Show the metrics of one flow placement or paywall placement (the dashboard metrics page). A flow placement: lifetime or for a period, split by flow, audience or placement. A paywall placement: for a period, split by audience or paywall';
+    static override description = 'Show the metrics of one flow placement or paywall placement (the dashboard metrics page). '
+        + 'A flow placement: lifetime or for a period, split by flow, audience or placement. A paywall placement: for a period, split by audience or paywall. '
+        + placementArmsHelp;
 
     static override examples = [
         '<%= config.bin %> placements metrics get PLACEMENT_UUID --app APP_UUID --type flow --based-on flow',

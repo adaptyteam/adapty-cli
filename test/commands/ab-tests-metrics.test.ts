@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { runCommand } from '@oclif/test';
 import { expect } from 'chai';
 
@@ -267,6 +270,98 @@ describe('ab-tests metrics', () => {
         expect(lines[2]).to.match(/^ {2}Variant A +50 +241\.93 +0 +10 +94\.50 +0\.00 \/ 24193\.00 \/ 48386\.00 +0\.124$/);
         expect(stdout).to.not.contain('Total');
         expect(lines.at(-1)).to.contain('0 / mean / 2 × mean');
+    });
+
+    it('total explains an empty P2BB and p-value under the table, and --json keeps the codes as the server sends them', async () => {
+        const lone = {
+            data: {
+                ...TOTAL.data,
+                metrics: TOTAL.data.metrics.map((item, index) => ({
+                    ...item,
+                    p_value: null,
+                    p_value_reason: 'not_compared',
+                    probability: null,
+                    probability_reason: 'one_viewed_arm',
+                    views: index === 0 ? 10 : 0,
+                })),
+            },
+        };
+
+        fetchStub = mockFetch([lone, lone]);
+
+        const total = `ab-tests metrics total ${TEST_ID} --app ${TEST_APP_ID} --type flow`;
+        const lines = (await runCommand(total)).stdout.trimEnd().split('\n');
+
+        expect(lines[2]).to.match(/^ {2}Variant A +50 +241\.93 +0 +10 +— \[1\] +0\.00 \/ 24193\.00 \/ 48386\.00 +— \[2\]$/);
+        expect(lines[3]).to.match(/^ {2}Variant B .* +— \[1\] .* +— \[2\]$/);
+        expect(lines[4]).to.equal('[1] P2BB not computed: only one arm has viewers: there is nothing to compare it with (one_viewed_arm)');
+        expect(lines[5]).to.equal('[2] p-value not computed: the arms are not compared, see the P2BB (not_compared)');
+
+        const json = await runCommand(`${total} --json`);
+
+        expect(JSON.parse(json.stdout)).to.deep.equal(lone);
+    });
+
+    it('a real answer of a flow test of 3 flows, one never shown: each day and the whole window name their own codes', async () => {
+        const answer: unknown = JSON.parse(await readFile(join(import.meta.dirname, '..', 'fixtures', 'ab-test-metrics-arm-without-views.json'), 'utf8'));
+
+        fetchStub = mockFetch([answer, answer]);
+
+        const get = `${FLOW_GET} --date-from 2026-12-19 --date-to 2026-12-21 --date-type purchase_date --granularity day`;
+        const { stdout } = await runCommand(get);
+
+        // Two days nobody viewed: nothing is compared. The day with views: Flow C is left out, the others compared
+        expect(stdout).to.equal([
+            'A/B test B',
+            '                weight  revenue  purchases  views  P2BB %  per 1K viewers, 99 % (low / mean / high)  p-value',
+            '  Flow B            23    19.80          2      3   58.87                 0.00 / 6600.00 / 13200.00    — [1]',
+            '    2026-12-19       —     0.00          0      0   — [2]                        0.00 / 0.00 / 0.00    — [3]',
+            '    2026-12-20       —     0.00          0      0   — [2]                        0.00 / 0.00 / 0.00    — [3]',
+            '    2026-12-21       —    19.80          2      3   58.87                 0.00 / 6600.00 / 13200.00    — [1]',
+            '  Flow C            52     0.00          0      0   — [4]                        0.00 / 0.00 / 0.00    — [1]',
+            '    2026-12-19       —     0.00          0      0   — [2]                        0.00 / 0.00 / 0.00    — [3]',
+            '    2026-12-20       —     0.00          0      0   — [2]                        0.00 / 0.00 / 0.00    — [3]',
+            '    2026-12-21       —     0.00          0      0   — [4]                        0.00 / 0.00 / 0.00    — [1]',
+            '  Flow D            25     9.90          1      2   41.13                  0.00 / 4950.00 / 9900.00    — [1]',
+            '    2026-12-19       —     0.00          0      0   — [2]                        0.00 / 0.00 / 0.00    — [3]',
+            '    2026-12-20       —     0.00          0      0   — [2]                        0.00 / 0.00 / 0.00    — [3]',
+            '    2026-12-21       —     9.90          1      2   41.13                  0.00 / 4950.00 / 9900.00    — [1]',
+            '[1] p-value not computed: three or more arms and no control arm (more_than_two_arms)',
+            '[2] P2BB not computed: no arm has viewers (no_views)',
+            '[3] p-value not computed: the arms are not compared, see the P2BB (not_compared)',
+            '[4] P2BB not computed: this arm has no viewers, so it is left out; the other arms are compared among themselves (arm_without_views)',
+            'Fewer than 50 payers on an arm: its range is 0 / mean / 2 × mean (2 × mean / mean / 0 for a negative mean), and from 0 to the mean with no payers.',
+            '',
+        ].join('\n'));
+
+        const csv = (await runCommand(`${get} --csv`)).stdout.trimEnd().split('\n');
+
+        expect(csv[0]?.endsWith(',probability_reason,p_value_reason')).to.equal(true);
+        expect(csv.find(line => line.startsWith('A/B test B > Flow C,variation,'))?.endsWith(',arm_without_views,more_than_two_arms')).to.equal(true);
+        expect(csv.find(line => line.startsWith('A/B test B > Flow C > 2026-12-19,period,'))?.endsWith(',no_views,not_compared')).to.equal(true);
+    });
+
+    it('a real total of the same test: the flow never shown has an empty P2BB, every flow an empty p-value, each with its code', async () => {
+        const answer: unknown = JSON.parse(await readFile(join(import.meta.dirname, '..', 'fixtures', 'ab-test-metrics-total-arm-without-views.json'), 'utf8'));
+
+        fetchStub = mockFetch([answer, answer]);
+
+        const total = `ab-tests metrics total ${TEST_ID} --app ${TEST_APP_ID} --type flow`;
+        const { stdout } = await runCommand(total);
+
+        expect(stdout.trimEnd().split('\n').slice(0, 7)).to.deep.equal([
+            'A/B test B  live  started 2026-12-21',
+            '          weight  revenue  purchases  views  P2BB %  per 1K viewers, 99 % (low / mean / high)  p-value',
+            '  Flow D      25     9.90          1      2   41.13                  0.00 / 4950.00 / 9900.00    — [1]',
+            '  Flow B      23    19.80          2      3   58.87                 0.00 / 6600.00 / 13200.00    — [1]',
+            '  Flow C      52     0.00          0      0   — [2]                        0.00 / 0.00 / 0.00    — [1]',
+            '[1] p-value not computed: three or more arms and no control arm (more_than_two_arms)',
+            '[2] P2BB not computed: this arm has no viewers, so it is left out; the other arms are compared among themselves (arm_without_views)',
+        ]);
+
+        const json = await runCommand(`${total} --json`);
+
+        expect(JSON.parse(json.stdout)).to.deep.equal(answer);
     });
 
     it('values asks the filter values of the test with the type', async () => {

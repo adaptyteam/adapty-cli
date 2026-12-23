@@ -2,7 +2,7 @@ import { assertValid } from '../../core/validation.js';
 import { timezoneHeaders, toMetricsRequest, validateMetricsInput } from '../metrics.js';
 
 import type { Http } from '../../core/http/index.js';
-import type { FilterValues, Metrics, MetricsInput } from '../metrics.js';
+import type { FilterValues, Metrics, MetricsInput, ProbabilityReason, PValueReason } from '../metrics.js';
 
 /**
  * The metrics of A/B tests, as the dashboard shows them on the test list and the results page. The
@@ -20,8 +20,12 @@ import type { FilterValues, Metrics, MetricsInput } from '../metrics.js';
  * (P2BB, percent) and the 99 % range of revenue per 1,000 viewers; `p_value` is a flow test's.
  * `probability` and `p_value` are null on every arm of a comparison that is not computed (fewer than two
  * arms with viewers, an arm with more payers than viewers, or no number from the model); the revenue
- * numbers and the range stay. The revenue is net of refunds, so `average_per_1000` and the range can be
- * below 0; the range is ordered (`low_boundary` ≤ `average_per_1000` ≤ `upper_boundary`).
+ * numbers and the range stay. Otherwise `probability` is null only on an arm without viewers, which is
+ * left out (its range is 0, 0 and 0) while the other arms are compared; in a period, per period. Next to each,
+ * `probability_reason` and `p_value_reason` are null when the value is there and a code when it is null
+ * (absent from a server older than the field, and `p_value_reason` only where `p_value` is). The revenue
+ * is net of refunds, so `average_per_1000` and the range can be below 0; the range is ordered
+ * (`low_boundary` ≤ `average_per_1000` ≤ `upper_boundary`).
  */
 export type AbMetricsNode = Partial<Metrics> & {
     average_per_1000?: number;
@@ -31,10 +35,12 @@ export type AbMetricsNode = Partial<Metrics> & {
     level?: string;
     low_boundary?: number;
     p_value?: null | number;
+    p_value_reason?: null | PValueReason;
     paywall?: { paywall_id: string; title: null | string };
     paywall_id?: string;
     period?: string;
     probability?: null | number;
+    probability_reason?: null | ProbabilityReason;
     product_id?: string;
     screen_id?: string;
     title?: null | string;
