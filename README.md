@@ -398,7 +398,7 @@ Two warning codes are about element props the Builder schema does not declare:
 - `dropped_unknown_prop`: a prop the element does not have and that draws nothing, often a typo (the message names a
   close known prop when there is one). The published config leaves it out.
 - `deprecated_prop_still_drawn`: a prop the schema does not declare that the device still draws for now. The Flow
-  Builder drops it when it loads the flow, so deleting the key changes the published look.
+  Builder keeps it in the flow as it is, so removing the key may change the published look.
 
 `flows config` reads and writes the shared content and the default layout only; the other layouts of the flow stay
 as they are (a screen that it adds, renames or deletes still reaches them). To see or change every layout, use the
