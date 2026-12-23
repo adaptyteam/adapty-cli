@@ -1,14 +1,18 @@
 import { Args, Flags } from '@oclif/core';
 
-import { predictReasons, probabilityReasons, pValueReasons, stopContent } from '../../sdk/adapty/index.js';
+import {
+    abTestStates, abTestTypes, predictReasons, probabilityReasons, pValueReasons, stopContent,
+} from '../../sdk/adapty/index.js';
 import { usageError } from '../errors.js';
 import { glossary, P_VALUE_REASON_TEXTS, PREDICT_REASON_TEXTS, PROBABILITY_REASON_TEXTS } from '../views/ab-tests/reasons.js';
 
+import { pageParams, paginationFlags } from './pagination.js';
 import { uuidParser } from './uuid.js';
 
-import type { AbTestType, FlowArm, PaywallArm, StopAbTestInput } from '../../sdk/adapty/index.js';
+import type { AbTestType, FlowArm, ListAbTestsParams, PaywallArm, StopAbTestInput } from '../../sdk/adapty/index.js';
 
 const TEST_ID_HINT = 'Invalid A/B test ID format. Run `adapty ab-tests list --app <app>` to find the test ID.';
+const CROSS_TEST_ID_HINT = 'Invalid A/B test ID format. Run `adapty cross-ab-tests list --app <app>` to find the test ID.';
 
 /** A flag value that is an id: the hint names the command that lists the ids, as `appIdFlag` does. */
 const idParser = (what: string, whereToLook: string) => uuidParser(`Invalid ${what} ID format. ${whereToLook}`);
@@ -64,6 +68,14 @@ export const abTestIdArg = {
     ab_test_id: Args.string({
         description: 'A/B test ID (UUID)',
         parse: uuidParser(TEST_ID_HINT),
+        required: true,
+    }),
+};
+
+export const crossAbTestIdArg = {
+    ab_test_id: Args.string({
+        description: 'Crossplacement A/B test ID (UUID)',
+        parse: uuidParser(CROSS_TEST_ID_HINT),
         required: true,
     }),
 };
@@ -126,19 +138,48 @@ export const requiredPlacementFlag = (description: string) => ({
     placement: Flags.string({ description, parse: placementParser, required: true }),
 });
 
-/** The filters of a list: each one may repeat, and the tests of any of the given ids match. */
-export const listFilterFlags = {
+/**
+ * The page and the filters of a list, for the regular and for the crossplacement tests. An id filter may repeat:
+ * the tests of any given id match.
+ */
+export const abTestListFlags = {
+    ...paginationFlags,
     placement: Flags.string({
         description: 'Only the tests of this placement (ID); repeat it for several placements',
         multiple: true,
         parse: placementParser,
     }),
+    search: Flags.string({ description: 'Only the tests whose title has this text' }),
     segment: Flags.string({
         description: 'Only the tests that run for exactly this segment (ID); repeat it for several segments',
         multiple: true,
         parse: segmentParser,
     }),
+    state: Flags.option({
+        description: 'Only the tests in this state',
+        options: abTestStates,
+    })(),
+    type: Flags.option({
+        default: 'flow',
+        description: 'Which tests to list: flow tests or paywall tests',
+        options: abTestTypes,
+    })(),
 };
+
+type AbTestListFlags = Parameters<typeof pageParams>[0] & Pick<ListAbTestsParams, 'search' | 'state' | 'type'> & {
+    placement?: string[] | undefined;
+    segment?: string[] | undefined;
+};
+
+/** The one place where the list flags meet sdk field names. */
+export const abTestListParams = (flags: AbTestListFlags): ListAbTestsParams => ({
+    ...pageParams(flags),
+    placementIds: flags.placement,
+    search: flags.search,
+    segmentIds: flags.segment,
+    state: flags.state,
+    type: flags.type,
+});
 
 /** At most one of the two: none is no planned audience. `note` is added to both descriptions. */
 export const plannedAudienceFlags = (note?: string) => {

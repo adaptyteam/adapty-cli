@@ -93,7 +93,7 @@ An introductory offer (`offer_type` `introductory`, App Store only) has no `stor
 
 ## A/B tests
 
-Regular paywall and flow tests. `ab-tests list` reads one type per call: flow tests by default, `--type paywall` for paywall tests.
+Regular paywall and flow tests, and crossplacement tests (`cross-ab-tests`: one test whose variants run on several placements at once; create, start, stop and results are in the dashboard). `ab-tests list` and `cross-ab-tests list` read one type per call: flow tests by default, `--type paywall` for paywall tests.
 
 | Command                         | Required flags                                                                     |
 |--------------------------------|-----------------------------------------------------------------------------------|
@@ -105,6 +105,8 @@ Regular paywall and flow tests. `ab-tests list` reads one type per call: flow te
 | `ab-tests stop <ab_test_id>`    | `--app`, exactly one of `--winner` / `--other` / `--no-content` (refused on All users); `--yes` |
 | `ab-tests replace <ab_test_id>` | `--app`, `--title`, `--placement`, exactly one of `--paywalls` / `--flows` (the same number of variants as the live test); `--yes`; no audience flag |
 | `ab-tests archive <ab_test_id>` | `--app`; `--yes`; an archived test gives an error                                  |
+| `cross-ab-tests list`           | crossplacement tests, read-only: `--app`; the optional flags of `ab-tests list`. Each test with its placements and the weights of its variants |
+| `cross-ab-tests get <ab_test_id>` | `--app`; what each variant shows on each placement. The id is also the `ab_test_id` of a `cross_ab_test` or `flow_cross_ab_test` audience of `placements get` |
 | `ab-tests metrics list`         | `--app`, `--type paywall\|flow` (the stored type of the tests), `--ids <ab_test_id>,<ab_test_id>` (repeatable); a Total line for each test, from the test, then its arms; `--csv` |
 | `ab-tests metrics get <ab_test_id>` | `--app`, `--type`; optional `--date-from` and `--date-to` (give both), `--date-type purchase_date\|profile_install_date`, `--granularity`, `--group-by country\|store`, `--filter key=value[,value]` (repeatable), `--timezone`, `--depth N`, `--csv`. A paywall test needs the range and the date type; a flow test with no date gives lifetime |
 | `ab-tests metrics total <ab_test_id>` | `--app`, `--type`; each arm over the whole life of the test. Read the leader here |
@@ -782,6 +784,47 @@ answer in time, a failed request, or no valid version in the answer), it prints
 `Could not check for a newer version.` on stderr (human output only; stderr stays empty with `--json`). A CLI older than this command has no `version`
 command: `adapty version --json` exits 2 with empty stdout.
 
+## Native screenshots
+
+Use a native render to inspect a screen with the iOS and Android SDKs. Each order takes one shared slot.
+Nothing is saved to the flow or published. Use the same app and flow for every command.
+
+```sh
+adapty flows renders capacity "$FLOW" --app "$APP" --json
+adapty flows renders create "$FLOW" --app "$APP" --screen "$SCREEN" --json
+# Keep id from create as RENDER. Resume this job even after a timeout.
+adapty flows renders get "$FLOW" "$RENDER" --app "$APP" --wait --timeout 60s --output-dir "renders/$SCREEN-1" --json
+```
+
+- Check queue.blocked, orders.accepting, platforms and estimate.total_seconds. Null means unknown. Capacity reserves
+  no slot. Agent orders wait in their own queue, apart from the Builder.
+- 403 flow_native_screenshots_disabled (exit 3): native screenshots are off for this account; nothing to retry.
+  create needs edit rights (403 edit_rights_required for a viewer). 503 flow_lab_not_configured or
+  flow_native_screenshot_transformer_unavailable on create ordered nothing: you may try again later.
+- Use a screen ID from config.screens. By default create reads the current config (draft first).
+  Use --config-file PATH or --config-file - for a full unsaved config or the config get envelope, not the file of
+  flows draft get.
+- The render shows the default layout only, on a 402x874 phone in the light theme: the first viewport, no scrolling.
+  Android video is a poster.
+- --locale is a two-letter code (en, de, pt), the flow default when omitted. A locale the flow does not have renders
+  the default language without a warning.
+- Prices, periods and product titles are test data: random USD prices, every product yearly, no trial or offer. Do not
+  judge or report them, and do not change products because of them.
+- Position is a snapshot at submission. On queued or running, read the same ID again. Never loop on create.
+  For several screens, create each order first, then wait for each ID. Limit: 10 orders per minute per account.
+  If the POST loses its response or answers another 5xx, the order may exist and has no ID to read: check capacity and
+  ask the user before one new order. A 429 ordered nothing: its message says which limit
+  (QUEUE_FULL, RATE_LIMITED, USER_RATE_LIMITED, ORDERS_PAUSED and others); wait retry_after_seconds before one new create.
+- Stop on completed, cancelled or failed. failed and cancelled exit 4. With --wait, timed_out: true means the budget
+  ran out (exit 0): read the same ID again. Inspect each platform's status, SDK version, warnings and error.
+  A platform with status technical will not finish. PLATFORM_OFFLINE is an outage: keep the config, order again later.
+  Any other code: do not order the same config again more than once, change it or tell the user the code and the render ID.
+  --output-dir takes a new or empty folder (exit 2 otherwise) and saves each captured image of a finished render
+  as ios.<ext> and android.<ext>. An image that failed to download is listed in missing (exit 4); run get again
+  into a new folder. Never order again for a missing image.
+  Inspect every saved image. A captured image alone says nothing about layout quality.
+  A client can only download the authenticated image through the same API. Do not paste a token into a link.
+
 ## Preview
 
 | Command                                    | Required flags |
@@ -791,7 +834,7 @@ command: `adapty version --json` exits 2 with empty stdout.
 Takes a **local** flow config JSON file, normalizes it, and builds a render URL that carries the whole config
 in its gzipped fragment. **Treat it as a quick-look escape hatch for small configs:** past roughly **32KB of
 pretty-printed JSON** the render page turns slow and unreliable, so trim to the screen you are working on
-rather than throwing a whole 600KB flow at it. **No API call and no `--app`.** The CLI does not screenshot anything — it owns the
+rather than throwing a whole 600KB flow at it. **No API call and no `--app`.** This command does not take a screenshot — it owns the
 fragment format, capture is yours: open the URL with your browser/computer-use tool and screenshot the
 `[data-screen-content]` element.
 
