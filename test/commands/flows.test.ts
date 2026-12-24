@@ -225,7 +225,7 @@ describe('flows', () => {
 
     it('config validate POSTs the config to /config/validate', async () => {
         process.env.ADAPTY_TOKEN = 'test-token';
-        fetchStub = mockFetch([{ issues: [], valid: true }]);
+        fetchStub = mockFetch([{ issues: [], valid: true, warnings: [] }]);
 
         await runCommand([
             'flows',
@@ -249,7 +249,11 @@ describe('flows', () => {
 
     it('config validate exits non-zero when the config is not publishable', async () => {
         process.env.ADAPTY_TOKEN = 'test-token';
-        fetchStub = mockFetch([{ issues: [{ message: 'missing screens', severity: 'error' }], valid: false }]);
+
+        fetchStub = mockFetch([
+            { issues: [{ message: 'missing screens', severity: 'error' }], valid: false, warnings: [] },
+        ]);
+
         await runCommand(`flows config validate ${TEST_RESOURCE_ID} --app ${TEST_APP_ID} --config {"screens":[]}`);
 
         if (process.exitCode !== 1) {
@@ -257,6 +261,27 @@ describe('flows', () => {
         }
 
         process.exitCode = 0;
+    });
+
+    it('config validate keeps exit 0 and prints the warnings of a publishable config', async () => {
+        process.env.ADAPTY_TOKEN = 'test-token';
+        process.exitCode = 0;
+
+        const warning = {
+            code: 'deprecated_prop_still_drawn',
+            message: 'icon has no prop fill: the published config still draws it for now',
+            path: 'screens[0].content.props.fill',
+            severity: 'warning',
+        };
+
+        fetchStub = mockFetch([{ issues: [], valid: true, warnings: [warning] }]);
+
+        const { stdout } = await runCommand(
+            `flows config validate ${TEST_RESOURCE_ID} --app ${TEST_APP_ID} --config {"screens":[]} --json`,
+        );
+
+        expect(process.exitCode).to.equal(0);
+        expect(JSON.parse(stdout)).to.deep.equal({ issues: [], valid: true, warnings: [warning] });
     });
 
     it('config update forwards remote-configs and the optimistic lock token', async () => {

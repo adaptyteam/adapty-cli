@@ -399,6 +399,31 @@ adapty flows duplicate FLOW_UUID --app SOURCE_APP_UUID --to-app TARGET_APP_UUID 
   `flow_version_already_draft`, `flow_version_products_deleted`, `flow_version_not_found`, `flow_not_found`. In
   `--json` the error has `error_code` and, for the first three and `target_app_is_source_app`, `hint`.
 
+## Flow config validate
+
+| Command | Required flags |
+|---------|----------------|
+| `flows config validate <flow_id>` | `--app`, `--config <json>` or `--config-file <path>` (`-` for stdin) |
+
+```sh
+adapty flows config validate FLOW_UUID --app APP_UUID --config-file config.json --json
+```
+
+It checks whether a config can be published and saves nothing. The answer is `valid`, `issues` and `warnings`; the
+command exits 1 when `valid` is false.
+
+- **`issues`** holds only the errors that block publishing (`severity` `error`), so it is empty exactly when `valid`
+  is true. Fix them before `flows config update` and `flows publish`.
+- **`warnings`** (`severity` `warning`) never change `valid`. First the transformer's warnings, for a rejected config
+  as for an accepted one (for a rejected config, those on the parts it read before it stopped), then the values the
+  Flow Builder schema does not allow (`schema_*` codes). Each entry has `message` and, when the transformer reports
+  them, `code` and `path`. Two codes are about element props the Builder schema does not declare:
+  - `dropped_unknown_prop`: a prop the element does not have and that draws nothing, often a typo (the message names
+    a close known prop when there is one). The published config leaves it out.
+  - `deprecated_prop_still_drawn`: a prop the schema does not declare that the device still draws for now. The Flow
+    Builder keeps it in the flow as it is, so removing the key may change the published look: ask the user before you
+    remove it.
+
 ## Flow draft and layouts
 
 A flow can have several layouts (Phone, Tablet, custom widths, also split into iOS and Android). `flows config get`
