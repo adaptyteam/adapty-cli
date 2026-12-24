@@ -68,6 +68,8 @@ const DETAIL = {
     },
 };
 
+const NO_ACCESS = { data: { ...DETAIL.data, access_levels: { inherited: [], own: [], shared: [] }, events: [] } };
+
 const page = (items: unknown[]) => ({ data: items, meta: { pagination: { count: items.length, page: 1, pages: 1 } } });
 
 const NOT_FOUND: Answer = { body: { error_code: 'profile_does_not_exist', errors: { non_field_errors: ['Profile not found'] }, status_code: 404 }, status: 404 };
@@ -201,6 +203,13 @@ describe('profiles reads', () => {
                     'Created               Event                 Product          Transaction ID',
                     '2026-12-02T10:00:00Z  subscription_renewed  premium.monthly  2000000002',
                 ],
+            },
+            {
+                answer: { body: NO_ACCESS },
+                args: ['--profile', PROFILE],
+                id: 'no --json, a profile with no access level and no event: the view says so',
+                path: `/apps/${APP}/profiles/${PROFILE}/`,
+                texts: ['No access levels.\n\nNo events.'],
             },
             {
                 answer: NOT_FOUND,

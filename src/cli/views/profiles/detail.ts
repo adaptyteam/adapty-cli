@@ -20,6 +20,7 @@ const renderEvents = (events: readonly ProfileEvent[]): string => (events.length
 
 export const renderProfile = (answer: ProfileAnswer): string => {
     const { events, ...profile } = answer.data;
+    const hasAccessLevels = Object.values(profile.access_levels).some(levels => levels.length > 0);
 
-    return `${renderRecord(profile)}\n\n${renderEvents(events)}`;
+    return [renderRecord(profile), ...(hasAccessLevels ? [] : ['No access levels.']), renderEvents(events)].join('\n\n');
 };
