@@ -31,8 +31,26 @@ export const CHOOSE_AN_ACTION = 'How to choose: read the message first (`message
     + 'keep the live version. When a language waits for a rejected image (blocked_by_image), fix the image, not the text. After '
     + 'each action, read the message again before the next one.';
 
+/** The help sentence on what a Live A/B test locks. */
+export const LIVE_TEST_LOCK = 'While a Live A/B test uses the message, the change is refused (409 retention_ab_test_locked): stop the '
+    + 'test first.';
+
 /** The help paragraph that the four actions share: the question, the answer and a lost answer. */
 export const ACTION_RULE = 'It asks first in both modes, sandbox and production (--yes; exit 6 when nobody can answer, exit 1 '
     + 'on no); a yes is for this one action on this one message. The answer is the message as it is now: when there was nothing '
     + 'to fix, nothing changes and it is no error, so compare the statuses before you report a result. The action is sent once. '
-    + 'If its answer is lost (exit 5, or 4 on a 5xx), the result is unknown: read the message, do not repeat.';
+    + 'If its answer is lost (exit 5, or 4 on a 5xx), the result is unknown: read the message, do not repeat. '
+    + LIVE_TEST_LOCK;
+
+/** The help paragraph on a write of the audience list, which each such command shares. */
+export const AUDIENCE_WRITE_RULE = 'It asks first in both modes, sandbox and production (--yes; exit 6 when nobody can answer, exit 1 '
+    + 'on no). --list-version is the version of the list that you read in `audiences list`. When the list changed after that read '
+    + '(409 audience_list_version_conflict), nothing is written: read the list again, check the change against it and ask again. '
+    + 'The answer is the whole list with its new version. The write is sent once; if its answer is lost (exit 5, or 4 on a 5xx), '
+    + 'the result is unknown: read the list, do not repeat.';
+
+/** The help paragraph on the variants of an A/B test, which its create and its update share. */
+export const VARIANTS_RULE = '--variants is a JSON array. The first variant is the message that the audience serves now, and it cannot '
+    + 'change. "message_id": null is the variant "Without this audience": its subscribers go on to the next audience that answers, '
+    + 'or the default message; a variant with no "message_id" key is refused, never read as null. Each message is in the test '
+    + 'once. The weights are whole percents that sum to 100; with no weight at all the split is even.';
