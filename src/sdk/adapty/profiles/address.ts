@@ -10,7 +10,7 @@ export type ProfileAddress = {
 
 /**
  * Two routes read a profile: its id in the path, or the customer user id in the query of the route with no id.
- * With both or neither the client would pick a route with no word to the caller, so it refuses.
+ * With both or neither the client would pick a route without telling the caller, so it refuses.
  */
 export const validateProfileAddress = (address: ProfileAddress): Issue[] => {
     const given = [address.profile, address.customerUserId].filter(value => value !== undefined).length;
