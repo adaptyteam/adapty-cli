@@ -28,13 +28,13 @@ export type ProfileRoute = { path: string; query: QueryParams };
 
 /**
  * Each profile route has a twin with no id: `profiles/{id}/<leaf>` is `profiles/<leaf>?customer_user_id=`. The profile
- * itself has no leaf, and `profiles/` is the list, so its twin is `profiles/customer-user/?customer_user_id=`.
+ * itself has no leaf, and `profiles/` is the list, so its twin is `profiles/by-customer-user-id/?customer_user_id=`.
  */
 export const profileRoute = (appId: string, address: ProfileAddress, leaf?: string): ProfileRoute => {
     const base = `/apps/${appId}/profiles`;
 
     if (address.profile === undefined) {
-        return { path: `${base}/${leaf ?? 'customer-user'}`, query: { customer_user_id: address.customerUserId } };
+        return { path: `${base}/${leaf ?? 'by-customer-user-id'}`, query: { customer_user_id: address.customerUserId } };
     }
 
     return { path: leaf === undefined ? `${base}/${address.profile}` : `${base}/${address.profile}/${leaf}`, query: {} };

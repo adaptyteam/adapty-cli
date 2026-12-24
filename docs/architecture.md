@@ -124,7 +124,7 @@ no change. `realtime-url configure`, `messages create`, `messages update`, `mess
 
 `profiles/` is the apps shape, reads only: `address.ts` (the profile address, exactly one of the profile id and the
 customer user id, and `profileRoute`: each profile route `profiles/{id}/<leaf>` has the twin `profiles/<leaf>?customer_user_id=`,
-and the profile itself `profiles/customer-user/?customer_user_id=`; `virtual-currencies` reads its profile routes
+and the profile itself `profiles/by-customer-user-id/?customer_user_id=`; `virtual-currencies` reads its profile routes
 through it), `get.ts` and `list.ts` (the query of each read: a value is sent only when given, as given; the server
 masks the personal data, cuts the events, owns the limits and the defaults), `model.ts` and `resource.ts`. The list and
 the exact search are one route; the search is the list with `filter[search]`.
