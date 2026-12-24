@@ -29,15 +29,15 @@ export type CatalogOption = {
 export type CatalogQuestion = {
     fact_key: string;
     options: CatalogOption[];
-    /** The position on its screen; null for an answered question that the catalog does not have. */
-    order: null | number;
+    /** The position on its screen. */
+    order: number;
     question_id: string;
     question_type: AnswerQuestionType;
     /** `question`: the question can be hidden while its screen shows, so it counts as reached only when seen. */
-    reach?: string;
+    reach: string;
     screen_caption: null | string;
     screen_id: string;
-    /** Null for an answered question that the catalog does not have (also every question of `has_catalog: false`). */
+    /** Null when the catalog does not place the question on a screen. */
     screen_order: null | number;
     title: null | string;
     tracked: boolean;
@@ -76,13 +76,13 @@ export type AnswerOptionReport = {
 };
 
 export type NumberStats = {
-    avg: null | number;
-    max: null | number;
-    median: null | number;
-    min: null | number;
+    avg: number;
+    max: number;
+    median: number;
+    min: number;
 };
 
-export type AnswerQuestionReport = Omit<CatalogQuestion, 'options' | 'reach'> & {
+export type AnswerQuestionReport = Omit<CatalogQuestion, 'options' | 'order' | 'reach'> & {
     answered: number;
     defaulted: number;
     /** False for a question that users answered but the catalog does not have: its title is null. */
@@ -91,7 +91,10 @@ export type AnswerQuestionReport = Omit<CatalogQuestion, 'options' | 'reach'> & 
     number_stats: NumberStats | null;
     /** The catalog's options in authored order, then the other answers given. */
     options: AnswerOptionReport[];
-    reach_basis?: string;
+    /** Null, as `screen_order`, for an answered question that the catalog does not have. */
+    order: null | number;
+    /** What `reached` counted: `screen` or `question`, as the catalog's `reach`. */
+    reach_basis: string;
     reached: number;
     reached_outcome: FlowOutcome;
     respondent_outcome: FlowOutcome;
