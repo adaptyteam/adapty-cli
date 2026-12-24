@@ -1,10 +1,6 @@
-import { assertValid } from '../../core/validation.js';
-
-import { profileRoute, validateProfileAddress } from './address.js';
 import { getQuery } from './get.js';
 import { listQuery, searchQuery } from './list.js';
 
-import type { ProfileAddress } from './address.js';
 import type { GetProfileOptions } from './get.js';
 import type { ListProfilesOptions, SearchProfilesOptions } from './list.js';
 import type { ProfileAnswer, ProfileList } from './model.js';
@@ -16,17 +12,14 @@ export const profiles = (http: Http) => {
 
     return {
         /** One profile with its access levels, attributes and newest events. */
-        get: async (
-            appId: string,
-            address: ProfileAddress,
-            options: GetProfileOptions = {},
-        ): Promise<ProfileAnswer> => {
-            assertValid(validateProfileAddress(address));
+        get: (appId: string, profileId: string, options: GetProfileOptions = {}) =>
+            http.get<ProfileAnswer>(`${base(appId)}/${profileId}`, { query: getQuery(options) }),
 
-            const route = profileRoute(appId, address);
-
-            return http.get<ProfileAnswer>(route.path, { query: { ...route.query, ...getQuery(options) } });
-        },
+        /** The same profile by the customer user id that the app set. */
+        getByCustomerUserId: (appId: string, customerUserId: string, options: GetProfileOptions = {}) =>
+            http.get<ProfileAnswer>(`${base(appId)}/by-customer-user-id`, {
+                query: { customer_user_id: customerUserId, ...getQuery(options) },
+            }),
 
         /** One page of the newest profiles of the app. */
         list: (appId: string, options: ListProfilesOptions = {}) =>

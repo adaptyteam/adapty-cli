@@ -1,3 +1,4 @@
+import type { Issue } from '../../core/errors.js';
 import type { QueryParams } from '../../core/http/index.js';
 
 /** One currency of a ledger row: what it changed and the balance after it. */
@@ -93,3 +94,33 @@ export const ledgerQuery = (query: LedgerQuery): QueryParams => ({
     'page[size]': query.pageSize,
     'timezone': query.timezone,
 });
+
+/** A profile by its id or by the customer user id of the app: exactly one of the two. */
+export type ProfileAddress = {
+    customerUserId?: string | undefined;
+    /** The profile id. */
+    profile?: string | undefined;
+};
+
+/**
+ * Two routes read a profile: its id in the path, or the customer user id in the query of the route with no id.
+ * With both or neither the client would pick a route with no word to the caller, so it refuses.
+ */
+export const validateProfileAddress = (address: ProfileAddress): Issue[] => {
+    const given = [address.profile, address.customerUserId].filter(value => value !== undefined).length;
+
+    return given === 1
+        ? []
+        : [{
+                fields: ['profile', 'customerUserId'],
+                message: `${given === 0 ? 'name the profile' : 'pass only one of the two'}: {profile} or {customerUserId}`,
+            }];
+};
+
+/** The path of a profile read and its query part: by id in the path, or by customer user id in the query. */
+type ProfileRoute = { path: string; query: QueryParams };
+
+export const profileRoute = (appId: string, address: ProfileAddress, leaf: string): ProfileRoute =>
+    (address.profile === undefined
+        ? { path: `/apps/${appId}/profiles/virtual-currencies/${leaf}`, query: { customer_user_id: address.customerUserId } }
+        : { path: `/apps/${appId}/profiles/${address.profile}/virtual-currencies/${leaf}`, query: {} });

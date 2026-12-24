@@ -1,4 +1,4 @@
-import { validateProfileAddress } from '../../../../../sdk/adapty/profiles/index.js';
+import { validateProfileAddress } from '../../../../../sdk/adapty/virtual-currencies/index.js';
 import { assertValid } from '../../../../../sdk/core/validation.js';
 import { AdaptyCommand } from '../../../../base/adapty/index.js';
 import { appIdFlag } from '../../../../input/app.js';

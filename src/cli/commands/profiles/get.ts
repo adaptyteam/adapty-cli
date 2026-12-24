@@ -1,6 +1,6 @@
 import { Flags } from '@oclif/core';
 
-import { validateProfileAddress } from '../../../sdk/adapty/index.js';
+import { validateProfileAddress } from '../../../sdk/adapty/virtual-currencies/index.js';
 import { assertValid } from '../../../sdk/core/validation.js';
 import { AdaptyCommand } from '../../base/adapty/index.js';
 import { appIdFlag } from '../../input/app.js';
@@ -36,10 +36,13 @@ export default class ProfilesGet extends AdaptyCommand {
 
         assertValid(validateProfileAddress(address));
 
-        const profile = await this.adapty.profiles.get(flags.app, address, {
-            eventsLimit: flags['events-limit'],
-            showPersonalData: showPersonalData(flags),
-        });
+        // assertValid left exactly one of the two, so the empty default is never sent.
+        const { customerUserId = '', profile: profileId } = address;
+        const options = { eventsLimit: flags['events-limit'], showPersonalData: showPersonalData(flags) };
+
+        const profile = await (profileId === undefined
+            ? this.adapty.profiles.getByCustomerUserId(flags.app, customerUserId, options)
+            : this.adapty.profiles.get(flags.app, profileId, options));
 
         this.render(profile, renderProfile);
 

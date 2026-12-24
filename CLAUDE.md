@@ -101,7 +101,7 @@ src/
     access-levels/   # list, get, create, update; delete (asks first; implementation in src/cli/commands/access-levels)
     profiles/        # get (--profile or --customer-user-id), list, search — reads only; each flag is sent only when
                      # given (the server masks, cuts the events and picks the defaults). Implementation in
-                     # src/cli/commands/profiles, the resource and the profile address in src/sdk/adapty/profiles
+                     # src/cli/commands/profiles, the resource in src/sdk/adapty/profiles
     virtual-currencies/ # list, get, create, update, mappings (upsert, delete), transactions list, profiles (transactions
                      # list, transactions create, balances get); create, the mapping writes and the profile adjustment ask
                      # (--yes; the mapping writes need --expected-updated-at with --yes); the adjustment sends an

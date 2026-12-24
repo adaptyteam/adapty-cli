@@ -72,7 +72,6 @@ export { platforms } from './apps/index.js';
 export { offerPushStores, offerTypes } from './product-offers/index.js';
 export { decideSave, isFailed, isPending, isSynced, storePrices, storesWritten } from './product-prices/index.js';
 export { productPeriods, productStores } from './products/index.js';
-export { validateProfileAddress } from './profiles/index.js';
 export { appStorePreferences, customPreferences, playStorePreferences, refundStores } from './refund-saver/index.js';
 export { developerErrorParser } from './errors.js';
 export { sentiments } from './feedback/index.js';
@@ -301,7 +300,6 @@ export type {
     ListProfilesOptions,
     ProfileAccessLevel,
     ProfileAccessLevels,
-    ProfileAddress,
     ProfileAnswer,
     ProfileAttribution,
     ProfileCustomAttribute,
@@ -358,6 +356,7 @@ export type {
     LedgerQuery,
     LedgerRow,
     MappingItem,
+    ProfileAddress,
     UpdateVirtualCurrencyInput,
     UpsertedMappings,
     VirtualCurrenciesApi,
