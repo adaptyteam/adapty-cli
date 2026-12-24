@@ -610,12 +610,12 @@ adapty flows answers get FLOW_ID --app UUID --date-from 2026-11-01 --date-to 202
 ```
 
 `catalog` lists the questions of a version with the `fact_key` that `--answer` and `--split-by-answer` take, the
-values of each, and whether it is counted (`untracked_reason` says why not). Take every key from it; a key of the
-flow that names no question is not refused, it matches nobody. `get` prints the users who entered, then for each
-question its counts, what its respondents bought and a table of its answers (users, share, CR purchases, CR trials,
-ARPU, revenue; a toggle's answers are On and Off). With `--answer` the report is about the users with those answers,
-and a `Share (all)` column gives each answer's share among all users. `--json` prints the answer unchanged. A flow collects answers only
-with `analytics.collectAnswers: true` in its draft (`flows draft update`), from the next published version on.
+values of each, and whether it is counted (`untracked_reason` says why not). `get` prints the users who entered, then
+for each question its counts, what its respondents bought and a table of its answers (users, share, CR purchases, CR
+trials, ARPU, revenue; a toggle's answers are On and Off). With `--answer` the report is about the users with those
+answers, and a `Share (all)` column gives each answer's share among all users. `--json` prints the answer unchanged.
+How to turn the collection of answers on, how to read the numbers, and what each refusal of a key means:
+[`docs/agent/flow-answers.md`](docs/agent/flow-answers.md).
 
 ### Fonts
 

@@ -28,9 +28,8 @@ export const parseAnswer = (input: string): Promise<AnswerFilter> => {
 export const answerFlag = {
     answer: Flags.custom<AnswerFilter>({
         description: `Keep the users whose latest answer to a question is one of these values: ${ANSWER_FORMAT}, the key `
-            + 'as `flows answers catalog` gives it (never built by hand: a key of this flow that names no question is '
-            + 'accepted and matches nobody); option ids, true or false for a toggle, a number as text (34, 12.5). '
-            + 'Repeatable: every question must match (AND), any value of one question (OR)',
+            + 'as `flows answers catalog` gives it for the same version; option ids, true or false for a toggle, a '
+            + 'number as text (34, 12.5). Repeatable: every question must match (AND), any value of one question (OR)',
         multiple: true,
         parse: parseAnswer,
     })(),
@@ -44,8 +43,7 @@ export const parseSplitByAnswer = (input: string): Promise<string> => (input.tri
 export const splitByAnswerFlag = {
     'split-by-answer': Flags.string({
         description: 'Show the funnel once more for each answer to this question: the fact_key of a choice or toggle '
-            + 'question, as `flows answers catalog` gives it (a key of this flow that names no question puts every user '
-            + 'in "No answer"). The table grows by two columns per answer: for a question with many answers read --json',
+            + 'question, as `flows answers catalog` gives it for the same version. The table grows by two columns per answer: for a question with many answers read --json',
         parse: parseSplitByAnswer,
     }),
 };

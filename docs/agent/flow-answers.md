@@ -18,13 +18,12 @@ audience, subscription state); the answers report and the funnel share them.
 
 ## Workflow
 
-1. `adapty flows answers catalog FLOW --app APP --json`. Check `collect_answers` and each question's `tracked`. If
-   the flow collects nothing yet, see "Collecting answers" below; there is nothing to read until a version that
-   collects is published and used.
-2. Take each `fact_key` from the catalog. **Never build a key** (`flow_answer:<flow_id>:<question_id>` is how it looks,
-   not a rule to rely on). The server checks only that a key belongs to this flow: a key of another flow is refused,
-   but a key of this flow that names no question is accepted and matches nobody, so a typo gives zeros in the report
-   (and every user in "No answer" when it is the split), not an error.
+1. `adapty flows answers catalog FLOW --app APP --json`. Check `has_catalog`, `collect_answers` (it tells
+   something only with `has_catalog: true`) and each question's `tracked`. If the flow collects nothing yet, see
+   "Collecting answers" below; there is nothing to read until a version that collects is published and used.
+2. Take each `fact_key` from the catalog of the version you read: the same `--flow-version-id`, or none for the
+   published version. **Never build a key** (`flow_answer:<flow_id>:<question_id>` is how it looks, not a rule to rely
+   on). The server refuses a key that is not a counted question of the version: see "Refusals".
 3. `adapty flows answers get FLOW --app APP --date-from … --date-to … --date-type purchase_date --json`.
 4. To compare groups: `--answer <fact_key>=<value>` narrows the report to the users with that answer ("among the
    users who chose X, how did they answer the rest, and did they buy"); `baseline` gives the same figures for all
@@ -33,6 +32,9 @@ audience, subscription state); the answers report and the funnel share them.
 The values of `--answer`: an option `id` from the catalog for a choice, `true` or `false` for a toggle, a number as
 text for a Number Picker (`34`, `12.5`, as the report's `options[].value` writes it). Several values of one question
 are OR; several `--answer` flags are AND; the same key given twice keeps all its values. At most 10 questions.
+Unlike a key, a value is not checked: one that nobody gave matches nobody, so a misspelled one gives zeros or, beside a
+correct value, a count that is too low. Only `__no_answer__` is refused: `--answer` cannot ask for the users without an
+answer.
 
 ## Reading the numbers
 
@@ -60,12 +62,14 @@ are OR; several `--answer` flags are AND; the same key given twice keeps all its
 - `screens[]` gives, per screen with questions, its exact `viewers` and `step_orders`, the steps at which the funnel of
   the same flags shows it (none or several is valid).
 - A user who logs in to an existing account in the middle of the flow is two profiles, and a purchase after the login
-  is not linked to the answers before it. Answers exist only for versions published with collection on.
+  is not linked to the answers before it. Only a version published with collection on gets
+  answers.
 
 ## Collecting answers
 
-A flow collects answers only when its config says so, and only from the next published version on. Earlier versions
-have no answers (`has_catalog: false` for a version published before the feature). Which questions count:
+A flow collects answers only when its config says so, and only from the next published version on. A version
+without a catalog (`has_catalog: false`) does not tell its questions: `flows answers get` without `--answer` lists those
+that were answered, with their keys. Which questions count:
 
 - **The flow**: `analytics.collectAnswers: true` in the shared config. Absent, `false` or malformed is off: no question
   sends answers, and the catalog marks every question `flow_collection_off`.
@@ -105,17 +109,19 @@ With the CLI, through the whole draft (every layout in one write):
 | `ineligible_duplicate_ids` | two options share an id, the group id is used on more than one screen, or two questions share an id | make the ids unique, publish |
 | `ineligible_other` | an id longer than 128 characters; more than 100 options; an option id `__all__` or `__no_answer__` (reserved); a group the answers cannot be read from; a Number Picker that `flow_user_input` does not report | shorten or rename the ids, split the options, or rebuild the question, publish |
 
-An untracked question is still listed in the report, with zeros, and is not usable as a funnel filter.
+An untracked question is still listed in the report, with zeros; `--answer` and `--split-by-answer` refuse it.
 
 ## Refusals
 
 Exit 4 with the server's text, the refused part named as the flag you typed:
 
-- `profile_fact_key_not_of_flow`: a key of another flow, or not a flow answer key at all (`--answer` or
-  `--split-by-answer`). A key of this flow that names no question is not refused: it matches nobody (all zeros, every
-  user in "No answer" in a split). Take the keys from the catalog.
-- `profile_fact_not_groupable`: `--split-by-answer` with a number question. Split by a choice or toggle question;
-  filter a number question with `--answer`.
+- `profile_fact_key_not_of_flow`: a key of another flow, or not a flow answer key at all.
+- `profile_fact_key_not_of_version`: a key of this flow whose question the version read does not have: it is not in the
+  catalog of the version, and nobody answered it there. Read the catalog with the same `--flow-version-id`. A question
+  keeps its key across versions: after a publish that removed it, pass the `--flow-version-id` of an earlier version.
+- `profile_fact_not_tracked`: the catalog has the question, but it is not counted in this version. Take another
+  question, or see "Collecting answers" for the reason in `untracked_reason` and its fix.
+- `profile_fact_not_groupable`: `--split-by-answer` with a number question.
 - With two or more refused keys the code is `base_error`. In `--json` read `error.errors`: one entry per refused part,
   under `fact_filters.<i>.fact_key` (the i-th distinct question of your `--answer` flags, from 0) or `group_by_fact`.
   Never decide from `error_code` alone.
