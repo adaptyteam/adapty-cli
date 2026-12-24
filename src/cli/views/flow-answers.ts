@@ -1,17 +1,12 @@
-import { csvLine } from './csv.js';
 import { table } from './table.js';
 
-import type { Cell } from './csv.js';
 import type {
     AnswerOptionReport,
     AnswerQuestionReport,
-    BaselineOption,
-    BaselineQuestion,
     CatalogQuestion,
     FlowAnswersAnswer,
     FlowAnswersCatalogAnswer,
     FlowOutcome,
-    NumberStats,
 } from '../../sdk/adapty/index.js';
 
 /**
@@ -266,133 +261,4 @@ export const renderAnswersReport = ({ data }: FlowAnswersAnswer, context: Answer
     }
 
     return lines.join('\n');
-};
-
-// CSV
-
-const OUTCOME_FIELDS = [
-    'profiles',
-    'trials',
-    'purchases',
-    'revenue',
-    'trial_profiles',
-    'purchasers',
-    'trial_conversion',
-    'purchase_conversion',
-    'arpu',
-] as const;
-
-const STATS_FIELDS = ['min', 'max', 'avg', 'median'] as const;
-
-const TEXT_COLUMNS = [
-    'level',
-    'fact_key',
-    'question_id',
-    'question_type',
-    'title',
-    'value',
-    'in_catalog',
-    'tracked',
-    'untracked_reason',
-    'reach_basis',
-    'screen_id',
-    'screen_order',
-    'screen_caption',
-    'order',
-    'screen_viewers',
-    'screen_step_orders',
-];
-
-/** The columns that `baseline.*` repeats for all users. */
-const FIGURE_COLUMNS = [
-    'entered',
-    'reached',
-    'answered',
-    'defaulted',
-    'skipped',
-    'respondents',
-    'response_rate',
-    'share_of_respondents',
-    ...OUTCOME_FIELDS,
-    ...STATS_FIELDS.map(name => `number_stats.${name}`),
-];
-
-const REACHED_COLUMNS = OUTCOME_FIELDS.map(name => `reached_outcome.${name}`);
-const VERSION_COLUMNS = ['flow_id', 'flow_version_id', 'version', 'has_catalog', 'collect_answers'];
-
-type Row = Record<string, Cell>;
-
-/** The fields of `item` that are cells, under their own names: a field the item lacks stays an empty cell. */
-const pick = (item: object, names: readonly string[], prefix = ''): Row => {
-    const fields = item as Record<string, unknown>;
-
-    return Object.fromEntries(names
-        .filter(name => ['boolean', 'number', 'string'].includes(typeof fields[name]) || fields[name] === null)
-        .map(name => [`${prefix}${name}`, fields[name] as Cell]));
-};
-
-const outcomeOf = (outcome: FlowOutcome | null | undefined, prefix = ''): Row =>
-    (outcome === null || outcome === undefined ? {} : pick(outcome, OUTCOME_FIELDS, prefix));
-
-const statsOf = (stats: NumberStats | null | undefined): Row =>
-    (stats === null || stats === undefined ? {} : pick(stats, STATS_FIELDS, 'number_stats.'));
-
-/** The figures of a question or an answer: its counts, its outcome (respondents' for a question), its number stats. */
-const figuresOf = (item: AnswerOptionReport | AnswerQuestionReport | BaselineOption | BaselineQuestion): Row => ({
-    ...pick(item, ['reached', 'answered', 'defaulted', 'skipped', 'respondents', 'response_rate', 'share_of_respondents']),
-    ...outcomeOf('respondent_outcome' in item ? item.respondent_outcome : item.outcome),
-    ...('number_stats' in item ? statsOf(item.number_stats) : {}),
-});
-
-/**
- * Every field of the answer, one row each: `total` (the population and the version), then for each question a
- * `question` row (its catalog fields, its screen's viewers and funnel steps, its counts, its respondents' outcome in
- * the outcome columns, `reached_outcome.*`, `number_stats.*`) and an `answer` row per answer (its users, share and
- * outcome), every row with the question's key. With answer filters, `baseline.*` columns carry the same figures for all
- * users.
- */
-export const answersReportCsv = ({ data }: FlowAnswersAnswer): string => {
-    const baseline = data.baseline;
-    const ownColumns = [...TEXT_COLUMNS, ...FIGURE_COLUMNS, ...REACHED_COLUMNS, ...VERSION_COLUMNS];
-    const baseColumns = baseline === null ? [] : FIGURE_COLUMNS.map(name => `baseline.${name}`);
-    const screens = new Map(data.screens.map(screen => [screen.screen_id, screen]));
-
-    const line = (row: Row, base: Row | undefined): string => csvLine([
-        ...ownColumns.map(name => row[name]),
-        ...(baseline === null ? [] : FIGURE_COLUMNS.map(name => base?.[name])),
-    ]);
-
-    const rows = [line(
-        { ...pick(data, ['entered', ...VERSION_COLUMNS]), level: 'total' },
-        baseline === null ? undefined : { entered: baseline.entered },
-    )];
-
-    for (const question of data.questions) {
-        const base = baseline?.questions.find(item => item.fact_key === question.fact_key);
-        const key = pick(question, ['fact_key', 'question_id', 'question_type']);
-        const screen = screens.get(question.screen_id);
-
-        rows.push(line(
-            {
-                ...pick(question, TEXT_COLUMNS),
-                ...figuresOf(question),
-                ...outcomeOf(question.reached_outcome, 'reached_outcome.'),
-                level: 'question',
-                screen_step_orders: screen?.step_orders.join(' '),
-                screen_viewers: screen?.viewers,
-            },
-            base === undefined ? undefined : figuresOf(base),
-        ));
-
-        for (const option of question.options) {
-            const baseOption = base?.options.find(item => item.value === option.value);
-
-            rows.push(line(
-                { ...key, ...pick(option, ['in_catalog', 'title', 'value']), ...figuresOf(option), level: 'answer' },
-                baseOption === undefined ? undefined : figuresOf(baseOption),
-            ));
-        }
-    }
-
-    return [csvLine([...ownColumns, ...baseColumns]), ...rows].join('\n');
 };

@@ -10,7 +10,7 @@ of the flow draft and a publish: ask the user first.
 | Command | Flags | What it answers |
 |---------|-------|-----------------|
 | `flows answers catalog <flow_id>` | `--app`; `--flow-version-id` | The questions of one version (the published one when omitted), in screen order: `fact_key`, `question_type`, `title`, `screen_caption`, `options` (`id`, `title`), `tracked` and `untracked_reason`, `reach`. Also `collect_answers` and `has_catalog` of the version. |
-| `flows answers get <flow_id>` | `--app`, `--date-from`, `--date-to`, `--date-type purchase_date\|profile_install_date` (required); `--flow-version-id`, `--filter key=value[,value]`, `--answer <fact_key>=<value>[,<value>]`, `--timezone`, `--csv` | Per question: `reached`, `answered`, `defaulted`, `skipped`, `respondents`, `response_rate`, `reached_outcome`, `respondent_outcome`, `number_stats`; per answer (`options[]`): `answered`, `defaulted`, `share_of_respondents`, `outcome`. Also `entered`, `screens[]` and, with `--answer`, `baseline`. |
+| `flows answers get <flow_id>` | `--app`, `--date-from`, `--date-to`, `--date-type purchase_date\|profile_install_date` (required); `--flow-version-id`, `--filter key=value[,value]`, `--answer <fact_key>=<value>[,<value>]`, `--timezone` | Per question: `reached`, `answered`, `defaulted`, `skipped`, `respondents`, `response_rate`, `reached_outcome`, `respondent_outcome`, `number_stats`; per answer (`options[]`): `answered`, `defaulted`, `share_of_respondents`, `outcome`. Also `entered`, `screens[]` and, with `--answer`, `baseline`. |
 | `flows funnel get <flow_id>` | the funnel flags, plus `--answer` and `--split-by-answer <fact_key>` | The screen funnel of the users with these answers; with the split, the funnel of each answer (`fact_segments[]`) and what each segment bought (`outcome`). |
 
 `--filter` takes the keys and values of `adapty flows funnel values` (platform, store, country, attribution, placement
@@ -137,14 +137,9 @@ a note on stderr says so. With `--json` the catalog is not read.
 ## Output formats
 
 `--csv` of `flows funnel get` is the server's file of the whole funnel and does not go with `--split-by-answer`
-(exit 2). `--csv` of `flows answers get` is built by the CLI and has every field of the answer: a `total` row
-(`entered` and the version: `flow_id`, `flow_version_id`, `version`, `has_catalog`, `collect_answers`), a `question` row
-per question (its catalog fields, `reach_basis`, its screen's `screen_viewers` and `screen_step_orders`, its counts, its
-respondents' outcome in the outcome columns, `reached_outcome.*`, `number_stats.*`) and an `answer` row per answer (its
-users, share and outcome), every row with the question's `fact_key`; under `--answer`, `baseline.*` columns carry the
-figures for all users.
+(exit 2). `flows answers get` has no `--csv`: `--json` has every field.
 
 The split table of `flows funnel get --split-by-answer` shows, per step, the users who reached it and the drop rate
 there, for all users and for each answer (two columns per answer, the label over them, cut at 20 characters). It grows
 by one column group per answer, so a question with many answers makes a wide table: read `--json` (every segment's
-`summary`, `steps` and `outcome`), or `flows answers get --csv` for what each answer bought.
+`summary`, `steps` and `outcome`).

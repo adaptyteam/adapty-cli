@@ -58,7 +58,7 @@ src/
                      # funnel/ (get, values — the screen funnel of one flow version, --csv is the dashboard CSV from the server;
                      # get takes --answer and --split-by-answer; implementation in src/cli/commands/flows/funnel);
                      # answers/ (catalog, get — the quiz questions of a version with their fact_key, and the answers
-                     # report, --csv built by the CLI; the flags and the refusal words in cli/base/adapty/answer-flags.ts,
+                     # report; the flags and the refusal words in cli/base/adapty/answer-flags.ts,
                      # implementation in src/cli/commands/flows/answers, rules in src/sdk/adapty/flow-answers.ts);
                      # versions/ (list, get, preview, rename, restore — the version history; restore asks before it
                      # replaces a draft, --yes needs --expected-updated-at); duplicate (a copy as a new flow;

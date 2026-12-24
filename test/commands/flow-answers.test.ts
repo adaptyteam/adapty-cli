@@ -483,51 +483,7 @@ describe('flows answers', () => {
             ]);
         });
 
-        it('--csv prints a total row, a row per question and a row per answer, with baseline columns under answer filters', async () => {
-            fetchStub = mockFetch([REPORT, FILTERED_REPORT]);
-
-            const plain = (await runCommand(`${GET} --csv`)).stdout.split('\n');
-            const filtered = (await runCommand(`${GET} --csv --answer ${GOAL}=lose_weight`)).stdout.split('\n');
-
-            const COLUMNS = 'level,fact_key,question_id,question_type,title,value,in_catalog,tracked,untracked_reason,reach_basis,'
-                + 'screen_id,screen_order,screen_caption,order,screen_viewers,screen_step_orders,entered,reached,answered,defaulted,'
-                + 'skipped,respondents,response_rate,share_of_respondents,profiles,trials,purchases,revenue,trial_profiles,purchasers,'
-                + 'trial_conversion,purchase_conversion,arpu,number_stats.min,number_stats.max,number_stats.avg,number_stats.median,'
-                + 'reached_outcome.profiles,reached_outcome.trials,reached_outcome.purchases,reached_outcome.revenue,'
-                + 'reached_outcome.trial_profiles,reached_outcome.purchasers,reached_outcome.trial_conversion,'
-                + 'reached_outcome.purchase_conversion,reached_outcome.arpu,flow_id,flow_version_id,version,has_catalog,collect_answers';
-
-            expect(plain[0]).to.equal(COLUMNS);
-
-            expect(plain.slice(1, 4)).to.deep.equal([
-                `total,,,,,,,,,,,,,,,,4,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,${FLOW_ID},${VERSION_ID},3,true,true`,
-                `question,${GOAL},goal,multi_choice,What is your goal?,,true,true,,screen,scr_goal,1,Goal,0,4,2,,4,2,0,2,2,50,,`
-                + '2,0,1,9.99,0,1,0,50,5,,,,,4,0,1,9.99,0,1,0,25,2.5,,,,,',
-                `answer,${GOAL},goal,multi_choice,Lose weight,lose_weight,true,,,,,,,,,,,,2,0,,,,100,`
-                + '2,0,1,9.99,0,1,0,50,5,,,,,,,,,,,,,,,,,,',
-            ]);
-
-            // A number question has its stats; a screen at two funnel steps lists both
-            expect(plain[6]).to.equal(`question,${AGE},age,number,How old are you?,,true,true,,screen,scr_age,2,,0,2,3 4,,2,0,1,1,1,50,,`
-                + '1,0,0,0,0,0,0,0,0,34,34,34,34,2,0,0,0,0,0,0,0,0,,,,,');
-
-            expect(plain).to.include(`question,${PLAN},plan,single_choice,,,true,false,disabled_by_author,question,scr_goal,1,Goal,1,4,2,,`
-                + '0,0,0,0,0,,,0,0,0,0,0,0,,,,,,,,0,0,0,0,0,0,,,,,,,,');
-
-            expect(plain).to.have.length(1 + 1 + 3 + 1 + 2 + 1);
-
-            const baseColumns = ['entered', 'reached', 'answered', 'defaulted', 'skipped', 'respondents', 'response_rate',
-                'share_of_respondents', 'profiles', 'trials', 'purchases', 'revenue', 'trial_profiles', 'purchasers',
-                'trial_conversion', 'purchase_conversion', 'arpu', 'number_stats.min', 'number_stats.max', 'number_stats.avg',
-                'number_stats.median'].map(name => `baseline.${name}`);
-
-            expect(filtered[0]).to.equal([COLUMNS, ...baseColumns].join(','));
-            expect(filtered[1]).to.match(/,true,true,10(?:,){20}$/);
-            expect(filtered[2]).to.match(/,,9,6,0,3,6,66\.67,,6,0,0,0,0,0,0,0,0,,,,$/);
-            expect(filtered[3]).to.match(/,,,2,0,,,,33\.33,2,0,0,0,0,0,0,0,0,,,,$/);
-        });
-
-        it('exits 2 and sends no request for an --answer without a key or with an empty value, and for --csv with --json', async () => {
+        it('exits 2 and sends no request for an --answer without a key or with an empty value', async () => {
             fetchStub = mockFetch([REPORT]);
 
             for (const answer of ['goal', '=x', `${GOAL}=`, `${GOAL}=a,`]) {
@@ -537,14 +493,6 @@ describe('flows answers', () => {
                 expect(error?.message, answer).to.contain('<fact_key>=<value>[,<value>]');
             }
 
-            process.exitCode = undefined;
-            await runCommand(`${GET} --csv --json`);
-
-            const exit = process.exitCode;
-
-            process.exitCode = 0;
-
-            expect(exit).to.equal(exitCode.usage);
             expect(fetchStub.callCount).to.equal(0);
         });
 

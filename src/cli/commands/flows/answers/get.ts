@@ -6,14 +6,13 @@ import {
     explainAnswerRefusal,
     filterFlags,
     flowIdArg,
-    metricsCsvFlag,
     parseExactFilter,
     periodFlags,
     requiredDateTypeFlag,
 } from '../../../base/adapty/index.js';
 import { appIdFlag } from '../../../input/app.js';
 import { uuidParser } from '../../../input/uuid.js';
-import { answersReportCsv, renderAnswersReport } from '../../../views/flow-answers.js';
+import { renderAnswersReport } from '../../../views/flow-answers.js';
 
 import type { AnalyticsFilter, FlowAnswersAnswer, FlowAnswersInput } from '../../../../sdk/adapty/index.js';
 
@@ -26,7 +25,6 @@ export default class FlowsAnswersGet extends AdaptyCommand {
         '<%= config.bin %> flows answers get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-to 2026-11-30 --date-type purchase_date',
         '<%= config.bin %> flows answers get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-to 2026-11-30 --date-type purchase_date '
         + '--answer flow_answer:FLOW_UUID:goal=lose_weight,sleep_better --filter platform=iOS',
-        '<%= config.bin %> flows answers get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-to 2026-11-30 --date-type profile_install_date --csv > answers.csv',
     ];
 
     static override flags = {
@@ -34,7 +32,6 @@ export default class FlowsAnswersGet extends AdaptyCommand {
         ...periodFlags,
         ...requiredDateTypeFlag,
         ...answerFlag,
-        ...metricsCsvFlag,
         'filter': Flags.custom<AnalyticsFilter>({
             description: 'Keep the users with these values of a filter key: key=value[,value], as `flows funnel values` lists them '
                 + '(repeatable; `\\,` for a comma inside a value; values exactly as written)',
@@ -65,16 +62,12 @@ export default class FlowsAnswersGet extends AdaptyCommand {
             throw explainAnswerRefusal(error, { answers: input.answers });
         });
 
-        if (flags.csv) {
-            this.render(answer, answersReportCsv);
-        } else {
-            this.render(answer, value => renderAnswersReport(value, {
-                dateFrom: input.dateFrom,
-                dateTo: input.dateTo,
-                dateType: input.dateType,
-                versionGiven: input.flowVersionId !== undefined,
-            }));
-        }
+        this.render(answer, value => renderAnswersReport(value, {
+            dateFrom: input.dateFrom,
+            dateTo: input.dateTo,
+            dateType: input.dateType,
+            versionGiven: input.flowVersionId !== undefined,
+        }));
 
         return answer;
     }

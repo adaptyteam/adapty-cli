@@ -606,7 +606,7 @@ tab of the dashboard; read-only).
 adapty flows answers catalog FLOW_ID --app UUID [--flow-version-id UUID]
 adapty flows answers get FLOW_ID --app UUID --date-from 2026-11-01 --date-to 2026-11-30 \
   --date-type purchase_date|profile_install_date [--flow-version-id UUID] \
-  [--filter key=value[,value] ...] [--answer FACT_KEY=value[,value] ...] [--timezone Europe/Berlin] [--csv]
+  [--filter key=value[,value] ...] [--answer FACT_KEY=value[,value] ...] [--timezone Europe/Berlin]
 ```
 
 `catalog` lists the questions of a version with the `fact_key` that `--answer` and `--split-by-answer` take, the
@@ -614,8 +614,7 @@ values of each, and whether it is counted (`untracked_reason` says why not). Tak
 flow that names no question is not refused, it matches nobody. `get` prints the users who entered, then for each
 question its counts, what its respondents bought and a table of its answers (users, share, CR purchases, CR trials,
 ARPU, revenue; a toggle's answers are On and Off). With `--answer` the report is about the users with those answers,
-and a `Share (all)` column gives each answer's share among all users. `--json` prints the answer unchanged; `--csv`
-is built by the CLI with every field (a total row, a row per question and per answer). A flow collects answers only
+and a `Share (all)` column gives each answer's share among all users. `--json` prints the answer unchanged. A flow collects answers only
 with `analytics.collectAnswers: true` in its draft (`flows draft update`), from the next published version on.
 
 ### Fonts

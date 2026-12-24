@@ -344,7 +344,7 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-09-01 --date-t
   each answer to one choice or toggle question; see [Flow quiz answers](#flow-quiz-answers). With the split, the
   table is what each segment bought (users, CR purchases, CR trials, ARPU, revenue; `All users` first) and, per step,
   the users of each segment who reached it and its drop rate there (two columns per segment, so a question with many
-  answers makes a wide table: read `--json`, or `flows answers get --csv` for what each answer bought); `--json` adds `group_by_fact`, `fact_segments[]` (each with `value`, `summary`,
+  answers makes a wide table: read `--json`); `--json` adds `group_by_fact`, `fact_segments[]` (each with `value`, `summary`,
   `steps`, `outcome`) and `outcome`. `--csv` is the whole funnel only, so it does not go with `--split-by-answer`.
 
 ## Flow quiz answers
@@ -357,7 +357,7 @@ flow starts collecting answers, is `docs/agent/flow-answers.md` in the adapty-cl
 | Command | Required flags / notes |
 |---------|------------------------|
 | `flows answers catalog <flow_id>` | `--app`; optional `--flow-version-id` (the published version when omitted). The questions of the version: `fact_key`, type, title, screen, options, whether each is counted (`tracked`, `untracked_reason`) |
-| `flows answers get <flow_id>` | `--app`, `--date-from`, `--date-to`, `--date-type purchase_date\|profile_install_date` (all required, no default); `--flow-version-id`, `--filter key=value[,value]` (repeatable; the keys of `flows funnel values`), `--answer <fact_key>=<value>[,<value>]` (repeatable), `--timezone`, `--csv` |
+| `flows answers get <flow_id>` | `--app`, `--date-from`, `--date-to`, `--date-type purchase_date\|profile_install_date` (all required, no default); `--flow-version-id`, `--filter key=value[,value]` (repeatable; the keys of `flows funnel values`), `--answer <fact_key>=<value>[,<value>]` (repeatable), `--timezone` |
 
 ```sh
 adapty flows answers catalog FLOW_UUID --app APP_UUID --json
@@ -378,10 +378,7 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-t
 - **Output.** `get` prints the users who entered, then for each question its counts (saw the screen, or saw the
   question when `reach_basis` is `question`; answered, left the default, skipped, response rate), what its respondents bought, and a table of its answers (users, share, CR
   purchases, CR trials, ARPU, revenue). A multi choice user counts in each chosen answer, so the shares can add up to
-  more than 100%. `--json` is the answer unchanged; `--csv` is built by the CLI and has every field: a `total` row
-  (`entered` and the version fields), a `question` row per question (with `reached_outcome.*`, `number_stats.*`,
-  `reach_basis` and its screen's viewers and funnel steps) and an `answer` row per answer, all with the question's
-  `fact_key`, and `baseline.*` columns under `--answer`. `—` (null in `--json`) is a rate with nothing to divide, never 0.
+  more than 100%. `--json` is the answer unchanged, with every field; there is no `--csv`. `—` (null in `--json`) is a rate with nothing to divide, never 0.
 - **Collecting.** A flow collects answers only with `analytics.collectAnswers: true` in the draft's `shared_config`,
   and only from the next published version on (`flows draft get --json`, edit, `flows draft update`, `flows publish`;
   ask the user first). Every choice, toggle and Number Picker question then counts, unless its `analytics.track` is

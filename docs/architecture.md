@@ -352,10 +352,7 @@ text or JSON.
   `views/flow-funnel.ts` prints the screen funnel (summary, steps, and the screens of a
   step that has more than one; split by an answer: what each segment bought, then each segment's users per step).
   `views/flow-answers.ts` prints the answers catalog (one row per question) and the answers report (one table per
-  question; its CSV is built from the answer and has every field: a total row with the population and the version,
-  a row per question and per answer, `baseline.*` columns under answer filters; `screens[]` has no row of its own:
-  each question row carries its screen's `screen_viewers` and `screen_step_orders`, since every entry of `screens[]`
-  is the screen of at least one question).
+  question).
 - `output/` — plain functions for a command whose stdout is a file: stream bytes to stdout, send the
   `--json` error object to stderr, check the raw argv for a flag (`output/file-to-stdout.ts`).
 - `commands/` — one class per command.
