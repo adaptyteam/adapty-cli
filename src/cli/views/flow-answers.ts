@@ -85,18 +85,22 @@ const counted = (question: CatalogQuestion): string =>
 const CATALOG_HEADER = ['Screen', 'Question', 'Type', 'Counted', 'Fact key'];
 
 export const renderAnswersCatalog = ({ data }: FlowAnswersCatalogAnswer, versionGiven: boolean): string => {
-    const collect = data.collect_answers === true ? 'on' : 'off';
-    const lines = [`${versionLine(data.version, versionGiven)} · answer collection ${collect}`, ''];
+    const version = versionLine(data.version, versionGiven);
 
-    if (data.collect_answers !== true) {
-        lines.push(COLLECTION_OFF, '');
+    // Without a catalog nothing tells whether the version collects answers: `collect_answers` is then always true
+    if (!data.has_catalog) {
+        return [
+            version,
+            '',
+            'This version has no catalog of questions: it was published before answers were collected. '
+            + '`flows answers get` still lists the answered questions under their ids.',
+        ].join('\n');
     }
 
-    if (!data.has_catalog) {
-        lines.push('This version has no catalog of questions: it was published before answers were collected. '
-            + '`flows answers get` still lists the answered questions under their ids.');
+    const lines = [`${version} · answer collection ${data.collect_answers ? 'on' : 'off'}`, ''];
 
-        return lines.join('\n');
+    if (!data.collect_answers) {
+        lines.push(COLLECTION_OFF, '');
     }
 
     if (data.questions.length === 0) {
@@ -228,12 +232,10 @@ export const renderAnswersReport = ({ data }: FlowAnswersAnswer, context: Answer
         ? `Entered ${data.entered}`
         : `Entered ${data.entered} with the answers asked for, of ${data.baseline.entered} users`);
 
-    if (data.collect_answers !== true) {
-        lines.push(COLLECTION_OFF);
-    }
-
     if (!data.has_catalog) {
         lines.push('This version has no catalog of questions: the answered questions are listed under their ids.');
+    } else if (!data.collect_answers) {
+        lines.push(COLLECTION_OFF);
     }
 
     if (data.entered === 0) {

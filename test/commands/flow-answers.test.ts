@@ -368,29 +368,30 @@ describe('flows answers', () => {
             expect(stdout).to.match(/^ +answers: true \(On\), false \(Off\)$/m);
         });
 
-        it('says when the version has no catalog, and when answer collection is off', async () => {
+        it('says when the version has no catalog, and nothing about answer collection, which it does not tell', async () => {
             fetchStub = mockFetch([
-                { data: { ...CATALOG.data, collect_answers: false, has_catalog: false, questions: [] }, meta: null },
-                { data: { ...CATALOG.data, collect_answers: false }, meta: null },
+                { data: { ...CATALOG.data, collect_answers: true, has_catalog: false, questions: [] }, meta: null },
             ]);
 
-            const none = await runCommand(CATALOG_CMD);
-            const off = await runCommand(CATALOG_CMD);
+            const { stdout } = await runCommand(CATALOG_CMD);
 
-            // Collection off comes first: it is what to fix before anything else
-            expect(none.stdout.split('\n').slice(0, 5)).to.deep.equal([
-                'Flow version 3 (published) · answer collection off',
-                '',
-                'Answers are not collected in this version: set analytics.collectAnswers to true in the draft '
-                + '(`flows draft update`) and publish; counting starts with the next published version.',
+            expect(stdout).to.equal([
+                'Flow version 3 (published)',
                 '',
                 'This version has no catalog of questions: it was published before answers were collected. '
                 + '`flows answers get` still lists the answered questions under their ids.',
-            ]);
+                '',
+            ].join('\n'));
+        });
 
-            expect(off.stdout.split('\n')[0]).to.equal('Flow version 3 (published) · answer collection off');
-            expect(off.stdout.split('\n')[2]).to.contain('set analytics.collectAnswers to true in the draft');
-            expect(off.stdout.split('\n')[4]).to.match(/^Screen /);
+        it('says when answer collection is off, before the questions', async () => {
+            fetchStub = mockFetch([{ data: { ...CATALOG.data, collect_answers: false }, meta: null }]);
+
+            const lines = (await runCommand(CATALOG_CMD)).stdout.split('\n');
+
+            expect(lines[0]).to.equal('Flow version 3 (published) · answer collection off');
+            expect(lines[2]).to.contain('set analytics.collectAnswers to true in the draft');
+            expect(lines[4]).to.match(/^Screen /);
         });
     });
 

@@ -47,9 +47,10 @@ export type CatalogQuestion = {
 /**
  * The questions of one version, in screen order. `has_catalog: false` (and no questions): the version was
  * published before answers existed; the report still lists answered questions under their ids.
+ * `collect_answers` is then always true and tells nothing: read it only with `has_catalog: true`.
  */
 export type FlowAnswersCatalog = {
-    collect_answers: boolean | null;
+    collect_answers: boolean;
     flow_id: string;
     flow_version_id: string;
     has_catalog: boolean;
