@@ -133,7 +133,8 @@ describe('asa', () => {
     it('surfaces the throttling message from a 429', async () => {
         fetchStub = mockFetchFailure(
             { errors: [{ error_code: 'cli_rate_limit_exceeded', message: 'Rate limit exceeded. Retry in 7 second(s).' }] },
-            { headers: { 'Retry-After': '7' }, status: 429 },
+            // The client waits this long before its one retry; this test reads only the text of the server
+            { headers: { 'Retry-After': '0' }, status: 429 },
         );
 
         const { error } = await runCommand('asa whoami');
