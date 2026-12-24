@@ -5,7 +5,7 @@ import { usageError } from '../errors.js';
 import { dateParser } from './period.js';
 import { uuidParser } from './uuid.js';
 
-import type { LedgerQuery, ProfileAddress } from '../../sdk/adapty/index.js';
+import type { LedgerQuery } from '../../sdk/adapty/index.js';
 
 /** The flags and arguments of the `virtual-currencies` commands, and where they meet sdk field names. */
 
@@ -81,18 +81,6 @@ export const ledgerParams = (flags: LedgerFlags): LedgerQuery => ({
     sandbox: flags.sandbox,
     timezone: flags.timezone,
 });
-
-/** A profile by exactly one of the two: the sdk refuses both and neither before any request. */
-export const profileAddressFlags = {
-    'profile': Flags.string({
-        description: 'Profile ID (UUID); or give --customer-user-id',
-        parse: uuidParser('Invalid profile ID format.'),
-    }),
-    'customer-user-id': Flags.string({ description: 'The customer user ID of the profile in your app; or give --profile' }),
-};
-
-export const profileAddress = (flags: { 'customer-user-id'?: string | undefined; 'profile'?: string | undefined }): ProfileAddress =>
-    ({ customerUserId: flags['customer-user-id'], profile: flags.profile });
 
 /** A key that a header carries as it is: no space, no control and no non-ASCII character. The server checks UUID v4. */
 const HEADER_SAFE = /^[!-~]+$/;

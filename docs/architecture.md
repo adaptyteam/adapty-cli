@@ -58,7 +58,7 @@ Everything here would be the same for any HTTP API.
 ## sdk/adapty
 
 The Developer API assembled on top of core. `createAdapty(options)` builds one transport and hangs
-resources off it (`abTests`, `apps`, `auth`, `accessLevels`, `analytics`, `fallbacks`, `feedback`, `flows`, `fonts`, `hypotheses`, `migrations`, `placements`, `productGroups`, `productOffers`, `productPrices`, `products`, `refundSaver`, `segments`, `stores`, `virtualCurrencies`).
+resources off it (`abTests`, `apps`, `auth`, `accessLevels`, `analytics`, `fallbacks`, `feedback`, `flows`, `fonts`, `hypotheses`, `migrations`, `placements`, `productGroups`, `productOffers`, `productPrices`, `products`, `profiles`, `refundSaver`, `segments`, `stores`, `virtualCurrencies`).
 
 A resource owns everything about its entity: paths, request/response shapes, and its business
 rules as pure functions returning `Issue[]`. Rules return lists instead of throwing, so a table
@@ -121,6 +121,11 @@ command reads it and sends it back merged; the create and the update are never r
 answer is the message and does not say whether the action changed it, so the CLI prints the message as it is now and claims
 no change. `realtime-url configure`, `messages create`, `messages update`, `messages set-status` and these four ask first
 (exit 6 when nobody can answer).
+
+`profiles/` is the apps shape, reads only: `get.ts` and `list.ts` (the query of each read: a value is sent only when
+given, as given; the server masks the personal data, cuts the events, owns the limits and the defaults), `model.ts` and
+`resource.ts`. A profile has two reads, `get` by profile id and `getByCustomerUserId`; the command picks one by its flag.
+The list and the exact search are one route; the search is the list with `filter[search]`.
 
 `virtual-currencies/` is the apps shape: `create.ts`, `update.ts` (the read and both fields: the server clears the
 description on null), `mappings.ts` (the form of a mapping file, and the upsert body), `transactions.ts` (the ledger
@@ -482,7 +487,7 @@ use. Global flags belong to the base command; shared subsets stay composable obj
 
 The pre-sdk stack (`src/lib` + the commands written against it) is still there and still serves
 most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `asa budget-advisor`, `attribution`, `auth`, `cross-ab-tests`, `fallbacks`, `feedback`, `flows draft`, `flows duplicate`, `flows funnel`, `flows layouts`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
-`paywalls metrics`, `placements metrics`, `product-groups`, `product-offers`, `product-prices`, `products create|get|update|push|store-products`, `refund-saver`,
+`paywalls metrics`, `placements metrics`, `product-groups`, `product-offers`, `product-prices`, `products create|get|update|push|store-products`, `profiles`, `refund-saver`,
 `skills`, `stores`, `virtual-currencies`, and the archive, restore and delete commands: `flows archive|restore`,
 `paywalls archive|restore`, `placements delete`, `products delete`, `segments delete` and `access-levels delete`.
 

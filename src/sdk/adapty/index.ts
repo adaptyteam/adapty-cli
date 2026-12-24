@@ -20,6 +20,7 @@ import { productGroups } from './product-groups/index.js';
 import { productOffers } from './product-offers/index.js';
 import { productPrices } from './product-prices/index.js';
 import { products } from './products/index.js';
+import { profiles } from './profiles/index.js';
 import { refundSaver } from './refund-saver/index.js';
 import { retentionMessaging } from './retention-messaging/index.js';
 import { segments } from './segments.js';
@@ -44,6 +45,7 @@ import type { ProductGroupsApi } from './product-groups/index.js';
 import type { ProductOffersApi } from './product-offers/index.js';
 import type { ProductPricesApi } from './product-prices/index.js';
 import type { ProductsApi } from './products/index.js';
+import type { ProfilesApi } from './profiles/index.js';
 import type { RefundSaverApi } from './refund-saver/index.js';
 import type { RetentionMessagingApi } from './retention-messaging/index.js';
 import type { SegmentsApi } from './segments.js';
@@ -294,6 +296,24 @@ export type {
     UpdateProductInput,
 } from './products/index.js';
 export type {
+    GetProfileOptions,
+    ListProfilesOptions,
+    ProfileAccessLevel,
+    ProfileAccessLevels,
+    ProfileAnswer,
+    ProfileAttribution,
+    ProfileCustomAttribute,
+    ProfileDetail,
+    ProfileDevice,
+    ProfileEvent,
+    ProfileList,
+    ProfileListItem,
+    ProfilesApi,
+    ProfileSubscription,
+    ProfileSubscriptionCommitment,
+    SearchProfilesOptions,
+} from './profiles/index.js';
+export type {
     RefundMetrics,
     RefundPeriodInput,
     RefundRequest,
@@ -387,6 +407,7 @@ export type Adapty = {
     productOffers: ProductOffersApi;
     productPrices: ProductPricesApi;
     products: ProductsApi;
+    profiles: ProfilesApi;
     refundSaver: RefundSaverApi;
     retentionMessaging: RetentionMessagingApi;
     segments: SegmentsApi;
@@ -455,6 +476,7 @@ export const createAdapty = (options: AdaptyOptions = {}): Adapty => {
         productOffers: productOffers(http),
         productPrices: productPrices(http, options.clock ?? systemClock),
         products: products(http),
+        profiles: profiles(http),
         refundSaver: refundSaver(http),
         retentionMessaging: retentionMessaging(http),
         segments: segments(http),
