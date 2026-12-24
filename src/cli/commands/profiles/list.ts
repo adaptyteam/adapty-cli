@@ -9,7 +9,7 @@ import type { ProfileList } from '../../../sdk/adapty/index.js';
 
 export default class ProfilesList extends AdaptyCommand {
     static override description = 'List the newest profiles of an app, one page for each call, optionally only those '
-        + 'of some IP countries. A flag left out sends nothing: the API picks the page and its size. With --country, '
+        + 'of some countries. A flag left out sends nothing: the API picks the page and its size. With --country, '
         + 'the total and the page count are those of all profiles of the app';
 
     static override examples = [
@@ -20,8 +20,8 @@ export default class ProfilesList extends AdaptyCommand {
     static override flags = {
         ...appIdFlag,
         'country': Flags.string({
-            description: 'Only the profiles with this IP country: an ISO 3166-1 alpha-2 code such as US. Repeat it for '
-                + 'more countries',
+            description: 'Only the profiles of this store country, or of this IP country when a profile has no store country: '
+                + 'an ISO 3166-1 alpha-2 code such as US. Repeat it for more countries',
             multiple: true,
         }),
         'page': Flags.integer({ description: 'Page number; the first page when omitted' }),

@@ -10,7 +10,7 @@ import type { PageParams } from '../pagination.js';
  */
 
 export type ListProfilesOptions = PageParams & {
-    /** ISO 3166-1 alpha-2 codes of the IP country. */
+    /** ISO 3166-1 alpha-2 codes. The API compares the store country, or the IP country when there is none. */
     countries?: readonly string[] | undefined;
     showPersonalData?: boolean | undefined;
 };
