@@ -367,8 +367,9 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-t
 ```
 
 - **Catalog first.** A question is named by its `fact_key` (`flow_answer:<flow_id>:<question_id>`). Take it from
-  `flows answers catalog --json` of the same version (the same `--flow-version-id`, or none); never build one. The
-  values `--answer` takes: an option `id` of the catalog, `true` / `false` for a toggle (On / Off in the
+  `flows answers catalog --json` of the same version (the same `--flow-version-id`, or none); never build one. A
+  question that the catalog does not list has it in `questions[].fact_key` of `flows answers get --json` without
+  `--answer`. The values `--answer` takes: an option `id` of the catalog, `true` / `false` for a toggle (On / Off in the
   tables), a number as text (`34`, `12.5`) for a Number Picker.
 - **`--answer`.** `--answer <fact_key>=<value>[,<value>]` keeps the users whose latest answer in the version is any of
   the values (OR); several `--answer` flags must all match (AND); the same key twice keeps all its values. Up to 10
@@ -388,13 +389,14 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-t
 - **Not counted.** A question with `tracked: false` sends no answers; `untracked_reason` says why
   (`flow_collection_off`: the flow does not collect answers; `disabled_by_author`: the question is switched off;
   `ineligible_duplicate_ids`, `ineligible_empty_ids`, `ineligible_other`: its ids cannot be counted; the meanings are in
-  the agent guide). `has_catalog: false`: a version published before answers were collected; `collect_answers` tells
-  nothing then, and `get` still lists answered questions under their ids.
+  the agent guide). `has_catalog: false`: the version has no catalog; `collect_answers` tells nothing then,
+  and `get` still lists its answered questions.
 - **Refusals** (exit 4). The server refuses a key that is not a counted question of the version, and a split by a
   number question; the text names the flag, the key and the next step. With two or more refused keys the code is
   `base_error`: read `errors` in `--json` (`fact_filters.<i>.fact_key` is the i-th distinct key of the `--answer` flags,
   from 0; `group_by_fact` the split), never only `error_code`. Each code: "Refusals" in the agent guide.
-- **Rate limits.** 25 calls per 10 seconds per app and route; a throttled call exits 4 (`throttled`). Run the calls one
+- **Rate limits.** 25 calls per 10 seconds per app, one counter for `flows answers catalog` and `get`, another for
+  `flows funnel get` and `values`; a throttled call exits 4 (`throttled`). Run the calls one
   after another, with no retry loop: wait the seconds the text names, then run the command once more.
 
 ## Flow version history

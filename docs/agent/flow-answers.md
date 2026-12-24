@@ -23,7 +23,9 @@ audience, subscription state); the answers report and the funnel share them.
    "Collecting answers" below; there is nothing to read until a version that collects is published and used.
 2. Take each `fact_key` from the catalog of the version you read: the same `--flow-version-id`, or none for the
    published version. **Never build a key** (`flow_answer:<flow_id>:<question_id>` is how it looks, not a rule to rely
-   on). The server refuses a key that is not a counted question of the version: see "Refusals".
+   on). The server refuses a key that is not a counted question of the version: see "Refusals". A question that users
+   answered but the catalog does not list, and every question of a version without a catalog, has its key in
+   `questions[].fact_key` of `flows answers get --json` without `--answer`.
 3. `adapty flows answers get FLOW --app APP --date-from … --date-to … --date-type purchase_date --json`.
 4. To compare groups: `--answer <fact_key>=<value>` narrows the report to the users with that answer ("among the
    users who chose X, how did they answer the rest, and did they buy"); `baseline` gives the same figures for all
@@ -33,8 +35,9 @@ The values of `--answer`: an option `id` from the catalog for a choice, `true` o
 text for a Number Picker (`34`, `12.5`, as the report's `options[].value` writes it). Several values of one question
 are OR; several `--answer` flags are AND; the same key given twice keeps all its values. At most 10 questions.
 Unlike a key, a value is not checked: one that nobody gave matches nobody, so a misspelled one gives zeros or, beside a
-correct value, a count that is too low. Only `__no_answer__` is refused: `--answer` cannot ask for the users without an
-answer.
+correct value, a count that is too low. Refused are only `__no_answer__` and `__all__` (`--answer` cannot ask for the
+users without an answer), a value over 128 characters and more than 100 values of one question. A question whose id
+contains `=` cannot be used with `--answer`: the key ends at the first `=`.
 
 ## Reading the numbers
 
@@ -68,8 +71,8 @@ answer.
 ## Collecting answers
 
 A flow collects answers only when its config says so, and only from the next published version on. A version
-without a catalog (`has_catalog: false`) does not tell its questions: `flows answers get` without `--answer` lists those
-that were answered, with their keys. Which questions count:
+without a catalog (`has_catalog: false`) does not tell its questions, only the report lists those that were answered.
+Which questions count:
 
 - **The flow**: `analytics.collectAnswers: true` in the shared config. Absent, `false` or malformed is off: no question
   sends answers, and the catalog marks every question `flow_collection_off`.
@@ -117,7 +120,7 @@ Exit 4 with the server's text, the refused part named as the flag you typed:
 
 - `profile_fact_key_not_of_flow`: a key of another flow, or not a flow answer key at all.
 - `profile_fact_key_not_of_version`: a key of this flow whose question the version read does not have: it is not in the
-  catalog of the version, and nobody answered it there. Read the catalog with the same `--flow-version-id`. A question
+  catalog of the version, and nobody answered it there. Take the key as step 2 of "Workflow" says. A question
   keeps its key across versions: after a publish that removed it, pass the `--flow-version-id` of an earlier version.
 - `profile_fact_not_tracked`: the catalog has the question, but it is not counted in this version. Take another
   question, or see "Collecting answers" for the reason in `untracked_reason` and its fix.
@@ -130,8 +133,9 @@ Exit 4 with the server's text, the refused part named as the flag you typed:
 
 ## Rate limits
 
-The answers and funnel routes have the limits of the analytics routes: 25 calls per 10 seconds per app and route. A
-throttled call exits 4 (code `throttled`; the text says in how many seconds to call again, `retry_after_seconds` in
+The answers and funnel routes have the limits of the analytics routes: 25 calls per 10 seconds per app, counted
+together for `flows answers catalog` and `flows answers get`, and together for `flows funnel get` and `flows funnel
+values`. A throttled call exits 4 (code `throttled`; the text says in how many seconds to call again, `retry_after_seconds` in
 `--json` when the server sends it). Run the calls one after another, not in parallel, and do not put them in a retry
 loop: wait the time it names, then run the command once more. `flows answers get` and `flows funnel get` are never
 sent again by the CLI; `flows answers catalog` is tried up to 3 times before it fails.
