@@ -1,4 +1,5 @@
 import type { AnalyticsFilter } from './analytics/query.js';
+import type { CatalogQuestion } from './flow-answers.js';
 
 /**
  * The screen funnel of a flow: the input of a `get`, its request body, and the answer as the
@@ -187,30 +188,37 @@ export type FlowFunnelVersionScreen = Pick<FlowFunnelScreen, 'paywall_ids' | 'sc
  * the segment of each chosen option, so the segments do not add up to the funnel.
  */
 export type FlowFunnelSegment = {
-    outcome: FlowOutcome | null;
+    outcome: FlowOutcome;
     steps: FlowFunnelStep[];
     summary: FlowFunnelSummary;
+    /** The option's title; null for `__no_answer__`, an option without one and a value the catalog does not have. */
+    title: null | string;
     value: string;
 };
 
 /** The value of the segment of the users with no answer to the split question. */
 export const NO_ANSWER = '__no_answer__';
 
-export type FlowFunnel = {
-    /** Null unless the funnel is split by an answer. */
-    fact_segments?: FlowFunnelSegment[] | null;
+/** What only a funnel split by an answer has; without `group_by_fact` in the request these keys are absent. */
+export type FlowFunnelSplit = {
+    fact_segments: FlowFunnelSegment[];
+    group_by_fact: string;
+    group_by_question: Pick<CatalogQuestion, 'question_id' | 'question_type' | 'screen_caption' | 'title'>;
+    /** The purchases and trials of all the (filtered) users. */
+    outcome: FlowOutcome;
+};
+
+type WholeFlowFunnel = {
     flow_id: string;
     /** The version the funnel is for, also when the request named none. */
     flow_version_id: string;
-    /** The split question; null unless the funnel is split by an answer. */
-    group_by_fact?: null | string;
-    /** The purchases and trials of all the (filtered) users; null unless the funnel is split by an answer. */
-    outcome?: FlowOutcome | null;
     steps: FlowFunnelStep[];
     summary: FlowFunnelSummary;
     version: number;
     version_screens: FlowFunnelVersionScreen[];
 };
+
+export type FlowFunnel = (FlowFunnelSplit & WholeFlowFunnel) | WholeFlowFunnel;
 
 export type FlowFunnelAnswer = {
     data: FlowFunnel;

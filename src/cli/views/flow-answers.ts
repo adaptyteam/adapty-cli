@@ -1,4 +1,5 @@
-import { table } from './table.js';
+import { MISSING } from './metrics.js';
+import { leftTable, table } from './table.js';
 
 import type {
     AnswerOptionReport,
@@ -15,22 +16,11 @@ import type {
  * to divide) prints as `—`, never as 0.
  */
 
-const MISSING = '—';
-
 const words = (text: string): string => text.replaceAll('_', ' ');
 
-type Maybe = null | number | undefined;
+export const percent = (value: null | number): string => (value === null ? MISSING : `${value}%`);
 
-export const percent = (value: Maybe): string => (value === null || value === undefined ? MISSING : `${value}%`);
-
-export const money = (value: Maybe): string => (value === null || value === undefined ? MISSING : value.toFixed(2));
-
-/** The first column and the text columns left-aligned. */
-const leftTable = (rows: readonly string[][]): string[] => {
-    const widths = rows[0]?.map((_, column) => Math.max(...rows.map(row => row[column]?.length ?? 0))) ?? [];
-
-    return rows.map(row => row.map((cell, column) => cell.padEnd(widths[column] ?? 0)).join('  ').trimEnd());
-};
+export const money = (value: null | number): string => (value === null ? MISSING : value.toFixed(2));
 
 /** What the request said and the answer does not. */
 export type AnswersContext = {
@@ -43,7 +33,8 @@ export type AnswersContext = {
 
 const versionLine = (version: number, versionGiven: boolean): string => `Flow version ${version}${versionGiven ? '' : ' (published)'}`;
 
-const questionTitle = (question: Pick<CatalogQuestion, 'question_id' | 'title'>): string => question.title ?? question.question_id;
+/** A question without a title goes by its id. */
+export const questionTitle = (question: Pick<CatalogQuestion, 'question_id' | 'title'>): string => question.title ?? question.question_id;
 
 /** `2 Goal`, or only the caption (else the id) when the catalog does not place the question. */
 const screenName = (question: Pick<CatalogQuestion, 'screen_caption' | 'screen_id' | 'screen_order'>): string => {
@@ -55,7 +46,7 @@ const screenName = (question: Pick<CatalogQuestion, 'screen_caption' | 'screen_i
 const TOGGLE_LABELS: Readonly<Record<string, string>> = { false: 'Off', true: 'On' };
 
 /** An answer as the dashboard names it: On and Off for a toggle, else the option title, else the value itself. */
-export const answerLabel = (questionType: string | undefined, value: string, title?: null | string): string =>
+export const answerLabel = (questionType: string, value: string, title: null | string): string =>
     (questionType === 'toggle' ? TOGGLE_LABELS[value] : undefined) ?? title ?? value;
 
 const COLLECTION_OFF = 'Answers are not collected in this version: set analytics.collectAnswers to true in the draft '
@@ -120,7 +111,7 @@ export const renderAnswersCatalog = ({ data }: FlowAnswersCatalogAnswer, version
         return [shown, questionTitle(question), words(question.question_type), counted(question), question.fact_key];
     });
 
-    const [header = '', ...aligned] = leftTable([CATALOG_HEADER, ...rows]);
+    const [header = '', ...aligned] = leftTable([CATALOG_HEADER, ...rows]).split('\n');
     // The answers go under the question column: as wide as the screen column and its gap
     const indent = ' '.repeat(Math.max(CATALOG_HEADER[0]?.length ?? 0, ...rows.map(row => row[0]?.length ?? 0)) + 2);
 
@@ -159,9 +150,7 @@ const numberLine = (question: AnswerQuestionReport): string[] => {
         return [];
     }
 
-    const number = (value: null | number): string => (value === null ? MISSING : String(value));
-
-    return [`Min ${number(stats.min)} · Max ${number(stats.max)} · Average ${number(stats.avg)} · Median ${number(stats.median)}`];
+    return [`Min ${stats.min} · Max ${stats.max} · Average ${stats.avg} · Median ${stats.median}`];
 };
 
 const optionRow = (
@@ -172,7 +161,7 @@ const optionRow = (
     const share = [percent(option.share_of_respondents)];
 
     if (baseline !== undefined) {
-        share.push(percent(baseline.get(option.value)));
+        share.push(percent(baseline.get(option.value) ?? null));
     }
 
     const users = String(option.answered + option.defaulted);

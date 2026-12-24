@@ -344,8 +344,8 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-09-01 --date-t
   each answer to one choice or toggle question; see [Flow quiz answers](#flow-quiz-answers). With the split, the
   table is what each segment bought (users, CR purchases, CR trials, ARPU, revenue; `All users` first) and, per step,
   the users of each segment who reached it and its drop rate there (two columns per segment, so a question with many
-  answers makes a wide table: read `--json`); `--json` adds `group_by_fact`, `fact_segments[]` (each with `value`, `summary`,
-  `steps`, `outcome`) and `outcome`. `--csv` is the whole funnel only, so it does not go with `--split-by-answer`.
+  answers makes a wide table: read `--json`); `--json` adds `group_by_fact`, `group_by_question`, `fact_segments[]` (each with `value`, `title`,
+  `summary`, `steps`, `outcome`) and `outcome`. `--csv` is the whole funnel only, so it does not go with `--split-by-answer`.
 
 ## Flow quiz answers
 
@@ -398,8 +398,7 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-t
   refused keys the code is `base_error`: read `errors` in `--json`, never only `error_code`.
 - **Rate limits.** The answers and funnel routes take 25 calls per 10 seconds per app and route; a throttled call exits
   4 (`throttled`). Run the calls one after another, and do not put them in a retry loop: wait the seconds the text
-  names, then run the command once more. When `flows funnel get --split-by-answer` cannot read the catalog, its table
-  shows the answer ids instead of the titles, with a note on stderr.
+  names, then run the command once more.
 
 ## Flow version history
 

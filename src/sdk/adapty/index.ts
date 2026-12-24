@@ -173,10 +173,12 @@ export type {
 } from './flow-answers.js';
 export type {
     AnswerFilter,
+    FlowFunnel,
     FlowFunnelAnswer,
     FlowFunnelInput,
     FlowFunnelScreen,
     FlowFunnelSegment,
+    FlowFunnelSplit,
     FlowFunnelStep,
     FlowOutcome,
 } from './flow-funnel.js';

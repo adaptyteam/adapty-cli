@@ -15,12 +15,7 @@ import { appIdFlag } from '../../../input/app.js';
 import { uuidParser } from '../../../input/uuid.js';
 import { renderFlowFunnel } from '../../../views/flow-funnel.js';
 
-import type { AnalyticsFilter, CatalogQuestion, FlowFunnelAnswer, FlowFunnelInput } from '../../../../sdk/adapty/index.js';
-
-const TITLES_UNREAD = 'Note: the answer titles could not be read (`flows answers catalog` failed), so the table shows the answer ids.';
-
-/** The split question of the catalog; `unread` when the catalog was asked for and could not be read. */
-type SplitTitles = { question?: CatalogQuestion | undefined; unread: boolean };
+import type { AnalyticsFilter, FlowFunnelAnswer, FlowFunnelInput } from '../../../../sdk/adapty/index.js';
 
 export default class FlowsFunnelGet extends AdaptyCommand {
     static override args = { ...flowIdArg };
@@ -85,41 +80,15 @@ export default class FlowsFunnelGet extends AdaptyCommand {
             return csv;
         }
 
-        // The segment labels are the catalog's option titles: read at once, and only for the table. A catalog that
-        // cannot be read leaves the answer values as the labels, and a note on stderr says so
-        const [answer, titles] = await Promise.all([
-            this.adapty.flows.funnel.get(flags.app, args.flow_id, input).catch(explain),
-            this.splitTitles(flags.app, args.flow_id, input),
-        ]);
-
-        if (titles.unread) {
-            this.logToStderr(TITLES_UNREAD);
-        }
+        const answer = await this.adapty.flows.funnel.get(flags.app, args.flow_id, input).catch(explain);
 
         this.render(answer, value => renderFlowFunnel(value, {
             dateFrom: input.dateFrom,
             dateTo: input.dateTo,
             dateType: input.dateType,
-            splitQuestion: titles.question,
             versionGiven: input.flowVersionId !== undefined,
         }));
 
         return answer;
-    }
-
-    private async splitTitles(appId: string, flowId: string, input: FlowFunnelInput): Promise<SplitTitles> {
-        if (input.splitByAnswer === undefined || this.jsonEnabled()) {
-            return { unread: false };
-        }
-
-        try {
-            const { data } = await this.adapty.flows.answers.catalog(appId, flowId, input.flowVersionId);
-
-            const question = data.questions.find(item => item.fact_key === input.splitByAnswer);
-
-            return { question, unread: false };
-        } catch {
-            return { unread: true };
-        }
     }
 }

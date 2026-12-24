@@ -238,19 +238,33 @@ const SPLIT_FUNNEL = {
                 outcome: SEGMENT_OUTCOME,
                 steps: [step(1, 6, 100, 'Welcome', 16.67), step(2, 5, 83.33, 'Goal')],
                 summary: summary(6),
+                title: 'Lose weight',
                 value: 'lose_weight',
             },
-            { outcome: outcome(4), steps: [step(1, 4, 100, 'Welcome', 100)], summary: summary(4), value: 'sleep_better' },
+            {
+                outcome: outcome(4),
+                steps: [step(1, 4, 100, 'Welcome', 100)],
+                summary: summary(4),
+                title: 'Sleep better',
+                value: 'sleep_better',
+            },
             {
                 outcome: outcome(3),
                 steps: [step(1, 3, 100, 'Welcome', 66.67), step(2, 1, 33.33, 'Goal')],
                 summary: summary(3),
+                title: null,
                 value: '__no_answer__',
             },
         ],
         flow_id: FLOW_ID,
         flow_version_id: VERSION_ID,
         group_by_fact: GOAL,
+        group_by_question: {
+            question_id: 'goal',
+            question_type: 'multi_choice',
+            screen_caption: 'Goal',
+            title: 'What is your goal?',
+        },
         outcome: outcome(12, { arpu: 0.83, purchase_conversion: 8.33, purchasers: 1, purchases: 1, revenue: 9.99 }),
         steps: [step(1, 12, 100, 'Welcome', 33.33), step(2, 8, 66.67, 'Goal')],
         summary: { completed: 8, completion_rate: 66.67, drop_rate: 33.33, dropped: 4, entered: 12, revenue: 9.99 },
@@ -278,7 +292,7 @@ const calls = (stub: sinon.SinonStub): Call[] => stub.getCalls().map((_, index) 
 const json = (body: unknown, status = 200): Response =>
     new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' }, status });
 
-/** Answers by path: the split funnel reads the funnel and the catalog at once, in no fixed order. */
+/** Answers by path; a request to any other path gets a 404. */
 const routedFetch = (routes: Record<string, () => Response>): sinon.SinonStub =>
     sinon.stub(globalThis, 'fetch').callsFake((input: Request | string | URL) => {
         const path = new URL(input instanceof Request ? input.url : input).pathname.replace('/api/v1/developer', '');
@@ -686,8 +700,6 @@ describe('flows answers', () => {
 
             await runCommand([...FUNNEL.split(' '), '--answer', `${AGE}=34,35`, '--split-by-answer', GOAL, '--json']);
 
-            expect(fetchStub.callCount, 'no catalog read for --json').to.equal(1);
-
             expect(callOf(fetchStub).body).to.deep.equal({
                 date_type: 'purchase_date',
                 fact_filters: [{ fact_key: AGE, values: ['34', '35'] }],
@@ -696,8 +708,8 @@ describe('flows answers', () => {
             });
         });
 
-        it('prints what each segment bought and its users at each step, the answers named as the catalog names them', async () => {
-            fetchStub = routedFetch({ '/answers/catalog/': () => json(CATALOG), '/screen-funnel/': () => json(SPLIT_FUNNEL) });
+        it('prints what each segment bought and its users at each step, the answers named by their titles, with one request', async () => {
+            fetchStub = routedFetch({ '/screen-funnel/': () => json(SPLIT_FUNNEL) });
 
             const { stderr, stdout } = await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`);
 
@@ -722,40 +734,34 @@ describe('flows answers', () => {
                 '',
             ].join('\n'));
 
-            const catalogRead = calls(fetchStub).find(call => call.method === 'GET');
-
-            expect(catalogRead?.url.search).to.equal('');
+            expect(fetchStub.callCount).to.equal(1);
         });
 
-        const TITLES_UNREAD = 'Note: the answer titles could not be read (`flows answers catalog` failed), '
-            + 'so the table shows the answer ids.\n';
+        it('names a question and an answer without a title by their ids', async () => {
+            const funnel = {
+                ...SPLIT_FUNNEL,
+                data: {
+                    ...SPLIT_FUNNEL.data,
+                    fact_segments: SPLIT_FUNNEL.data.fact_segments.map(segment => ({ ...segment, title: null })),
+                    group_by_question: { question_id: 'mood', question_type: 'single_choice', screen_caption: null, title: null },
+                },
+            };
 
-        it('prints no note under --json, nor when the funnel itself is refused', async () => {
-            fetchStub = routedFetch({ '/screen-funnel/': () => json(SPLIT_FUNNEL) });
+            fetchStub = routedFetch({ '/screen-funnel/': () => json(funnel) });
 
-            const asJson = await runCommand(`${FUNNEL} --split-by-answer ${GOAL} --json`);
+            const { stdout } = await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`);
 
-            expect(asJson.stderr).to.equal('');
-            expect(JSON.parse(asJson.stdout)).to.deep.equal(SPLIT_FUNNEL);
-
-            restoreFetch(fetchStub);
-            fetchStub = routedFetch({});
-
-            const refused = await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`);
-
-            expect(refused.error?.oclif?.exit).to.equal(exitCode.api);
-            expect(refused.stderr).to.not.contain('answer titles');
-        });
-
-        it('labels the segments with the answer values and says so on stderr when the catalog cannot be read', async () => {
-            fetchStub = routedFetch({ '/screen-funnel/': () => json(SPLIT_FUNNEL) });
-
-            const { stderr, stdout } = await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`);
-
-            expect(stderr).to.equal(TITLES_UNREAD);
-            expect(stdout).to.contain(`Split by the answer to: ${GOAL}\n`);
+            expect(stdout).to.contain('Split by the answer to: mood\n');
             expect(stdout).to.contain('lose_weight       6        16.67%         0%  1.67     9.99');
             expect(stdout).to.match(/^ +All users +lose_weight +sleep_better +No answer$/m);
+        });
+
+        it('--json prints the split answer unchanged', async () => {
+            fetchStub = routedFetch({ '/screen-funnel/': () => json(SPLIT_FUNNEL) });
+
+            const { stdout } = await runCommand(`${FUNNEL} --split-by-answer ${GOAL} --json`);
+
+            expect(JSON.parse(stdout)).to.deep.equal(SPLIT_FUNNEL);
         });
 
         it('names a refused split by the flag', async () => {
@@ -790,20 +796,10 @@ describe('flows answers', () => {
             });
         });
 
-        it('reads the catalog of the version asked for, to label the segments', async () => {
-            fetchStub = routedFetch({ '/answers/catalog/': () => json(CATALOG), '/screen-funnel/': () => json(SPLIT_FUNNEL) });
-
-            await runCommand(`${FUNNEL} --split-by-answer ${GOAL} --flow-version-id ${VERSION_ID}`);
-
-            const catalogRead = calls(fetchStub).find(call => call.method === 'GET');
-
-            expect(catalogRead?.url.searchParams.get('flow_version_id')).to.equal(VERSION_ID);
-        });
-
         it('with no segments prints all users alone', async () => {
             const funnel = { ...SPLIT_FUNNEL, data: { ...SPLIT_FUNNEL.data, fact_segments: [] } };
 
-            fetchStub = routedFetch({ '/answers/catalog/': () => json(CATALOG), '/screen-funnel/': () => json(funnel) });
+            fetchStub = routedFetch({ '/screen-funnel/': () => json(funnel) });
 
             const lines = (await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`)).stdout.split('\n');
 
@@ -820,26 +816,21 @@ describe('flows answers', () => {
         });
 
         it('names the segments of a toggle On and Off', async () => {
-            const terms = `flow_answer:${FLOW_ID}:terms`;
+            const [yes, no] = SPLIT_FUNNEL.data.fact_segments;
 
-            const toggle = {
-                ...CATALOG.data.questions[0],
-                fact_key: terms,
-                options: [{ id: 'true', title: 'Accept terms' }, { id: 'false', title: null }],
-                question_id: 'terms',
-                question_type: 'toggle',
+            // The server gives the toggle's own title to `true`: it is not a label of the answer
+            const funnel = {
+                ...SPLIT_FUNNEL,
+                data: {
+                    ...SPLIT_FUNNEL.data,
+                    fact_segments: [{ ...yes, title: 'Accept terms', value: 'true' }, { ...no, title: null, value: 'false' }],
+                    group_by_question: { ...SPLIT_FUNNEL.data.group_by_question, question_id: 'terms', question_type: 'toggle' },
+                },
             };
 
-            const segments = SPLIT_FUNNEL.data.fact_segments.slice(0, 2).map((segment, index) => ({ ...segment, value: index === 0 ? 'true' : 'false' }));
-            const data = { ...SPLIT_FUNNEL.data, fact_segments: segments, group_by_fact: terms };
-            const funnel = { ...SPLIT_FUNNEL, data };
+            fetchStub = routedFetch({ '/screen-funnel/': () => json(funnel) });
 
-            fetchStub = routedFetch({
-                '/answers/catalog/': () => json({ data: { ...CATALOG.data, questions: [toggle] }, meta: null }),
-                '/screen-funnel/': () => json(funnel),
-            });
-
-            const { stdout } = await runCommand(`${FUNNEL} --split-by-answer ${terms}`);
+            const { stdout } = await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`);
 
             expect(stdout).to.match(/^On +6 /m);
             expect(stdout).to.match(/^Off +4 /m);
@@ -850,20 +841,16 @@ describe('flows answers', () => {
             // A family emoji is one character of several code points joined: it stays whole too
             const title = `${'A'.repeat(18)}👨‍👩‍👧😴😴`;
 
-            const catalog = {
-                data: {
-                    ...CATALOG.data,
-                    questions: [{ ...CATALOG.data.questions[0], options: [{ id: 'lose_weight', title }] }],
-                },
-                meta: null,
-            };
+            const [first, ...others] = SPLIT_FUNNEL.data.fact_segments;
+            const data = { ...SPLIT_FUNNEL.data, fact_segments: [{ ...first, title }, ...others] };
+            const funnel = { ...SPLIT_FUNNEL, data };
 
-            fetchStub = routedFetch({ '/answers/catalog/': () => json(catalog), '/screen-funnel/': () => json(SPLIT_FUNNEL) });
+            fetchStub = routedFetch({ '/screen-funnel/': () => json(funnel) });
 
             const { stdout } = await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`);
             const header = stdout.split('\n').find(line => line.includes('All users') && !line.startsWith('All users')) ?? '';
 
-            expect(header).to.contain(`${'A'.repeat(18)}👨‍👩‍👧…  sleep_better`);
+            expect(header).to.contain(`${'A'.repeat(18)}👨‍👩‍👧…  Sleep better`);
             expect(header).to.not.contain('\uFFFD');
         });
 

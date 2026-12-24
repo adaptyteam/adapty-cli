@@ -11,7 +11,7 @@ of the flow draft and a publish: ask the user first.
 |---------|-------|-----------------|
 | `flows answers catalog <flow_id>` | `--app`; `--flow-version-id` | The questions of one version (the published one when omitted), in screen order: `fact_key`, `question_type`, `title`, `screen_caption`, `options` (`id`, `title`), `tracked` and `untracked_reason`, `reach`. Also `collect_answers` and `has_catalog` of the version. |
 | `flows answers get <flow_id>` | `--app`, `--date-from`, `--date-to`, `--date-type purchase_date\|profile_install_date` (required); `--flow-version-id`, `--filter key=value[,value]`, `--answer <fact_key>=<value>[,<value>]`, `--timezone` | Per question: `reached`, `answered`, `defaulted`, `skipped`, `respondents`, `response_rate`, `reached_outcome`, `respondent_outcome`, `number_stats`; per answer (`options[]`): `answered`, `defaulted`, `share_of_respondents`, `outcome`. Also `entered`, `screens[]` and, with `--answer`, `baseline`. |
-| `flows funnel get <flow_id>` | the funnel flags, plus `--answer` and `--split-by-answer <fact_key>` | The screen funnel of the users with these answers; with the split, the funnel of each answer (`fact_segments[]`) and what each segment bought (`outcome`). |
+| `flows funnel get <flow_id>` | the funnel flags, plus `--answer` and `--split-by-answer <fact_key>` | The screen funnel of the users with these answers; with the split, the funnel of each answer (`fact_segments[]`, each with its `value` and `title`), what each segment bought (`outcome`) and the question itself (`group_by_question`). |
 
 `--filter` takes the keys and values of `adapty flows funnel values` (platform, store, country, attribution, placement
 audience, subscription state); the answers report and the funnel share them.
@@ -129,10 +129,6 @@ throttled call exits 4 (code `throttled`; the text says in how many seconds to c
 `--json` when the server sends it). Run the calls one after another, not in parallel, and do not put them in a retry
 loop: wait the time it names, then run the command once more. `flows answers get` and `flows funnel get` are never
 sent again by the CLI; `flows answers catalog` is tried up to 3 times before it fails.
-
-The table of `flows funnel get --split-by-answer` also reads the catalog, for the answer titles. When that read fails
-(throttled, or any other error), the command still prints the funnel and exits 0: the table shows the answer ids and
-a note on stderr says so. With `--json` the catalog is not read.
 
 ## Output formats
 

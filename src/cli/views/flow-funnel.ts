@@ -1,13 +1,14 @@
 import { NO_ANSWER } from '../../sdk/adapty/index.js';
 
-import { answerLabel, money as moneyOrMissing, percent } from './flow-answers.js';
+import { answerLabel, money, percent, questionTitle } from './flow-answers.js';
+import { MISSING } from './metrics.js';
 import { table } from './table.js';
 
 import type {
-    CatalogQuestion,
+    FlowFunnel,
     FlowFunnelAnswer,
     FlowFunnelScreen,
-    FlowFunnelSegment,
+    FlowFunnelSplit,
     FlowFunnelStep,
     FlowOutcome,
 } from '../../sdk/adapty/index.js';
@@ -21,7 +22,6 @@ import type {
  * `—`, and a rate is not 0.
  */
 
-const MISSING = '—';
 const SEPARATOR = '  ';
 const SCREEN_INDENT = '    ';
 const HEADER = ['Step', 'Type', 'Reached', 'Completed', 'Drop rate', 'Revenue'];
@@ -31,15 +31,11 @@ export type FlowFunnelContext = {
     dateFrom: string;
     dateTo: string;
     dateType: string;
-    /** The split question as the catalog of the version has it, for the labels; none when it could not be read. */
-    splitQuestion?: CatalogQuestion | undefined;
     /** Whether the user named the version; without one the server read the published version. */
     versionGiven: boolean;
 };
 
 const count = (value: null | number): string => (value === null ? MISSING : String(value));
-
-const money = (value: null | number): string => (value === null ? MISSING : value.toFixed(2));
 
 /** `8 (66.67%)`: the count, then its rate when there is one. */
 const withRate = (value: null | number, rate: null | number): string =>
@@ -88,22 +84,13 @@ const alignRows = (rows: readonly string[][]): string => {
 const emptyRows = ({ data }: FlowFunnelAnswer): string[][] =>
     data.version_screens.map(screen => [screen.title, screen.screen_type, '0', '0', '0', screen.screen_type === 'paywall' ? '0.00' : MISSING]);
 
-/** A segment as the catalog names the answer: the option title, a number or a toggle value as it is. */
-const segmentLabel = (value: string, question: CatalogQuestion | undefined): string => {
-    if (value === NO_ANSWER) {
-        return 'No answer';
-    }
-
-    return answerLabel(question?.question_type, value, question?.options.find(option => option.id === value)?.title);
-};
-
-const outcomeRow = (label: string, outcome: FlowOutcome | null | undefined, entered: number): string[] => [
+const outcomeRow = (label: string, outcome: FlowOutcome): string[] => [
     label,
-    String(outcome?.profiles ?? entered),
-    percent(outcome?.purchase_conversion),
-    percent(outcome?.trial_conversion),
-    moneyOrMissing(outcome?.arpu),
-    moneyOrMissing(outcome?.revenue),
+    String(outcome.profiles),
+    percent(outcome.purchase_conversion),
+    percent(outcome.trial_conversion),
+    money(outcome.arpu),
+    money(outcome.revenue),
 ];
 
 const LABEL_LIMIT = 20;
@@ -169,22 +156,22 @@ const groupedTable = (titles: readonly string[], groups: readonly ColumnGroup[])
  * The split funnel: what each segment bought, then the users of each segment at each step of the whole funnel and
  * the share of them who left there. A segment's own funnel is matched by step number; a step it never reached is 0.
  */
-const splitLines = (answer: FlowFunnelAnswer, context: FlowFunnelContext): string[] => {
-    const { data } = answer;
-    const segments: FlowFunnelSegment[] = data.fact_segments ?? [];
-    const question = context.splitQuestion;
-    const name = question === undefined ? (data.group_by_fact ?? '') : (question.title ?? question.question_id);
-    const several = question?.question_type === 'multi_choice' ? ' (a multiple choice: a user is in the segment of each answer)' : '';
-    const labels = segments.map(segment => segmentLabel(segment.value, question));
+const splitLines = (data: FlowFunnel & FlowFunnelSplit): string[] => {
+    const question = data.group_by_question;
+    const several = question.question_type === 'multi_choice' ? ' (a multiple choice: a user is in the segment of each answer)' : '';
 
-    const lines = [`Split by the answer to: ${name}${several}`, ''];
+    const segments = data.fact_segments.map(segment => ({
+        ...segment,
+        label: segment.value === NO_ANSWER ? 'No answer' : answerLabel(question.question_type, segment.value, segment.title),
+    }));
+
+    const lines = [`Split by the answer to: ${questionTitle(question)}${several}`, ''];
 
     lines.push(
         table([
             ['Segment', 'Users', 'CR purchases', 'CR trials', 'ARPU', 'Revenue'],
-            outcomeRow('All users', data.outcome, data.summary.entered),
-            ...segments.map((segment, index) =>
-                outcomeRow(labels[index] ?? segment.value, segment.outcome, segment.summary.entered)),
+            outcomeRow('All users', data.outcome),
+            ...segments.map(({ label, outcome }) => outcomeRow(label, outcome)),
         ]),
         '',
     );
@@ -205,9 +192,9 @@ const splitLines = (answer: FlowFunnelAnswer, context: FlowFunnelContext): strin
         data.steps.map(step => stepTitle(step)),
         [
             { cells: data.steps.map(step => cellsAt(data.steps, step.step_order)), label: 'All users' },
-            ...segments.map((segment, index) => ({
-                cells: data.steps.map(step => cellsAt(segment.steps, step.step_order)),
-                label: labels[index] ?? segment.value,
+            ...segments.map(({ label, steps }) => ({
+                cells: data.steps.map(step => cellsAt(steps, step.step_order)),
+                label,
             })),
         ],
     ));
@@ -231,8 +218,8 @@ export const renderFlowFunnel = (answer: FlowFunnelAnswer, context: FlowFunnelCo
         '',
     ];
 
-    if (answer.data.fact_segments !== null && answer.data.fact_segments !== undefined) {
-        return [...lines, ...splitLines(answer, context)].join('\n');
+    if ('fact_segments' in answer.data) {
+        return [...lines, ...splitLines(answer.data)].join('\n');
     }
 
     if (steps.length === 0) {
