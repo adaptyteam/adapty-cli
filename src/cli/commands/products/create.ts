@@ -15,17 +15,19 @@ export default class ProductsCreate extends AdaptyCommand {
 
     static override description
         = 'A product with no store binding is created in Adapty only and gets its store product from `products push`. '
-            + 'A store binding means the product already exists in that store; bindings are fixed at create.';
+            + 'A store binding means the product already exists in that store; `products store-products` lists, links, '
+            + 'replaces and removes one later. A lifetime or consumable product takes --android-product-id with no base plan.';
 
     static override examples = [
         '<%= config.bin %> products create --app UUID --title "Monthly" --access-level-id UUID --period monthly --price-usd 9.99',
         '<%= config.bin %> products create --app UUID --title "Monthly" --access-level-id UUID --period monthly --ios-product-id com.example.monthly',
+        '<%= config.bin %> products create --app UUID --title "100 coins" --access-level-id UUID --period consumable --ios-product-id coins_100 --android-product-id coins_100',
     ];
 
     static override flags = {
         ...appIdFlag,
         'title': Flags.string({ description: 'Product title', required: true }),
-        'period': Flags.option({ description: 'Subscription period', options: productPeriods, required: true })(),
+        'period': Flags.option({ description: 'Subscription period, or lifetime or consumable for a one-time purchase', options: productPeriods, required: true })(),
         'access-level-id': Flags.string({ description: 'Access level ID (UUID)', required: true }),
         'price-usd': amountFlag({ description: 'USD price; a push to the stores needs it' }),
         'ios-product-id': Flags.string({ description: 'ID of a product that exists in the App Store', helpGroup: 'STORE BINDINGS' }),

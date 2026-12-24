@@ -15,7 +15,8 @@ export default class ProductsUpdate extends AdaptyCommand {
 
     static override description
         = 'Reads the product and writes it back whole: what you leave out keeps its stored value. The USD price can be '
-            + 'set once, while the product has none; a set price stays, and --price-usd then exits 4 after saving the other fields.';
+            + 'set once, while the product has none; a set price stays, and --price-usd then exits 4 after saving the other fields. '
+            + 'Store products change with `products store-products`.';
 
     static override examples = [
         '<%= config.bin %> products update --app UUID 550e8400-... --title "Monthly" --access-level-id UUID',

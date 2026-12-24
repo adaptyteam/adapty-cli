@@ -32,15 +32,20 @@ EU account: `adapty auth login --region eu` or `ADAPTY_REGION=eu`; after a damag
 |-----------------------------|--------------------------------------------------|
 | `products list`              | `--app`                                           |
 | `products get <product_id>`  | `--app`                                           |
-| `products create`            | `--app`, `--title`, `--period`, `--access-level-id`; optional `--price-usd` and store bindings (`--ios-product-id` / `--android-product-id` / `--stripe-product-id` / `--paddle-product-id`). Android subscriptions also need `--android-base-plan-id`. Stripe/Paddle each require the product+price pair together: `--stripe-product-id` + `--stripe-price-id`, `--paddle-product-id` + `--paddle-price-id`. To make a product in the stores, create it with `--price-usd` and no binding, then `products push`; a binding means the product already exists in that store |
+| `products create`            | `--app`, `--title`, `--period`, `--access-level-id`; optional `--price-usd` and store bindings (`--ios-product-id` / `--android-product-id` / `--stripe-product-id` / `--paddle-product-id`). Android subscriptions also need `--android-base-plan-id`; a `lifetime` or `consumable` product has no base plan. Stripe/Paddle each require the product+price pair together: `--stripe-product-id` + `--stripe-price-id`, `--paddle-product-id` + `--paddle-price-id`. To make a product in the stores, create it with `--price-usd` and no binding, then `products push`; a binding means the product already exists in that store |
 | `products update <product_id>` | `--app`, and at least one of `--title`, `--access-level-id`, `--price-usd` |
 | `products delete <product_id>` | `--app`; `--yes`                                  |
+| `products store-products list` | `--app`, `--product` |
+| `products store-products upsert` | `--app`, `--product`, `--file` (one store product as JSON, with `store`); `--yes` |
+| `products store-products delete <store_product_id>` | `--app`, `--product`; `--yes` |
 
 `products update` reads the product and writes it back whole. `--price-usd` sets the USD price once, while the product has none; a set price stays, and `--price-usd` on such a product exits 4 with the code `price_usd_not_applied` (a title or access level given with it is saved, and the error JSON says `saved: true` then). `products get` shows `price_usd` and the `store_status` of each store product (`draft`, `in_review`, `rejected`, `approved`, `action_required`). `action_required` is the person's step in the store console: in App Store Connect, for example, submit the first subscription with an app version or set the app Privacy Policy URL; in Play Console, activate the base plan.
 
 `products delete` deletes the product in Adapty only: the product in App Store or Google Play stays, and the person removes it in the store. There is no restore. The server refuses a product that a paywall or a flow uses (400 `product_used_in_paywalls`, archived flows too) or that a virtual currency maps (400 `product_used_in_virtual_currencies`); the message names them, and `--json` keeps it in `errors.title`. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `--json` prints `{"id": "<product_id>", "deleted": true}`.
 
-**Immutable on create:** `--period` and all store bindings (`--ios-product-id`, `--android-product-id`, `--android-base-plan-id`, `--stripe-product-id`, `--stripe-price-id`, `--paddle-product-id`, `--paddle-price-id`) cannot be changed after creation.
+**Immutable on create:** `--period`. The store products change with `products store-products`.
+
+`products store-products` is the store products of an existing product, as the dashboard reads and writes them. `list` prints each store product: `store`, `vendor_product_id` and the fields of its store (`app_store_id`, `subscription_group_id`, `store_status`; `play_store_id`, `base_plan_id`, `fallback_product`; `product_id`, `price_id` for Stripe and Paddle); an item is a valid upsert body. `upsert --file` sends one store product as it is (for example `{"store":"app_store","app_store_id":"com.example.pro"}` or `{"store":"play_store","play_store_id":"pro","base_plan_id":"monthly"}`) and prints the saved store product: a store with no store product gets it; a store product with other IDs (the store product ID, the Google Play base plan ID, the Stripe or Paddle price ID) is replaced, and its plans leave the product (400 `monthly_plan_used_in_paywalls` when a paywall or flow sells its App Store monthly plan). An upsert with the same IDs rewrites the stored store product: it clears store_status, the App Store subscription_group_id and the Google Play fallback product. `delete` takes the `vendor_product_id` of `list` and prints `{"id": "<store_product_id>", "deleted": true}`; the product in the store stays; an ID the product does not have exits 4 (404 `vendor_product_does_not_exist`). `upsert` and `delete` ask first (exit 6 `confirm_required` with `--json`, a pipe or no terminal): show the person the effect and wait for their yes before you pass `--yes`.
 
 ## Push to the stores, groups and prices
 
@@ -457,6 +462,31 @@ adapty flows duplicate FLOW_UUID --app SOURCE_APP_UUID --to-app TARGET_APP_UUID 
   `flow_version_already_draft`, `flow_version_products_deleted`, `flow_version_not_found`, `flow_not_found`. In
   `--json` the error has `error_code` and, for the first three and `target_app_is_source_app`, `hint`.
 
+## Flow config validate
+
+| Command | Required flags |
+|---------|----------------|
+| `flows config validate <flow_id>` | `--app`, `--config <json>` or `--config-file <path>` (`-` for stdin) |
+
+```sh
+adapty flows config validate FLOW_UUID --app APP_UUID --config-file config.json --json
+```
+
+It checks whether a config can be published and saves nothing. The answer is `valid`, `issues` and `warnings`; the
+command exits 1 when `valid` is false.
+
+- **`issues`** holds only the errors that block publishing (`severity` `error`), so it is empty exactly when `valid`
+  is true. Fix them before `flows config update` and `flows publish`.
+- **`warnings`** (`severity` `warning`) never change `valid`. First the transformer's warnings, for a rejected config
+  as for an accepted one (for a rejected config, those on the parts it read before it stopped), then the values the
+  Flow Builder schema does not allow (`schema_*` codes). Each entry has `message` and, when the transformer reports
+  them, `code` and `path`. Two codes are about element props the Builder schema does not declare:
+  - `dropped_unknown_prop`: a prop the element does not have and that draws nothing, often a typo (the message names
+    a close known prop when there is one). The published config leaves it out.
+  - `deprecated_prop_still_drawn`: a prop the schema does not declare that the device still draws for now. The Flow
+    Builder keeps it in the flow as it is, so removing the key may change the published look: ask the user before you
+    remove it.
+
 ## Flow draft and layouts
 
 A flow can have several layouts (Phone, Tablet, custom widths, also split into iOS and Android). `flows config get`
@@ -791,6 +821,26 @@ adapty retention-messaging messages create --app APP_UUID --mode sandbox --file 
 adapty retention-messaging messages update MESSAGE_UUID --app APP_UUID --file changes.json --yes
 adapty retention-messaging messages list --app APP_UUID --mode production --status needs_action
 adapty retention-messaging messages discard-locale MESSAGE_UUID de-DE --app APP_UUID --yes
+```
+
+## Profiles
+
+The profiles of the end users of an app: reads only. Every command takes `--app`. The CLI sends only the flags given: the API masks the personal data, gives its default number of events and its default page, and refuses a value over its limit (exit 4).
+
+| Command | Required flags / notes |
+|---------|------------------------|
+| `profiles get` | `--profile` or `--customer-user-id` (exactly one); optional `--events-limit`, `--show-personal-data`. The subscription state, the access levels (own, inherited, shared), the custom attributes, the attribution, the integration IDs, the test user flag and the newest events |
+| `profiles list` | Optional `--country` (repeat it; ISO 3166-1 alpha-2 codes), `--page`, `--page-size`, `--show-personal-data`. The newest profiles first |
+| `profiles search` | `--query`; optional `--show-personal-data`. The one profile whose profile ID, customer user ID, email or store transaction ID is exactly the query, or none |
+
+- **Personal data.** Email, phone number, names, birthday, IDFA, advertising ID and the integration IDs are null unless `--show-personal-data` is given. Ask for them only when the task needs them.
+- **Countries.** `ip_country` and `store_country` are ISO 3166-1 alpha-2 codes, the same codes that `--country` takes; an unknown code exits 4. `--country` compares the store country of a profile, or its IP country when it has no store country. With `--country`, the total and the page count of `meta.pagination` are those of all profiles of the app.
+- **Not found.** A profile of another app, an unknown or a deleted profile, and an unknown customer user ID all exit 4 with `profile_does_not_exist`.
+
+```sh
+adapty profiles search --app APP_UUID --query user@example.com --json
+adapty profiles get --app APP_UUID --customer-user-id user-42 --events-limit 10 --json
+adapty profiles list --app APP_UUID --country US --page-size 50 --json
 ```
 
 ## Virtual currencies
@@ -1242,10 +1292,10 @@ Before running any of these:
 
 - `--app` must be a valid UUID
 - `--product-id`, `--paywall-id`, `--access-level-id` must be valid UUIDs
-- `--period`: weekly | monthly | two_months | trimonthly | semiannual | annual | lifetime
+- `--period`: weekly | monthly | two_months | trimonthly | semiannual | annual | lifetime | consumable
 - `--platform`: ios | android (repeatable for apps create)
 - `--platform ios` requires `--apple-bundle-id`; `--platform android` requires `--google-bundle-id`
-- Android non-lifetime products require `--android-base-plan-id` with `--android-product-id`
+- Android subscription products (not `lifetime` or `consumable`) require `--android-base-plan-id` with `--android-product-id`
 - `--page` min 1, `--page-size` max 100
 - `--audiences` must be a valid JSON array; each entry has an explicit `content_type` (`paywall`, `flow`, `ab_test`, `flow_ab_test`, `cross_ab_test`, `flow_cross_ab_test`) and its required id (`paywall_id`, `flow_id`, `ab_test_id`); each entry's `segment_ids` array length 0 or 1
 - On `placements create`/`update`: exactly one of `--audiences` or `--paywall-id` (passing both or neither errors)

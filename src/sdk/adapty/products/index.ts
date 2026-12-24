@@ -9,4 +9,5 @@ export type { CreateProductInput } from './create.js';
 export type { Product, ProductPeriod, ProductStore, VendorProduct } from './model.js';
 export type { PushProductInput } from './push.js';
 export type { ProductsApi } from './resource.js';
+export type { StoreProduct, StoreProductList } from './store-products.js';
 export type { UpdateProductInput } from './update.js';

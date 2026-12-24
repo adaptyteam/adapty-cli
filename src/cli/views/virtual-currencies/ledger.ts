@@ -1,4 +1,4 @@
-import { leftTable } from './currencies.js';
+import { leftTable } from '../table.js';
 
 import type { Adjustment, Balance, Balances, LedgerPage, LedgerRow } from '../../../sdk/adapty/index.js';
 

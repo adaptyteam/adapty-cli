@@ -1,7 +1,7 @@
 {
   "name": "adapty",
   "description": "Adapty command line interface",
-  "version": "0.53.0",
+  "version": "0.55.0",
   "author": "Adapty team <support@adapty.io>",
   "bin": {
     "adapty": "./bin/run.js"
@@ -86,6 +86,9 @@
       },
       "products": {
         "description": "Manage products"
+      },
+      "products:store-products": {
+        "description": "The store products of a product: list, link or replace, and remove"
       },
       "product-offers": {
         "description": "Manage product offers"
@@ -206,6 +209,9 @@
       },
       "retention-messaging:plan-switches": {
         "description": "Plans to switch to from a product, for a promo retention message"
+      },
+      "profiles": {
+        "description": "Read the profiles of the end users of an app: one profile with its access levels and events, the list, and the exact search"
       },
       "virtual-currencies": {
         "description": "Virtual currencies of an app: the currencies, the coins that each product purchase gives, and the coin ledger"

@@ -73,6 +73,9 @@ adapty products get --app UUID PRODUCT_ID
 adapty products create --app UUID --title ... --period monthly --access-level-id UUID [--price-usd 9.99] [store binding flags]
 adapty products update --app UUID PRODUCT_ID [--title ...] [--access-level-id UUID] [--price-usd 9.99]
 adapty products delete --app UUID PRODUCT_ID [--yes]
+adapty products store-products list --app UUID --product UUID
+adapty products store-products upsert --app UUID --product UUID --file store-product.json [--yes]
+adapty products store-products delete --app UUID --product UUID STORE_PRODUCT_ID [--yes]
 ```
 
 `products delete` deletes the product in Adapty only: the product in App Store or Google Play stays, remove it in the
@@ -83,9 +86,17 @@ them; there is no restore. In a terminal it prints the effect and asks `Apply? [
 back whole. The USD price is set once, while the product has none; a set price stays, and `--price-usd` on such a
 product exits 4 with the code `price_usd_not_applied`, after saving a title or access level given with it. To make a product in the stores,
 create it without a store binding and with `--price-usd`, then run `products push`; a store binding on `create` means
-the product already exists in that store. `store_status` `action_required` is the user's step in the store console: in App
+the product already exists in that store. `--period consumable` or `lifetime` is a one-time purchase: its Google Play
+binding has no base plan. `store_status` `action_required` is the user's step in the store console: in App
 Store Connect, for example, submit the first subscription with an app version or set the app Privacy Policy URL; in Play Console,
 activate the base plan.
+
+`products store-products` is the store products of an existing product, as the dashboard reads and writes them.
+`list` prints each store product with its `vendor_product_id`; an item is a valid upsert body. `upsert --file` sends one
+store product with `store` (for example `{"store":"app_store","app_store_id":"com.example.pro"}`) as it is: a store
+with no store product gets it, and a store product with other IDs is replaced, with its plans.
+An upsert with the same IDs rewrites the stored store product: it clears store_status, the App Store subscription_group_id and the Google Play fallback product.
+`delete` takes the `vendor_product_id` and answers `{id, deleted: true}`; the product in the store stays. `upsert` and `delete` ask first (`--yes`; exit 6 without a terminal).
 
 ### Push to the stores, groups and prices
 
@@ -365,6 +376,7 @@ adapty flows get --app UUID FLOW_ID
 adapty flows create --app UUID --name "Name"
 adapty flows config get --app UUID FLOW_ID
 adapty flows config update --app UUID FLOW_ID (--file PATH|- | (--config JSON | --config-file PATH|-) --remote-configs JSON) [--expected-updated-at MS]
+adapty flows config validate --app UUID FLOW_ID (--config JSON | --config-file PATH|-)
 adapty flows publish --app UUID FLOW_ID [--yes]
 adapty flows archive --app UUID FLOW_ID [--yes]
 adapty flows restore --app UUID FLOW_ID
@@ -409,6 +421,18 @@ adapty flows config update --app UUID FLOW_ID --config-file config.json --remote
 A freshly created flow has no config until the first `flows config update`; `flows config get` returns 404
 until then. Pass `--expected-updated-at` (the `updated_at` from a prior `config get`) to fail instead of
 overwriting a concurrent dashboard edit.
+
+`flows config validate` checks whether a config can be published and saves nothing. It prints `valid`, `issues`
+and `warnings` and exits 1 when `valid` is false. `issues` holds only the errors that block publishing, so it is empty
+exactly when `valid` is true. `warnings` never change `valid`. They hold the transformer's warnings (for a rejected
+config, those on the parts it read before it stopped) and then the values the Flow Builder schema does not allow
+(`schema_*` codes). Each entry has `severity`, `message` and, when the transformer reports them, `code` and `path`.
+Two warning codes are about element props the Builder schema does not declare:
+
+- `dropped_unknown_prop`: a prop the element does not have and that draws nothing, often a typo (the message names a
+  close known prop when there is one). The published config leaves it out.
+- `deprecated_prop_still_drawn`: a prop the schema does not declare that the device still draws for now. The Flow
+  Builder keeps it in the flow as it is, so removing the key may change the published look.
 
 `flows config` reads and writes the shared content and the default layout only; the other layouts of the flow stay
 as they are (a screen that it adds, renames or deletes still reaches them). To see or change every layout, use the
@@ -951,6 +975,23 @@ turned off; with neither flag the list has both. Read the message first (`messag
 A discard cannot be undone, and none of the four turns on an inactive message. They print the message as it is now: when there
 was nothing to fix, nothing changes and it is no error, so compare the statuses, and read the message again before the next
 action. Each is sent once: when its answer is lost (exit 5, or 4 on a 5xx) the result is unknown; read the message.
+
+### Profiles
+
+The profiles of the end users of an app: one profile with its access levels and events, the list, and the exact search.
+Reads only.
+
+```sh
+adapty profiles get --app UUID (--profile UUID | --customer-user-id ID) [--events-limit N] [--show-personal-data]
+adapty profiles list --app UUID [--country CODE]... [--page N] [--page-size N] [--show-personal-data]
+adapty profiles search --app UUID --query VALUE [--show-personal-data]
+```
+
+The CLI sends only the flags you give. The API masks the personal data (email, phone number, names, birthday,
+advertising IDs and the integration IDs) unless `--show-personal-data` is given, returns its
+default number of the newest events unless `--events-limit` is given, and refuses a value over its limit (exit 4).
+`search` matches a profile ID, customer user ID, email or store transaction ID exactly. A profile of another app, an
+unknown or a deleted profile, and an unknown customer user ID exit 4 with `profile_does_not_exist`.
 
 ### Virtual currencies
 

@@ -181,12 +181,19 @@ export type FlowConfigIssueDTO = {
     message: string;
     /** Location of the issue; absent until the transformer reports path-level diagnostics. */
     path?: null | string;
+    /** `error` in `issues`, `warning` in `warnings`. */
     severity: string;
 };
 
 export type FlowConfigValidationDTO = {
+    /** Only the errors that block publishing; empty exactly when `valid` is true. */
     issues: FlowConfigIssueDTO[];
     valid: boolean;
+    /**
+     * The transformer's warnings, for a config it rejects (on the parts it read before it stopped) as for one it
+     * accepts, then the Flow Builder schema findings (`schema_*`). They never change `valid`.
+     */
+    warnings: FlowConfigIssueDTO[];
 };
 
 export type MediaDTO = {
