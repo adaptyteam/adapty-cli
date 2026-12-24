@@ -534,25 +534,6 @@ describe('flows answers', () => {
             process.exitCode = 0;
         });
 
-        it('with two refused keys (base_error) names both and says where the keys come from', async () => {
-            fetchStub = routedFetch({
-                '/answers/': () => refusal({
-                    'fact_filters.0.fact_key': ['Not a question of this flow.'],
-                    'fact_filters.1.fact_key': ['Not a question of this flow.'],
-                }, 'base_error'),
-            });
-
-            const { error } = await runCommand([...GET.split(' '), '--answer', 'a=1', '--answer', 'b=2', '--answer', 'a=3']);
-
-            expect(error?.oclif?.exit).to.equal(exitCode.api);
-
-            expect(error?.message).to.equal([
-                '--answer a: Not a question of this flow.',
-                '--answer b: Not a question of this flow.',
-                'Take the question keys from `adapty flows answers catalog`; never build one.',
-            ].join('\n'));
-        });
-
         it('lists an answered question that the catalog does not have under its id, with no screen number', async () => {
             const offCatalog = {
                 ...planReport,
@@ -638,25 +619,7 @@ describe('flows answers', () => {
             expect(listed[5]).to.equal('Not counted: flow collection off');
         });
 
-        it('gives the catalog hint in --json too when two keys are refused under base_error', async () => {
-            fetchStub = routedFetch({
-                '/answers/': () => refusal({
-                    'fact_filters.0.fact_key': ['Not a question of this flow.'],
-                    'fact_filters.1.fact_key': ['Not a question of this flow.'],
-                }, 'base_error'),
-            });
-
-            const { stdout } = await runCommand([...GET.split(' '), '--answer', 'a=1', '--answer', 'b=2', '--json']);
-            const { error } = JSON.parse(stdout) as { error: Record<string, unknown> };
-
-            process.exitCode = 0;
-
-            expect(error.hint).to.equal('Take the question keys from `adapty flows answers catalog`; never build one.');
-            expect(error.error_code).to.equal('base_error');
-            expect(error.message).to.equal('--answer a: Not a question of this flow.\n--answer b: Not a question of this flow.');
-        });
-
-        it('names a validation_error under dotted keys and under fact_filters by the flag, with no catalog hint', async () => {
+        it('names a validation_error under dotted keys and under fact_filters by the flag, with no hint', async () => {
             fetchStub = routedFetch({
                 '/answers/': () => json({
                     error_code: 'validation_error',
@@ -675,8 +638,8 @@ describe('flows answers', () => {
 
             expect(error?.message).to.equal([
                 '--answer: Value error, Every filter must name another question',
-                '--answer a (values): Value error, __no_answer__ is reserved',
-                '--answer b (values.0): String should have at most 128 characters',
+                '--answer a: Value error, __no_answer__ is reserved',
+                '--answer b: String should have at most 128 characters',
             ].join('\n'));
         });
 
@@ -762,21 +725,6 @@ describe('flows answers', () => {
             const { stdout } = await runCommand(`${FUNNEL} --split-by-answer ${GOAL} --json`);
 
             expect(JSON.parse(stdout)).to.deep.equal(SPLIT_FUNNEL);
-        });
-
-        it('names a refused split by the flag', async () => {
-            fetchStub = routedFetch({
-                '/screen-funnel/': () => refusal({ group_by_fact: ['Only a choice or toggle question can split the funnel.'] }, 'profile_fact_not_groupable'),
-            });
-
-            const { error } = await runCommand(`${FUNNEL} --split-by-answer ${AGE}`);
-
-            expect(error?.oclif?.exit).to.equal(exitCode.api);
-
-            expect(error?.message).to.equal([
-                `--split-by-answer ${AGE}: Only a choice or toggle question can split the funnel.`,
-                '--split-by-answer takes a choice or toggle question; filter a number question with --answer.',
-            ].join('\n'));
         });
 
         it('--csv with --answer sends the answer filters with format=csv', async () => {
@@ -875,6 +823,92 @@ describe('flows answers', () => {
             expect(error?.oclif?.exit).to.equal(exitCode.usage);
             expect(error?.message).to.contain('--split-by-answer');
             expect(fetchStub.callCount).to.equal(0);
+        });
+    });
+
+    describe('refusals', () => {
+        const SPLIT = `flows funnel get ${FLOW_ID} --app ${TEST_APP_ID} ${PERIOD} --split-by-answer ${PLAN}`;
+        const NOT_OF_VERSION = 'Not a question of this flow version.';
+        const NOT_TRACKED = 'This question sends no answers in this flow version.';
+        const NUMBER = 'A number question: group the funnel by a choice or toggle question.';
+
+        const VERSION_HINT = 'Take the key from `adapty flows answers catalog` with the same --flow-version-id, or with none '
+            + 'for the published version. After a publish an earlier version may still have the question: pass its --flow-version-id.';
+
+        const TRACKED_HINT = 'Choose a question that `adapty flows answers catalog` shows as counted, or turn collection on for '
+            + 'this one in the draft and publish: only the new version counts it.';
+
+        // The answer filters of the command are goal, then age; the split is plan
+        const cases = [
+            {
+                code: 'profile_fact_key_not_of_version',
+                errors: { 'fact_filters.1.fact_key': [NOT_OF_VERSION] },
+                hint: VERSION_HINT,
+                lines: [`--answer ${AGE}: ${NOT_OF_VERSION}`],
+            },
+            {
+                code: 'profile_fact_key_not_of_version',
+                errors: { group_by_fact: [NOT_OF_VERSION] },
+                hint: VERSION_HINT,
+                lines: [`--split-by-answer ${PLAN}: ${NOT_OF_VERSION}`],
+            },
+            {
+                code: 'profile_fact_not_tracked',
+                errors: { 'fact_filters.0.fact_key': [NOT_TRACKED] },
+                hint: TRACKED_HINT,
+                lines: [`--answer ${GOAL}: ${NOT_TRACKED}`],
+            },
+            {
+                code: 'profile_fact_not_groupable',
+                errors: { group_by_fact: [NUMBER] },
+                hint: '`adapty flows answers catalog` shows the type of each question and whether it is counted.',
+                lines: [`--split-by-answer ${PLAN}: ${NUMBER}`],
+            },
+            {
+                code: 'base_error',
+                errors: { 'fact_filters.0.fact_key': [NOT_OF_VERSION], 'fact_filters.1.fact_key': [NOT_TRACKED], 'group_by_fact': [NUMBER] },
+                hint: undefined,
+                lines: [`--answer ${GOAL}: ${NOT_OF_VERSION}`, `--answer ${AGE}: ${NOT_TRACKED}`, `--split-by-answer ${PLAN}: ${NUMBER}`],
+            },
+        ];
+
+        for (const { code, errors, hint, lines } of cases) {
+            it(`${code}: names ${Object.keys(errors).join(', ')} by the flag, and --json keeps the server errors`, async () => {
+                const args = [...SPLIT.split(' '), '--answer', `${GOAL}=a`, '--answer', `${AGE}=34`, '--answer', `${GOAL}=b`];
+
+                fetchStub = routedFetch({ '/screen-funnel/': () => refusal(errors, code) });
+
+                const { error } = await runCommand(args);
+
+                expect(error?.oclif?.exit).to.equal(exitCode.api);
+                expect(error?.message).to.equal([...lines, ...(hint === undefined ? [] : [hint])].join('\n'));
+
+                const { stdout } = await runCommand([...args, '--json']);
+                const answer = JSON.parse(stdout) as { error: Record<string, unknown> };
+
+                process.exitCode = 0;
+
+                expect(answer.error.errors).to.deep.equal(errors);
+                expect(answer.error.error_code).to.equal(code);
+                expect(answer.error.hint).to.equal(hint);
+            });
+        }
+
+        it('names --flow-version-id for a flow that was never published', async () => {
+            const refused = () => refusal(
+                { non_field_errors: ['Flow has no published version. Publish the flow or pass `flow_version_id`.'] },
+                'validation_error',
+            );
+
+            fetchStub = routedFetch({ '/answers/': refused, '/answers/catalog/': refused, '/screen-funnel/': refused });
+
+            const target = `${FLOW_ID} --app ${TEST_APP_ID}`;
+
+            for (const command of [`answers catalog ${target}`, `answers get ${target} ${PERIOD}`, `funnel get ${target} ${PERIOD}`]) {
+                const { error } = await runCommand(`flows ${command}`);
+
+                expect(error?.message, command).to.equal('Flow has no published version. Publish the flow or pass --flow-version-id.');
+            }
         });
     });
 });

@@ -3,13 +3,13 @@ import { Flags } from '@oclif/core';
 import {
     AdaptyCommand,
     answerFlag,
-    explainAnswerRefusal,
     filterFlags,
     flowIdArg,
     parseExactFilter,
     periodFlags,
     requiredDateTypeFlag,
 } from '../../../base/adapty/index.js';
+import { withAnswerFlags } from '../../../errors/flow-answers.js';
 import { appIdFlag } from '../../../input/app.js';
 import { uuidParser } from '../../../input/uuid.js';
 import { renderAnswersReport } from '../../../views/flow-answers.js';
@@ -59,7 +59,7 @@ export default class FlowsAnswersGet extends AdaptyCommand {
         };
 
         const answer = await this.adapty.flows.answers.get(flags.app, args.flow_id, input).catch((error: unknown) => {
-            throw explainAnswerRefusal(error, { answers: input.answers });
+            throw withAnswerFlags(error, input);
         });
 
         this.render(answer, value => renderAnswersReport(value, {

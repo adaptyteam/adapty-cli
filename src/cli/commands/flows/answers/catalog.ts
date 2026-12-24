@@ -1,6 +1,7 @@
 import { Flags } from '@oclif/core';
 
 import { AdaptyCommand, flowIdArg } from '../../../base/adapty/index.js';
+import { withAnswerFlags } from '../../../errors/flow-answers.js';
 import { appIdFlag } from '../../../input/app.js';
 import { uuidParser } from '../../../input/uuid.js';
 import { renderAnswersCatalog } from '../../../views/flow-answers.js';
@@ -28,7 +29,11 @@ export default class FlowsAnswersCatalog extends AdaptyCommand {
     async run(): Promise<FlowAnswersCatalogAnswer> {
         const { args, flags } = await this.parse(FlowsAnswersCatalog);
         const versionId = flags['flow-version-id'];
-        const catalog = await this.adapty.flows.answers.catalog(flags.app, args.flow_id, versionId);
+
+        const catalog = await this.adapty.flows.answers.catalog(flags.app, args.flow_id, versionId)
+            .catch((error: unknown) => {
+                throw withAnswerFlags(error);
+            });
 
         this.render(catalog, value => renderAnswersCatalog(value, versionId !== undefined));
 

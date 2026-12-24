@@ -3,7 +3,6 @@ import { Flags } from '@oclif/core';
 import {
     AdaptyCommand,
     answerFlag,
-    explainAnswerRefusal,
     filterFlags,
     flowIdArg,
     parseExactFilter,
@@ -11,6 +10,7 @@ import {
     requiredDateTypeFlag,
     splitByAnswerFlag,
 } from '../../../base/adapty/index.js';
+import { withAnswerFlags } from '../../../errors/flow-answers.js';
 import { appIdFlag } from '../../../input/app.js';
 import { uuidParser } from '../../../input/uuid.js';
 import { renderFlowFunnel } from '../../../views/flow-funnel.js';
@@ -69,7 +69,7 @@ export default class FlowsFunnelGet extends AdaptyCommand {
         };
 
         const explain = (error: unknown): never => {
-            throw explainAnswerRefusal(error, input);
+            throw withAnswerFlags(error, input);
         };
 
         if (flags.csv) {

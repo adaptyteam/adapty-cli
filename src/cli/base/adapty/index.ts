@@ -1,5 +1,5 @@
 export { AdaptyCommand } from './adapty-command.js';
-export { answerFlag, explainAnswerRefusal, parseAnswer, splitByAnswerFlag } from './answer-flags.js';
+export { answerFlag, parseAnswer, splitByAnswerFlag } from './answer-flags.js';
 export { build } from './build.js';
 export { FontsCommand } from './fonts-command.js';
 export {

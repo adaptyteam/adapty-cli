@@ -194,8 +194,8 @@ split (`group_by_fact`) are in the body only when given, so a funnel without the
 questions with their `fact_key`, `get` the answers report, a POST of the funnel's body without the split, never
 retried. A question is named by the catalog's `fact_key` only; the sdk never builds or checks one. A refusal of an
 answer filter or of the split names the part in `errors` (`fact_filters.<i>.fact_key`, `group_by_fact`), while
-`error_code` is specific only for one refused key: the CLI words it from the `errors` keys
-(`cli/base/adapty/answer-flags.ts`), never from the code alone.
+`error_code` is specific only for one refused key: the CLI puts the flag in place of each `errors` key
+(`cli/errors/flow-answers.ts`) and keeps the server's reason; a code of its own gets its hint in `cli/errors/hints.ts`.
 
 Responses pass through in the server's snake_case (that is what `--json` has always printed);
 input is camelCase, because that side is our API, not the server's.
