@@ -120,6 +120,9 @@
       "flows": {
         "description": "Manage flows (onboardings)"
       },
+      "flows:answers": {
+        "description": "The quiz answers of a flow: the questions of a version with their keys, and how the users answered them"
+      },
       "flows:config": {
         "description": "Read and write a flow's builder config: the shared content and the default layout"
       },
