@@ -946,7 +946,7 @@ adapty profiles search --app UUID --query VALUE [--show-personal-data]
 ```
 
 The CLI sends only the flags you give. The API masks the personal data (email, phone number, names, birthday,
-advertising IDs, the store account token and the integration IDs) unless `--show-personal-data` is given, returns its
+advertising IDs and the integration IDs) unless `--show-personal-data` is given, returns its
 default number of the newest events unless `--events-limit` is given, and refuses a value over its limit (exit 4).
 `search` matches a profile ID, customer user ID, email or store transaction ID exactly. A profile of another app, an
 unknown or a deleted profile, and an unknown customer user ID exit 4 with `profile_does_not_exist`.

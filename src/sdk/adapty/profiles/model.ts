@@ -99,7 +99,6 @@ export type ProfileDetail = ProfileListItem & {
     events: ProfileEvent[];
     integration_ids: Record<string, null | string>;
     is_test_user: boolean;
-    store_account_token: null | string;
     subscription_commitment: null | ProfileSubscriptionCommitment;
 };
 

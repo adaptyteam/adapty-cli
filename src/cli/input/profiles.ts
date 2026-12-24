@@ -23,8 +23,8 @@ export const profileAddress = (flags: { 'customer-user-id'?: string | undefined;
 
 export const showPersonalDataFlag = {
     'show-personal-data': Flags.boolean({
-        description: 'Show the personal data: email, phone number, names, birthday, advertising IDs, the store account '
-            + 'token and the integration IDs. The API masks them (null) when omitted',
+        description: 'Show the personal data: email, phone number, names, birthday, advertising IDs and the '
+            + 'integration IDs. The API masks them (null) when omitted',
     }),
 };
 

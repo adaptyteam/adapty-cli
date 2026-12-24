@@ -64,7 +64,6 @@ const DETAIL = {
         ],
         integration_ids: { amplitude_user_id: 'amp-1', mixpanel_user_id: null },
         is_test_user: true,
-        store_account_token: null,
         subscription_commitment: null,
     },
 };

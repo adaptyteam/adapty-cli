@@ -743,7 +743,7 @@ The profiles of the end users of an app: reads only. Every command takes `--app`
 | `profiles list` | Optional `--country` (repeat it; ISO 3166-1 alpha-2 codes), `--page`, `--page-size`, `--show-personal-data`. The newest profiles first |
 | `profiles search` | `--query`; optional `--show-personal-data`. The one profile whose profile ID, customer user ID, email or store transaction ID is exactly the query, or none |
 
-- **Personal data.** Email, phone number, names, birthday, IDFA, advertising ID, the store account token and the integration IDs are null unless `--show-personal-data` is given. Ask for them only when the task needs them.
+- **Personal data.** Email, phone number, names, birthday, IDFA, advertising ID and the integration IDs are null unless `--show-personal-data` is given. Ask for them only when the task needs them.
 - **Countries.** `ip_country` and `store_country` are ISO 3166-1 alpha-2 codes, the same codes that `--country` takes; an unknown code exits 4. With `--country`, the total and the page count of `meta.pagination` are those of all profiles of the app.
 - **Not found.** A profile of another app, an unknown or a deleted profile, and an unknown customer user ID all exit 4 with `profile_does_not_exist`.
 
