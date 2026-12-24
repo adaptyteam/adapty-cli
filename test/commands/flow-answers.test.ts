@@ -392,8 +392,8 @@ describe('flows answers', () => {
             expect(stdout).to.equal([
                 'Flow version 3 (published)',
                 '',
-                'This version has no catalog of questions: it was published before answers were collected. '
-                + '`flows answers get` still lists the answered questions under their ids.',
+                'This version has no catalog of questions. `flows answers get` still lists the answered questions under their ids, '
+                + 'and its --json has their keys.',
                 '',
             ].join('\n'));
         });
@@ -600,6 +600,34 @@ describe('flows answers', () => {
             ].join('\n'));
         });
 
+        it('says that the answers asked for left no users, unless nobody entered at all', async () => {
+            const report = (all: number) => ({
+                data: {
+                    ...REPORT.data,
+                    baseline: { entered: all, questions: [] },
+                    entered: 0,
+                    questions: [],
+                    screens: [],
+                },
+                meta: null,
+            });
+
+            fetchStub = mockFetch([report(10), report(0)]);
+
+            const filtered = (await runCommand(`${GET} --answer ${GOAL}=typo`)).stdout.split('\n');
+            const empty = (await runCommand(`${GET} --answer ${GOAL}=typo`)).stdout.split('\n');
+
+            expect(filtered.slice(1, 3)).to.deep.equal([
+                'Entered 0 with the answers asked for, of 10 users',
+                'No users with these answers in this period.',
+            ]);
+
+            expect(empty.slice(1, 3)).to.deep.equal([
+                'Entered 0 with the answers asked for, of 0 users',
+                'No users entered this flow in this period.',
+            ]);
+        });
+
         it('says when answer collection is off, with and without questions in the version', async () => {
             const off = { ...REPORT.data, collect_answers: false };
             const untracked = { ...planReport, tracked: false, untracked_reason: 'flow_collection_off' };
@@ -762,6 +790,31 @@ describe('flows answers', () => {
                 '2 Goal           8       —',
                 '',
             ]);
+        });
+
+        it('says that no users have the answers asked for, not that nobody entered, split or not', async () => {
+            const { flow_id, flow_version_id, version } = SPLIT_FUNNEL.data;
+
+            const whole = {
+                flow_id,
+                flow_version_id,
+                steps: [],
+                summary: summary(0),
+                version,
+                version_screens: [{ paywall_ids: [], screen_id: 'welcome', screen_type: 'onboarding', title: 'Welcome' }],
+            };
+
+            const split = { ...SPLIT_FUNNEL.data, ...whole, fact_segments: [], outcome: outcome(0) };
+
+            fetchStub = mockFetch([whole, split, split].map(data => ({ data, meta: null })));
+
+            const filtered = await runCommand(`${FUNNEL} --answer ${GOAL}=typo`);
+            const both = await runCommand(`${FUNNEL} --answer ${GOAL}=typo --split-by-answer ${GOAL}`);
+            const onlySplit = await runCommand(`${FUNNEL} --split-by-answer ${GOAL}`);
+
+            expect(filtered.stdout.split('\n')[3]).to.equal('No users with these answers in this period. The screens of the version:');
+            expect(both.stdout.split('\n').at(-2)).to.equal('No users with these answers in this period.');
+            expect(onlySplit.stdout.split('\n').at(-2)).to.equal('No users entered this flow in this period.');
         });
 
         it('names the segments of a toggle On and Off', async () => {

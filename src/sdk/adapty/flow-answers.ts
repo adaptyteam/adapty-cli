@@ -45,8 +45,8 @@ export type CatalogQuestion = {
 };
 
 /**
- * The questions of one version, in screen order. `has_catalog: false` (and no questions): the version was
- * published before answers existed; the report still lists answered questions under their ids.
+ * The questions of one version, in screen order. `has_catalog: false` (and no questions): the version
+ * has no catalog; the report still lists its answered questions, with their keys.
  * `collect_answers` is then always true and tells nothing: read it only with `has_catalog: true`.
  */
 export type FlowAnswersCatalog = {
@@ -87,7 +87,7 @@ export type AnswerQuestionReport = Omit<CatalogQuestion, 'options' | 'order' | '
     defaulted: number;
     /** False for a question that users answered but the catalog does not have: its title is null. */
     in_catalog: boolean;
-    /** Null unless a number question. */
+    /** Null unless a number question that somebody answered. */
     number_stats: NumberStats | null;
     /** The catalog's options in authored order, then the other answers given. */
     options: AnswerOptionReport[];

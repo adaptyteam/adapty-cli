@@ -1,6 +1,6 @@
 import { NO_ANSWER } from '../../sdk/adapty/index.js';
 
-import { answerLabel, money, percent, questionTitle } from './flow-answers.js';
+import { answerLabel, money, nobody, percent, questionTitle } from './flow-answers.js';
 import { MISSING } from './metrics.js';
 import { table } from './table.js';
 
@@ -28,6 +28,8 @@ const HEADER = ['Step', 'Type', 'Reached', 'Completed', 'Drop rate', 'Revenue'];
 
 /** What the request said and the answer does not: the period and the date type. */
 export type FlowFunnelContext = {
+    /** Whether the request filtered by answers: an empty funnel does not tell then whether anybody entered. */
+    answersGiven: boolean;
     dateFrom: string;
     dateTo: string;
     dateType: string;
@@ -156,7 +158,7 @@ const groupedTable = (titles: readonly string[], groups: readonly ColumnGroup[])
  * The split funnel: what each segment bought, then the users of each segment at each step of the whole funnel and
  * the share of them who left there. A segment's own funnel is matched by step number; a step it never reached is 0.
  */
-const splitLines = (data: FlowFunnel & FlowFunnelSplit): string[] => {
+const splitLines = (data: FlowFunnel & FlowFunnelSplit, { answersGiven }: FlowFunnelContext): string[] => {
     const question = data.group_by_question;
     const several = question.question_type === 'multi_choice' ? ' (a multiple choice: a user is in the segment of each answer)' : '';
 
@@ -177,7 +179,7 @@ const splitLines = (data: FlowFunnel & FlowFunnelSplit): string[] => {
     );
 
     if (data.steps.length === 0) {
-        lines.push('No users entered this flow in this period.');
+        lines.push(nobody(answersGiven));
 
         return lines;
     }
@@ -219,11 +221,11 @@ export const renderFlowFunnel = (answer: FlowFunnelAnswer, context: FlowFunnelCo
     ];
 
     if ('fact_segments' in answer.data) {
-        return [...lines, ...splitLines(answer.data)].join('\n');
+        return [...lines, ...splitLines(answer.data, context)].join('\n');
     }
 
     if (steps.length === 0) {
-        lines.push('No users entered this flow in this period. The screens of the version:', '');
+        lines.push(`${nobody(context.answersGiven)} The screens of the version:`, '');
     }
 
     const rows = steps.length === 0 ? emptyRows(answer) : steps.flatMap(step => stepRows(step));

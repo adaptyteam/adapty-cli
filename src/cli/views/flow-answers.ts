@@ -49,6 +49,10 @@ const TOGGLE_LABELS: Readonly<Record<string, string>> = { false: 'Off', true: 'O
 export const answerLabel = (questionType: string, value: string, title: null | string): string =>
     (questionType === 'toggle' ? TOGGLE_LABELS[value] : undefined) ?? title ?? value;
 
+/** Why there are no users: the answer filters left none, or nobody entered. */
+export const nobody = (byAnswers: boolean): string =>
+    (byAnswers ? 'No users with these answers in this period.' : 'No users entered this flow in this period.');
+
 const COLLECTION_OFF = 'Answers are not collected in this version: set analytics.collectAnswers to true in the draft '
     + '(`flows draft update`) and publish; counting starts with the next published version.';
 
@@ -83,8 +87,8 @@ export const renderAnswersCatalog = ({ data }: FlowAnswersCatalogAnswer, version
         return [
             version,
             '',
-            'This version has no catalog of questions: it was published before answers were collected. '
-            + '`flows answers get` still lists the answered questions under their ids.',
+            'This version has no catalog of questions. `flows answers get` still lists the answered questions under their ids, '
+            + 'and its --json has their keys.',
         ].join('\n');
     }
 
@@ -228,7 +232,7 @@ export const renderAnswersReport = ({ data }: FlowAnswersAnswer, context: Answer
     }
 
     if (data.entered === 0) {
-        lines.push('No users entered this flow in this period.');
+        lines.push(nobody(data.baseline !== null && data.baseline.entered > 0));
     }
 
     if (data.questions.length === 0) {

@@ -83,6 +83,7 @@ export default class FlowsFunnelGet extends AdaptyCommand {
         const answer = await this.adapty.flows.funnel.get(flags.app, args.flow_id, input).catch(explain);
 
         this.render(answer, value => renderFlowFunnel(value, {
+            answersGiven: input.answers !== undefined,
             dateFrom: input.dateFrom,
             dateTo: input.dateTo,
             dateType: input.dateType,
