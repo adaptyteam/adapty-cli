@@ -93,8 +93,11 @@ src/
     retention-messaging/ # setup-status, realtime-url (get, configure — asks; another server's URL needs
                      # --replace-other-url with no terminal), performance-test start, messages (list, get, create, update,
                      # set-status, retry, resubmit, discard-locale, discard-images — every write asks in both modes; the
-                     # last four share cli/base/adapty/retention-action-command.ts), products|promo-offers|plan-switches
-                     # suggest; Apple Retention Messaging. Implementation in src/cli/commands/retention-messaging, rules
+                     # last four share cli/base/adapty/retention-action-command.ts; create takes --show-to),
+                     # audiences (list, create, update, delete, order — every write asks and takes --list-version from the
+                     # user, never read for them; cli/base/adapty/retention-audience-command.ts), ab-tests (list, get,
+                     # create, update, delete, start, stop, results — only start and stop ask; stop needs --winner or
+                     # --no-winner), products|promo-offers|plan-switches suggest; Apple Retention Messaging. Implementation in src/cli/commands/retention-messaging, rules
                      # (PNG checks, the merge of an update, the multipart form) in src/sdk/adapty/retention-messaging
     skills/          # install — the Adapty skills into the coding agents on PATH, through each agent's own
                      # plugin or skills command. Implementation in src/cli/commands/skills

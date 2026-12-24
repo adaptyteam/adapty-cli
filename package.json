@@ -198,6 +198,12 @@
       "retention-messaging:performance-test": {
         "description": "The Apple performance test of Retention Messaging (sandbox)"
       },
+      "retention-messaging:audiences": {
+        "description": "Who sees which retention message: the audience list of one mode, its order and its writes"
+      },
+      "retention-messaging:ab-tests": {
+        "description": "A/B tests of the messages of a retention audience: drafts, start, stop and results"
+      },
       "retention-messaging:messages": {
         "description": "Retention messages: list with metrics, read, create, update, activate and deactivate, and fix a failed send or a rejection"
       },

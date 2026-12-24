@@ -121,6 +121,12 @@ command reads it and sends it back merged; the create and the update are never r
 answer is the message and does not say whether the action changed it, so the CLI prints the message as it is now and claims
 no change. `realtime-url configure`, `messages create`, `messages update`, `messages set-status` and these four ask first
 (exit 6 when nobody can answer).
+`audiences.ts` and `ab-tests.ts` hold the audience list and the A/B tests of the audiences: the shapes, the bodies and the
+endpoint map of each, hung off `resource.ts` as `audiences` and `abTests`. Each audience write, and a create with `show_to`,
+sends the list version that the user gave as `--list-version`; the CLI never reads it for them, and on the 409
+`audience_list_version_conflict` its hint says to read the list again. Who an audience takes is always said
+(`--everyone`, or `--segment` and `--template`). `ab-tests start` and `stop` read the test first, so that the question names
+the split and the outcome; a stop takes exactly one of `--winner` and `--no-winner`. No write is retried.
 
 `profiles/` is the apps shape, reads only: `get.ts` and `list.ts` (the query of each read: a value is sent only when
 given, as given; the server masks the personal data, cuts the events, owns the limits and the defaults), `model.ts` and
@@ -283,6 +289,9 @@ text or JSON.
 - `base/adapty/retention-action-command.ts` — `RetentionActionCommand`, `AdaptyCommand` plus what the four
   `retention-messaging messages` actions that fix a message share: the question, the one send with the advice on a lost
   answer, and the neutral result. Commands import it through `index.ts`.
+- `base/adapty/retention-audience-command.ts` — `RetentionAudienceCommand`, `AdaptyCommand` plus what the four
+  `retention-messaging audiences` writes share: the question, the one send with the advice on a lost answer, and the list
+  with its new version. Commands import it through `index.ts`.
 - `base/adapty/metrics-flags.ts` — the flags and arguments only the metrics commands take (`--ids`, `--type`,
   `--csv`, `--depth` and the optional period flags), built on the shared `--filter` parser and `--timezone` of
   `flags.ts`, and `metricsInput`, where they meet the sdk's field names. Commands import them through `index.ts`.
@@ -380,6 +389,7 @@ base/
 │   ├── metrics-flags.ts
 │   ├── migration-command.ts
 │   ├── retention-action-command.ts
+│   ├── retention-audience-command.ts
 │   ├── build.ts
 │   ├── flags.ts
 │   └── openSession.ts
@@ -445,7 +455,7 @@ resolve `../../base/adapty` to its index automatically. See
 | 3 | auth — no token, expired, or authorization refused |
 | 4 | api — the server rejected a well-formed request |
 | 5 | network — no whole answer came: the server was not reached, or the connection broke before the end of the answer body (a write can have gone through) |
-| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `flows draft update`, `flows layouts delete`, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `products delete`, `products store-products upsert`, `delete`, `segments delete`, `access-levels delete`, `retention-messaging messages retry`, `resubmit`, `discard-locale`, `discard-images`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
+| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `flows draft update`, `flows layouts delete`, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `products delete`, `products store-products upsert`, `delete`, `segments delete`, `access-levels delete`, `retention-messaging messages retry`, `resubmit`, `discard-locale`, `discard-images`, `retention-messaging audiences create`, `update`, `delete`, `order`, `retention-messaging ab-tests start`, `stop`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
 | 130 | cancelled — Ctrl+C (128 + SIGINT) |
 
 ### The `--json` contract

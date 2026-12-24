@@ -4,6 +4,9 @@
  * not here gets no hint.
  */
 const HINTS: Readonly<Record<string, string>> = {
+    audience_list_version_conflict: 'The audience list changed after you read it, and nothing was written. Read it again with '
+        + '`adapty retention-messaging audiences list --app <app> --mode <mode>`, check your change against the new list, show it '
+        + 'to the user and ask again; then write with the new list version.',
     flow_archived: 'The flow is archived. Bring it back with `adapty flows restore` first.',
     flow_config_conflict: 'Somebody changed the flow after your read, and nothing was written. Read the flow again and retry with '
         + 'the updated_at of that read.',
