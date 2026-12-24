@@ -15,13 +15,14 @@ export default class RetentionMessagingReport extends AdaptyCommand {
     static override summary = 'Report on the retention messages for a period, split by message, product, country and day';
 
     static override description = [
-        'The metrics of the messages in any combination of the four breakdowns; with no --group-by, one total row. It prints a '
-        + 'table, or the whole report as CSV (--csv) or JSON (--json); in CSV, promo_offer_id and plan_switch_product_id are joined '
-        + 'with ;. It asks no question, changes no message and sends nothing to Apple.',
-        'When the service is busy with another report, the command waits and tries again, at most 3 attempts. A report that the '
-        + 'service stopped as too long is not repeated.',
-        'How the metrics are counted, the allowed period and the limits: '
-        + 'https://adapty.io/docs/developer-cli-retention-messaging#export-a-message-report',
+        'The metrics of the messages in any combination of the four breakdowns; with no --group-by, one total row (no rows when '
+        + 'the period has no shows). It prints a table, or the whole report as CSV (--csv) or JSON (--json); in CSV, '
+        + 'promo_offer_id and plan_switch_product_id are joined with ;. It asks no question, changes no message and sends nothing '
+        + 'to Apple.',
+        'When a request is refused by a request limit or a running report, or fails with a server or network error, the command '
+        + 'waits and tries again, at most 3 attempts. A report that the service stopped as too long is not repeated.',
+        'How the metrics are counted, the allowed period and the limits: see "Export a message report" at\n'
+        + 'https://adapty.io/docs/developer-cli-retention-messaging',
     ].join('\n\n');
 
     static override examples = [
