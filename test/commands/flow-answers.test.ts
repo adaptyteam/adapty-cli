@@ -523,7 +523,8 @@ describe('flows answers', () => {
 
             expect(error?.message).to.equal([
                 '--answer flow_answer:other:age: Not a question of this flow.',
-                'Take the question keys of this flow from `adapty flows answers catalog`; never build one.',
+                'Take the question keys of this flow from `adapty flows answers catalog`, or from '
+                + '`adapty flows answers get --json` for a question it does not list; never build one.',
             ].join('\n'));
 
             const { stdout } = await runCommand([...args, '--json']);
@@ -832,11 +833,12 @@ describe('flows answers', () => {
         const NOT_TRACKED = 'This question sends no answers in this flow version.';
         const NUMBER = 'A number question: group the funnel by a choice or toggle question.';
 
-        const VERSION_HINT = 'Take the key from `adapty flows answers catalog` with the same --flow-version-id, or with none '
-            + 'for the published version. After a publish an earlier version may still have the question: pass its --flow-version-id.';
+        const VERSION_HINT = 'Take the key from `adapty flows answers catalog` with the same --flow-version-id (or none). '
+            + 'If it does not list the question, the key is in `questions[].fact_key` of `adapty flows answers get --json` '
+            + 'without --answer. After a publish, an earlier version may still have the question: pass its --flow-version-id.';
 
-        const TRACKED_HINT = 'Choose a question that `adapty flows answers catalog` shows as counted, or turn collection on for '
-            + 'this one in the draft and publish: only the new version counts it.';
+        const TRACKED_HINT = 'Choose a question that `adapty flows answers catalog` shows as counted, or fix the reason it shows '
+            + 'for this one in the draft and publish: only the new version counts it.';
 
         // The answer filters of the command are goal, then age; the split is plan
         const cases = [
@@ -893,6 +895,20 @@ describe('flows answers', () => {
                 expect(answer.error.hint).to.equal(hint);
             });
         }
+
+        it('names a refused --answer by the flag under --csv too, and prints nothing on stdout', async () => {
+            fetchStub = routedFetch({
+                '/screen-funnel/': () => refusal({ 'fact_filters.0.fact_key': [NOT_TRACKED] }, 'profile_fact_not_tracked'),
+            });
+
+            const command = `flows funnel get ${FLOW_ID} --app ${TEST_APP_ID} ${PERIOD} --answer ${GOAL}=a --csv`;
+            const { error, stdout } = await runCommand(command);
+
+            expect(callOf(fetchStub).url.search).to.equal('?format=csv');
+            expect(error?.oclif?.exit).to.equal(exitCode.api);
+            expect(error?.message).to.equal(`--answer ${GOAL}: ${NOT_TRACKED}\n${TRACKED_HINT}`);
+            expect(stdout).to.equal('');
+        });
 
         it('names --flow-version-id for a flow that was never published', async () => {
             const refused = () => refusal(
