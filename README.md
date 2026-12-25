@@ -578,7 +578,8 @@ tab of the dashboard; read-only).
 adapty flows funnel values FLOW_ID --app UUID
 adapty flows funnel get FLOW_ID --app UUID --date-from 2026-09-01 --date-to 2026-10-21 \
   --date-type purchase_date|profile_install_date [--flow-version-id UUID] \
-  [--filter key=value[,value] ...] [--timezone Europe/Berlin] [--csv]
+  [--filter key=value[,value] ...] [--answer FACT_KEY=value[,value] ...] [--split-by-answer FACT_KEY] \
+  [--timezone Europe/Berlin] [--csv]
 ```
 
 `get` prints a summary (entered, completed, drop rate, revenue), then a row for each step and, under a step with more
@@ -588,6 +589,33 @@ whole answer unchanged and `--csv` the CSV that the dashboard downloads, as the 
 `--date-to` and `--date-type` are required; there are no defaults. Read `values` first for the keys and values that
 `--filter key=value` takes. A flow with no published version, an unknown flow and a version of another flow answer
 with the route's text (exit 4).
+
+`--answer` keeps the users whose answer to a quiz question is one of the values (repeatable: every question must
+match, any value of one question); `--split-by-answer` shows the funnel once more for each answer to one choice or
+toggle question: what each answer's users bought, then the users who reached each step and the drop rate there,
+two columns per answer (read `--json` for a question with many answers). `--csv` is the whole funnel only, so it does
+not go with `--split-by-answer`. The keys come from `flows answers catalog`.
+
+#### Flow quiz answers
+
+How the users of a flow answered its quiz questions (single and multi choice, toggles, Number Pickers): per question
+who saw it, answered it, left the default or skipped it, and per answer its users, share and conversions (the Answers
+tab of the dashboard; read-only).
+
+```sh
+adapty flows answers catalog FLOW_ID --app UUID [--flow-version-id UUID]
+adapty flows answers get FLOW_ID --app UUID --date-from 2026-11-01 --date-to 2026-11-30 \
+  --date-type purchase_date|profile_install_date [--flow-version-id UUID] \
+  [--filter key=value[,value] ...] [--answer FACT_KEY=value[,value] ...] [--timezone Europe/Berlin]
+```
+
+`catalog` lists the questions of a version with the `fact_key` that `--answer` and `--split-by-answer` take, the
+values of each, and whether it is counted (`untracked_reason` says why not). `get` prints the users who entered, then
+for each question its counts, what its respondents bought and a table of its answers (users, share, CR purchases, CR
+trials, ARPU, revenue; a toggle's answers are On and Off). With `--answer` the report is about the users with those
+answers, and a `Share (all)` column gives each answer's share among all users. `--json` prints the answer unchanged.
+How to turn the collection of answers on, how to read the numbers, and what each refusal of a key means:
+[`docs/agent/flow-answers.md`](docs/agent/flow-answers.md).
 
 ### Fonts
 

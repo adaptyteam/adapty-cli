@@ -1,6 +1,6 @@
 ---
 name: adapty-cli
-description: Use when setting up or managing Adapty in-app subscriptions, paywalls, placements, or migrations via CLI, when reading an app's analytics (revenue, MRR, conversions, funnel, retention, LTV, cohorts) with `adapty analytics`, when reading Attribution analytics (spend, installs, ROAS, cohort revenue, predictions) with `adapty attribution`, when managing Refund Saver (the switch, store refund preferences, readiness, requests, metrics) with `adapty refund-saver`, or when connecting an app to the App Store or Google Play (store keys, notification URLs, key checks, test notifications) with `adapty stores`.
+description: Use when setting up or managing Adapty in-app subscriptions, paywalls, placements, or migrations via CLI, when reading an app's analytics (revenue, MRR, conversions, funnel, retention, LTV, cohorts) with `adapty analytics`, when reading how the users of a flow answered its quiz questions with `adapty flows answers`, when reading Attribution analytics (spend, installs, ROAS, cohort revenue, predictions) with `adapty attribution`, when managing Refund Saver (the switch, store refund preferences, readiness, requests, metrics) with `adapty refund-saver`, or when connecting an app to the App Store or Google Play (store keys, notification URLs, key checks, test notifications) with `adapty stores`.
 ---
 
 # Adapty CLI Skill
@@ -198,6 +198,17 @@ funnel, retention, LTV, cohorts) live in the read-only `adapty analytics` topic.
 `references/cli-commands.md`. Discover before querying: `adapty analytics catalog --app <APP_ID>`, then `values`
 when filtering, then one data command. Totals come first; `null` means no value, never zero. Never add these
 numbers to `attribution` numbers.
+
+---
+
+## Flow Quiz Answers
+
+How the users of a flow answered its quiz questions (choices, toggles, Number Pickers), with what each group of
+answers bought, lives in `adapty flows answers catalog|get`; `adapty flows funnel get` takes `--answer` and
+`--split-by-answer`. See the `Flow quiz answers` section of `references/cli-commands.md`. Read the catalog first and
+take every `fact_key` from it; never build one. A flow collects answers only with `analytics.collectAnswers: true` in
+its draft, from the next published version on: ask the user before that draft write and publish. A refusal names
+the refused keys in `errors` (`fact_filters.<i>.fact_key`, `group_by_fact`): read those, not only `error_code`.
 
 ---
 

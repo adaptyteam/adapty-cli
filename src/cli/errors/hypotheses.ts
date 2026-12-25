@@ -1,18 +1,12 @@
-import { ApiError, isSdkError } from '../../sdk/core/errors.js';
+import { isSdkError } from '../../sdk/core/errors.js';
+
+import { withMessage } from './with-message.js';
 
 /**
  * `hypotheses.0.title: ...` at the start of each `; `-joined field message: the server counts the batch
  * items from 0, the file and the local checks from 1.
  */
 const ITEM_PATH = /(^|; )hypotheses\.(\d+)(?:\.([^\s:]+))?: /g;
-
-const withMessage = (error: ApiError, message: string): ApiError => new ApiError({
-    code: error.code,
-    details: error.details,
-    message,
-    retryAfterMs: error.retryAfterMs,
-    status: error.status,
-});
 
 /** A create error in the words of the file: `item 2, title: ...`, or only `title: ...` for a single item. */
 export const withItemPaths = (error: unknown, itemCount: number): unknown => {

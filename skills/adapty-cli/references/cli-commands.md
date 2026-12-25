@@ -318,7 +318,7 @@ it. Read-only; one funnel is one flow version, never all versions.
 
 | Command | Required flags / notes |
 |---------|------------------------|
-| `flows funnel get <flow_id>` | `--app`, `--date-from`, `--date-to`, `--date-type purchase_date\|profile_install_date` (all required, no default); `--flow-version-id` (a version ID; the published version when omitted), `--filter key=value[,value]` (repeatable), `--timezone`, `--csv` |
+| `flows funnel get <flow_id>` | `--app`, `--date-from`, `--date-to`, `--date-type purchase_date\|profile_install_date` (all required, no default); `--flow-version-id` (a version ID; the published version when omitted), `--filter key=value[,value]` (repeatable), `--answer <fact_key>=<value>[,<value>]` (repeatable), `--split-by-answer <fact_key>`, `--timezone`, `--csv` (not with `--split-by-answer`) |
 | `flows funnel values <flow_id>` | `--app`; the filter keys and values that `get --filter` takes (`platform`, `subscription_state` and the keys the app has data for) |
 
 ```sh
@@ -340,6 +340,64 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-09-01 --date-t
   `flow_version_id`). `flows versions list` gives the version IDs.
 - **Errors.** A flow with no published version (and no `--flow-version-id`) is a 400; an unknown flow, a flow of
   another app and a version of another flow are a 404. Each exits 4 with the route's text.
+- **By answer.** `--answer` keeps the users whose answers match and `--split-by-answer` shows the funnel once more for
+  each answer to one choice or toggle question; see [Flow quiz answers](#flow-quiz-answers). With the split, the
+  table is what each segment bought (users, CR purchases, CR trials, ARPU, revenue; `All users` first) and, per step,
+  the users of each segment who reached it and its drop rate there (two columns per segment, so a question with many
+  answers makes a wide table: read `--json`); `--json` adds `group_by_fact`, `group_by_question`, `fact_segments[]` (each with `value`, `title`,
+  `summary`, `steps`, `outcome`) and `outcome`. `--csv` is the whole funnel only, so it does not go with `--split-by-answer`.
+
+## Flow quiz answers
+
+How the users of a flow answered its quiz questions (single choice, multi choice, toggle, Number Picker), as the
+Answers tab of the dashboard shows it: per question who reached it, answered it, left the default or skipped it, and per
+answer its users, share and conversions. Read-only; one report is one flow version. The full agent guide, with how a
+flow starts collecting answers, is `docs/agent/flow-answers.md` in the adapty-cli repository.
+
+| Command | Required flags / notes |
+|---------|------------------------|
+| `flows answers catalog <flow_id>` | `--app`; optional `--flow-version-id` (the published version when omitted). The questions of the version: `fact_key`, type, title, screen, options, whether each is counted (`tracked`, `untracked_reason`) |
+| `flows answers get <flow_id>` | `--app`, `--date-from`, `--date-to`, `--date-type purchase_date\|profile_install_date` (all required, no default); `--flow-version-id`, `--filter key=value[,value]` (repeatable; the keys of `flows funnel values`), `--answer <fact_key>=<value>[,<value>]` (repeatable), `--timezone` |
+
+```sh
+adapty flows answers catalog FLOW_UUID --app APP_UUID --json
+adapty flows answers get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-to 2026-11-30 --date-type purchase_date
+adapty flows answers get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-to 2026-11-30 --date-type purchase_date --answer 'flow_answer:FLOW_UUID:goal=lose_weight'
+adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-to 2026-11-30 --date-type purchase_date --split-by-answer 'flow_answer:FLOW_UUID:plan'
+```
+
+- **Catalog first.** A question is named by its `fact_key` (`flow_answer:<flow_id>:<question_id>`). Take it from
+  `flows answers catalog --json` of the same version (the same `--flow-version-id`, or none); never build one. A
+  question that the catalog does not list has it in `questions[].fact_key` of `flows answers get --json` without
+  `--answer`. The values `--answer` takes: an option `id` of the catalog, `true` / `false` for a toggle (On / Off in the
+  tables), a number as text (`34`, `12.5`) for a Number Picker.
+- **`--answer`.** `--answer <fact_key>=<value>[,<value>]` keeps the users whose latest answer in the version is any of
+  the values (OR); several `--answer` flags must all match (AND); the same key twice keeps all its values. Up to 10
+  questions. It narrows the whole report, and also the filtered question's own card. With `--answer` the report adds
+  `baseline` (the same figures for all users), shown as `Share (all)` beside each answer.
+- **Output.** `get` prints the users who entered, then for each question its counts (saw the screen, or saw the
+  question when `reach_basis` is `question`; answered, left the default, skipped, response rate), what its respondents bought, and a table of its answers (users, share, CR
+  purchases, CR trials, ARPU, revenue). A multi choice user counts in each chosen answer, so the shares can add up to
+  more than 100%. `--json` is the answer unchanged, with every field; there is no `--csv`. `—` (null in `--json`) is a rate with nothing to divide, never 0.
+- **Collecting.** A flow collects answers only with `analytics.collectAnswers: true` in the draft's `shared_config`,
+  and only from the next published version on (`flows draft get --json`, edit, `flows draft update`, `flows publish`;
+  ask the user first). Every choice, toggle and Number Picker question then counts, unless its `analytics.track` is
+  `false`: on the selectable group (`layouts[].config.screens[].selectableGroups[].analytics`) or on the Number
+  Picker's `props.analytics` (`wheel-range-picker`); `analytics.title` names the question in the catalog. Keep a
+  question's settings the same in every layout. Steps and the reasons a question is not counted:
+  `docs/agent/flow-answers.md`.
+- **Not counted.** A question with `tracked: false` sends no answers; `untracked_reason` says why
+  (`flow_collection_off`: the flow does not collect answers; `disabled_by_author`: the question is switched off;
+  `ineligible_duplicate_ids`, `ineligible_empty_ids`, `ineligible_other`: its ids cannot be counted; the meanings are in
+  the agent guide). `has_catalog: false`: the version has no catalog; `collect_answers` tells nothing then,
+  and `get` still lists its answered questions.
+- **Refusals** (exit 4). The server refuses a key that is not a counted question of the version, and a split by a
+  number question; the text names the flag, the key and the next step. With two or more refused keys the code is
+  `base_error`: read `errors` in `--json` (`fact_filters.<i>.fact_key` is the i-th distinct key of the `--answer` flags,
+  from 0; `group_by_fact` the split), never only `error_code`. Each code: "Refusals" in the agent guide.
+- **Rate limits.** 25 calls per 10 seconds per app, one counter for `flows answers catalog` and `get`, another for
+  `flows funnel get` and `values`; a throttled call exits 4 (`throttled`). Run the calls one
+  after another, with no retry loop: wait the seconds the text names, then run the command once more.
 
 ## Flow version history
 
@@ -460,6 +518,8 @@ adapty flows layouts delete FLOW_UUID LAYOUT_UUID --app APP_UUID --yes
 - **Questions.** `draft update` and `layouts delete` ask first; with `--json` or no terminal and no `--yes` they exit
   6 `confirm_required` and send nothing. Ask the user before you pass `--yes`: a deleted layout does not come back.
   `layouts add` does not ask.
+- **Quiz answers.** `shared_config.analytics.collectAnswers` and the per-question `analytics` keys turn the collection
+  of answers on and off: see [Flow quiz answers](#flow-quiz-answers).
 - **A flow with no draft.** The first write makes a draft from the live version, and every layout gets a new id:
   `layout_id_map` in the answer maps each id that you sent to the new one. Nothing is published.
 - **Conflicts.** A change of the draft after your read (the Flow Builder, a `flows config update`, another draft

@@ -187,6 +187,15 @@ types are in `flow-funnel.ts`, beside `metrics.ts`; the time zone header is the 
 has no `based_on` and no granularity, so it does not reuse the metrics body: `date_type`, `filters` (with `date`)
 and `flow_version_id` only when given. `csv` is the same POST with `?format=csv` and `accept: text/csv`; the server
 writes the CSV (the dashboard file) and the sdk returns its text, so the CLI builds none. The POSTs are never retried.
+The answer filters (`fact_filters`, one entry per question in the order given, a question given twice merged) and the
+split (`group_by_fact`) are in the body only when given, so a funnel without them sends what it always sent.
+
+`flows.answers` (`catalog`, `get`) is the quiz answers of one flow version (`flow-answers.ts`): `catalog` a GET of the
+questions with their `fact_key`, `get` the answers report, a POST of the funnel's body without the split, never
+retried. A question is named by the catalog's `fact_key` only; the sdk never builds or checks one. A refusal of an
+answer filter or of the split names the part in `errors` (`fact_filters.<i>.fact_key`, `group_by_fact`), while
+`error_code` is specific only for one refused key: the CLI puts the flag in place of each `errors` key
+(`cli/errors/flow-answers.ts`) and keeps the server's reason; a code of its own gets its hint in `cli/errors/hints.ts`.
 
 Responses pass through in the server's snake_case (that is what `--json` has always printed);
 input is camelCase, because that side is our API, not the server's.
@@ -341,7 +350,9 @@ text or JSON.
   give more fields. `views/metrics.ts` prints the metrics tree and rows (table,
   CSV; the CSV `level` cell is `root` for the root row, the node's `level` or empty for a child) and the filter values.
   `views/flow-funnel.ts` prints the screen funnel (summary, steps, and the screens of a
-  step that has more than one).
+  step that has more than one; split by an answer: what each segment bought, then each segment's users per step).
+  `views/flow-answers.ts` prints the answers catalog (one row per question) and the answers report (one table per
+  question).
 - `output/` — plain functions for a command whose stdout is a file: stream bytes to stdout, send the
   `--json` error object to stderr, check the raw argv for a flag (`output/file-to-stdout.ts`).
 - `commands/` — one class per command.
@@ -486,7 +497,7 @@ use. Global flags belong to the base command; shared subsets stay composable obj
 ## Migration state
 
 The pre-sdk stack (`src/lib` + the commands written against it) is still there and still serves
-most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `asa budget-advisor`, `attribution`, `auth`, `cross-ab-tests`, `fallbacks`, `feedback`, `flows draft`, `flows duplicate`, `flows funnel`, `flows layouts`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
+most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `asa budget-advisor`, `attribution`, `auth`, `cross-ab-tests`, `fallbacks`, `feedback`, `flows draft`, `flows duplicate`, `flows answers`, `flows funnel`, `flows layouts`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
 `paywalls metrics`, `placements metrics`, `product-groups`, `product-offers`, `product-prices`, `products create|get|update|push|store-products`, `profiles`, `refund-saver`,
 `skills`, `stores`, `virtual-currencies`, and the archive, restore and delete commands: `flows archive|restore`,
 `paywalls archive|restore`, `placements delete`, `products delete`, `segments delete` and `access-levels delete`.

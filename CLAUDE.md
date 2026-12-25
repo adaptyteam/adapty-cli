@@ -56,7 +56,10 @@ src/
                      # one screen and is never repeated automatically, get waits by ID and with --output-dir saves the images;
                      # implementation in src/cli/commands/flows/renders, rules in src/sdk/adapty/flow-renders.ts);
                      # funnel/ (get, values — the screen funnel of one flow version, --csv is the dashboard CSV from the server;
-                     # implementation in src/cli/commands/flows/funnel);
+                     # get takes --answer and --split-by-answer; implementation in src/cli/commands/flows/funnel);
+                     # answers/ (catalog, get — the quiz questions of a version with their fact_key, and the answers
+                     # report; the flags in cli/base/adapty/answer-flags.ts, the refusals in cli/errors/flow-answers.ts,
+                     # implementation in src/cli/commands/flows/answers, rules in src/sdk/adapty/flow-answers.ts);
                      # versions/ (list, get, preview, rename, restore — the version history; restore asks before it
                      # replaces a draft, --yes needs --expected-updated-at); duplicate (a copy as a new flow;
                      # --to-app: a copy as a new unpublished flow in another app, with a checklist);

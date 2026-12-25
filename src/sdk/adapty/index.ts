@@ -76,6 +76,7 @@ export { appStorePreferences, customPreferences, playStorePreferences, refundSto
 export { developerErrorParser } from './errors.js';
 export { sentiments } from './feedback/index.js';
 export { predictReasons, probabilityReasons, pValueReasons, validateMetricsInput } from './metrics.js';
+export { NO_ANSWER, toFactFilters } from './flow-funnel.js';
 export {
     addLayoutRequest,
     deleteLayoutRequest,
@@ -160,8 +161,28 @@ export type {
 export type { Deletion } from './deletion.js';
 export type { FallbackInput, FallbackPlatform, FallbacksApi } from './fallbacks.js';
 export type { FeedbackApi, SendFeedbackInput, Sentiment } from './feedback/index.js';
+export type {
+    AnswerOptionReport,
+    AnswerQuestionReport,
+    AnswersBaseline,
+    CatalogQuestion,
+    FlowAnswersAnswer,
+    FlowAnswersCatalogAnswer,
+    FlowAnswersInput,
+    FlowAnswersReport,
+} from './flow-answers.js';
+export type {
+    AnswerFilter,
+    FlowFunnel,
+    FlowFunnelAnswer,
+    FlowFunnelInput,
+    FlowFunnelScreen,
+    FlowFunnelSegment,
+    FlowFunnelSplit,
+    FlowFunnelStep,
+    FlowOutcome,
+} from './flow-funnel.js';
 export type { RenderCapacity, RenderOrder, RenderPlatform, RenderResult } from './flow-renders.js';
-export type { FlowFunnelAnswer, FlowFunnelScreen, FlowFunnelStep } from './flow-funnel.js';
 export type {
     Flow,
     FlowConfig,
