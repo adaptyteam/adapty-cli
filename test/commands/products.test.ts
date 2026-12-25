@@ -66,13 +66,22 @@ describe('products', () => {
         });
     });
 
-    it('create maps Stripe and Paddle bindings to the POST body', async () => {
+    it('create maps Stripe, Paddle and FunnelFox Billing bindings to the POST body', async () => {
         process.env.ADAPTY_TOKEN = 'test-token';
         fetchStub = mockFetch([PRODUCT_RESPONSE]);
-        await runCommand(`${CREATE} --period monthly --stripe-product-id prod_x --stripe-price-id price_x --paddle-product-id pro_x --paddle-price-id pri_x`);
+
+        await runCommand(`${CREATE} --period monthly --stripe-product-id prod_x --stripe-price-id price_x --paddle-product-id pro_x --paddle-price-id pri_x `
+            + '--funnelfox-billing-product-id ffp_x --funnelfox-billing-price-id ffpr_x');
 
         assertFetch({
-            body: { paddle_price_id: 'pri_x', paddle_product_id: 'pro_x', stripe_price_id: 'price_x', stripe_product_id: 'prod_x' },
+            body: {
+                funnelfox_billing_price_id: 'ffpr_x',
+                funnelfox_billing_product_id: 'ffp_x',
+                paddle_price_id: 'pri_x',
+                paddle_product_id: 'pro_x',
+                stripe_price_id: 'price_x',
+                stripe_product_id: 'prod_x',
+            },
             callIndex: 0,
             method: 'POST',
             path: `/apps/${TEST_APP_ID}/products/`,
@@ -85,6 +94,8 @@ describe('products', () => {
         { flags: '--period monthly --stripe-price-id price_x', name: 'a Stripe price without its product' },
         { flags: '--period monthly --paddle-product-id pro_x', name: 'a Paddle product without its price' },
         { flags: '--period monthly --paddle-price-id pri_x', name: 'a Paddle price without its product' },
+        { flags: '--period monthly --funnelfox-billing-product-id ffp_x', name: 'a FunnelFox Billing product without its price' },
+        { flags: '--period monthly --funnelfox-billing-price-id ffpr_x', name: 'a FunnelFox Billing price without its product' },
         { flags: '--period monthly --android-product-id premium', name: 'an Android subscription without a base plan' },
         { flags: '--period monthly --price-usd abc', name: 'a price that is not a number' },
         { flags: '--period yearly', name: 'an unknown period' },
