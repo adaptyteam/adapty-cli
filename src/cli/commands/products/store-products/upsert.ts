@@ -15,8 +15,10 @@ export default class ProductsStoreProductsUpsert extends AdaptyCommand {
     static override description = [
         'The --file body is one store product as the dashboard takes it, with store: for example {"store":"app_store",'
         + '"app_store_id":"com.example.pro"}, {"store":"play_store","play_store_id":"pro","base_plan_id":"monthly"}, '
-        + '{"store":"stripe","product_id":"prod_1","price_id":"price_1"}. An item of `store-products list` is a valid '
-        + 'body. It goes to the server as it is, and the answer is the saved store product.',
+        + '{"store":"stripe","product_id":"prod_1","price_id":"price_1"}, '
+        + '{"store":"funnelfox-billing","product_id":"<FunnelFox product ID>","price_id":"<FunnelFox price ID>"} '
+        + '(price_id is required). An item of `store-products list` is a valid body. It goes to the server as it is, '
+        + 'and the answer is the saved store product.',
         'A store with no store product gets it. A store whose store product has other IDs gets the new one in place of '
         + 'the old one, and the plans of the old one leave the product; a paywall or flow that sells the App Store '
         + 'monthly plan of the old one makes the server refuse it with monthly_plan_used_in_paywalls.',
