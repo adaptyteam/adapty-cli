@@ -286,12 +286,13 @@ text or JSON.
 - `base/adapty/fonts-command.ts` — `FontsCommand`, `AdaptyCommand` plus what the `fonts` commands share: a package
   sent file by file with its per-file report and exit code, and the flows that need a publish after a change of a
   family they use. Commands import it through `index.ts`.
-- `base/adapty/retention-action-command.ts` — `RetentionActionCommand`, `AdaptyCommand` plus what the four
+- `base/adapty/retention-write-command.ts` — `RetentionWriteCommand`, `AdaptyCommand` plus one write of
+  `retention-messaging`: the question, the one send with the advice on a lost answer, and the print.
+- `base/adapty/retention-action-command.ts` — `RetentionActionCommand`, `RetentionWriteCommand` plus what the four
   `retention-messaging messages` actions that fix a message share: the question, the one send with the advice on a lost
   answer, and the neutral result. Commands import it through `index.ts`.
-- `base/adapty/retention-audience-command.ts` — `RetentionAudienceCommand`, `AdaptyCommand` plus what the four
-  `retention-messaging audiences` writes share: the question, the one send with the advice on a lost answer, and the list
-  with its new version. Commands import it through `index.ts`.
+- `base/adapty/retention-audience-command.ts` — `RetentionAudienceCommand`, `RetentionWriteCommand` plus what the four
+  `retention-messaging audiences` writes share: the advice on a lost answer, and the list with its new version.
 - `base/adapty/metrics-flags.ts` — the flags and arguments only the metrics commands take (`--ids`, `--type`,
   `--csv`, `--depth` and the optional period flags), built on the shared `--filter` parser and `--timezone` of
   `flags.ts`, and `metricsInput`, where they meet the sdk's field names. Commands import them through `index.ts`.
@@ -390,6 +391,7 @@ base/
 │   ├── migration-command.ts
 │   ├── retention-action-command.ts
 │   ├── retention-audience-command.ts
+│   ├── retention-write-command.ts
 │   ├── build.ts
 │   ├── flags.ts
 │   └── openSession.ts

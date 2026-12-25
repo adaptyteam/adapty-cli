@@ -43,7 +43,6 @@ export type RetentionAudienceListAnswer = { data: RetentionAudienceList };
 
 export type RetentionAudienceCreatedAnswer = RetentionAudienceListAnswer & { audience_id: string };
 
-/** The version is the one of the list that the user read: the server refuses a write over a newer list. */
 export type AudienceWriteScope = { mode: RetentionMode; version: number };
 
 export type CreateAudienceInput = AudienceWriteScope & {
@@ -53,7 +52,6 @@ export type CreateAudienceInput = AudienceWriteScope & {
     who: AudienceWho;
 };
 
-/** Only the fields given change; `who` replaces the whole Who. */
 export type AudienceChange = {
     messageId?: string | undefined;
     paused?: boolean | undefined;
@@ -63,12 +61,10 @@ export type AudienceChange = {
 
 export const showToTypes = ['everyone', 'some', 'nobody'] as const;
 
-/** Who sees a new message: an audience for everyone, one for some subscribers, or none yet. */
 export type ShowTo = {
     listVersion?: number | undefined;
-    segment?: readonly string[] | undefined;
-    template?: readonly SegmentTemplate[] | undefined;
     type: (typeof showToTypes)[number];
+    who: AudienceWho;
 };
 
 export const isEveryone = (who: AudienceWho): boolean => who.segmentIds.length === 0 && who.templates.length === 0;
@@ -83,10 +79,8 @@ const serves = (messageId: string) => ({ message_id: messageId, type: 'message' 
 export const validateAudienceChange = (change: AudienceChange): Issue[] =>
     (Object.values(change).every(value => value === undefined) ? [{ message: 'nothing to change: give a new title, message, pause or who the audience is for' }] : []);
 
-/** `messageType` is the type in the create file: a default message has no audience. */
 export const validateShowTo = (showTo: ShowTo, messageType: unknown): Issue[] => {
     const issues: Issue[] = [];
-    const picks = [...showTo.segment ?? [], ...showTo.template ?? []];
 
     if (showTo.type !== 'nobody' && messageType === 'default') {
         issues.push({ message: 'a default message has no audience: leave it out', path: 'showTo' });
@@ -99,11 +93,11 @@ export const validateShowTo = (showTo: ShowTo, messageType: unknown): Issue[] =>
         });
     }
 
-    if (showTo.type === 'some' && picks.length === 0) {
+    if (showTo.type === 'some' && isEveryone(showTo.who)) {
         issues.push({ fields: ['segment', 'showTo', 'template'], message: '{showTo} some needs at least one {segment} or {template}' });
     }
 
-    if (showTo.type !== 'some' && picks.length > 0) {
+    if (showTo.type !== 'some' && !isEveryone(showTo.who)) {
         issues.push({ fields: ['segment', 'showTo', 'template'], message: '{segment} and {template} go only with {showTo} some' });
     }
 
@@ -113,10 +107,9 @@ export const validateShowTo = (showTo: ShowTo, messageType: unknown): Issue[] =>
 export const showToBody = (showTo: ShowTo): Record<string, unknown> => ({
     type: showTo.type,
     ...(showTo.listVersion === undefined ? {} : { version: showTo.listVersion }),
-    ...(showTo.type === 'some' ? whoBody({ segmentIds: showTo.segment ?? [], templates: showTo.template ?? [] }) : {}),
+    ...(showTo.type === 'some' ? whoBody(showTo.who) : {}),
 });
 
-/** The audience list of one mode. Each write is sent once and answers with the whole list and its new version. */
 export const retentionAudiences = (http: Http, base: (appId: string) => string) => {
     const audiencePath = (appId: string, audienceId: string): string => `${base(appId)}/audiences/${audienceId}`;
 
@@ -133,10 +126,10 @@ export const retentionAudiences = (http: Http, base: (appId: string) => string) 
             http.patch<RetentionAudienceListAnswer>(audiencePath(appId, audienceId), {
                 mode,
                 version,
-                ...(change.title === undefined ? {} : { title: change.title }),
+                paused: change.paused,
+                title: change.title,
                 ...(change.who === undefined ? {} : whoBody(change.who)),
                 ...(change.messageId === undefined ? {} : { serves: serves(change.messageId) }),
-                ...(change.paused === undefined ? {} : { paused: change.paused }),
             }),
 
         delete: (appId: string, audienceId: string, { mode, version }: AudienceWriteScope) =>

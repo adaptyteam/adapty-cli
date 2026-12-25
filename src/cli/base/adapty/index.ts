@@ -37,6 +37,7 @@ export { MigrationCommand } from './migration-command.js';
 export { openSession, resolveSession } from './openSession.js';
 export { RetentionActionCommand } from './retention-action-command.js';
 export { RetentionAudienceCommand } from './retention-audience-command.js';
+export { RetentionWriteCommand } from './retention-write-command.js';
 
 export type { AuthenticatedSession, ResolvedSession } from '../session.js';
 export type { FlowsToPublish, FontFileReport, FontPackageReport, RetryCommand } from './fonts-command.js';

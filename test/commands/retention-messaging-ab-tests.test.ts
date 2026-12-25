@@ -37,7 +37,6 @@ const VARIANTS = `[{"message_id":"${MESSAGE}","weight":80},{"message_id":null,"w
 const CREATE = ['ab-tests', 'create', '--mode', 'production', '--audience', AUDIENCE];
 
 describe('retention-messaging ab-tests', () => {
-    // external: the reads and the writes of a Draft go out at once, with only what the user named
     describe('the commands that do not ask', () => {
         const sentVariants = [{ message_id: MESSAGE, weight: 80 }, { message_id: null, weight: 20 }];
 
@@ -74,7 +73,6 @@ describe('retention-messaging ab-tests', () => {
         }
     });
 
-    // external: a variant without a message is only ever an explicit null, and a stop names its outcome
     describe('refused with nothing sent', () => {
         const rows: { args: string[]; id: string; text: string }[] = [
             { args: [...CREATE, '--variants', `[{"message_id":"${MESSAGE}"},{"weight":50}]`], id: 'no message_id', text: 'Variant 2 has no "message_id"' },
@@ -100,7 +98,6 @@ describe('retention-messaging ab-tests', () => {
         }
     });
 
-    // external: with nobody to answer nothing is written, and the question says what subscribers will see
     describe('start and stop ask first', () => {
         const rows: { answer: typeof live; args: string[]; id: string; not?: string; texts: string[] }[] = [
             {
@@ -159,7 +156,6 @@ describe('retention-messaging ab-tests', () => {
         }
     });
 
-    // external: a yes sends one write, and the line after it says the outcome that the server saved
     describe('start and stop with a yes', () => {
         const completed = (winner: null | string) => answerOf({ status: 'completed', stopped_at: '2026-12-20T10:00:00Z', winner_variant_id: winner });
 
@@ -193,7 +189,6 @@ describe('retention-messaging ab-tests', () => {
         }
     });
 
-    // external: a stop that the read shows to be impossible is refused before the question, with the code of the server
     describe('a stop that cannot be', () => {
         const rows = [
             { answer: live, code: 'retention_ab_test_winner_invalid', id: 'a message ID as the winner', text: `not its message ID): ${FIRST}, ${SECOND}, ${WITHOUT}`, winner: PROMO },
@@ -221,7 +216,6 @@ describe('retention-messaging ab-tests', () => {
         expect([exit, message]).to.deep.equal([exitCode.api, text]);
     });
 
-    // external: a write whose answer is lost is sent once and names the read that shows the outcome
     describe('a lost answer', () => {
         const get = `ab-tests get ${TEST} --app ${APP}\``;
 

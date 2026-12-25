@@ -4,6 +4,7 @@ import type {
     AudienceChange,
     AudienceWho,
     AudienceWriteScope,
+    CreateAudienceInput,
     RetentionAudience,
     RetentionAudienceList,
     SegmentTemplate,
@@ -43,7 +44,7 @@ const whoText = (who: AudienceWho): string => {
     return `only the subscribers in ${picks.length === 1 ? '' : 'any one of: '}${picks.join(', ')}`;
 };
 
-const templateNote = (who: AudienceWho | undefined): string => ((who?.templates ?? []).length > 0 ? TEMPLATE_NOTE : '');
+const templateNote = (who: AudienceWho): string => (who.templates.length > 0 ? TEMPLATE_NOTE : '');
 
 const BOTTOM = 'It goes to the bottom of the audience list: a subscriber gets it when no audience above answers.';
 
@@ -61,12 +62,7 @@ const placeText = (who: AudienceWho, paused: boolean): string => {
 
 const versionText = ({ version }: AudienceWriteScope): string => `The change is made on version ${version} of the audience list.`;
 
-export const createAudienceEffect = (input: AudienceWriteScope & {
-    messageId: string;
-    paused: boolean;
-    title: string;
-    who: AudienceWho;
-}): string => [
+export const createAudienceEffect = (input: CreateAudienceInput): string => [
     `Create audience "${input.title}" in ${input.mode}: ${whoText(input.who)} can see message ${input.messageId}.`
     + templateNote(input.who),
     placeText(input.who, input.paused),
@@ -115,7 +111,6 @@ const NO_SHOW_TO = 'No --show-to is given: in an app with audiences on, every su
 
 const AUDIENCES_OFF = 'In an app with audiences off, every subscriber of its products can see it.';
 
-/** Who will see a new message: the part of the question of `messages create` that a missing --show-to must not hide. */
 export const showToEffect = (messageType: unknown, showTo: ShowTo | undefined): string => {
     if (messageType === 'default') {
         return 'It is a default message: the subscribers of its products see it when nothing else answers.';
@@ -131,9 +126,7 @@ export const showToEffect = (messageType: unknown, showTo: ShowTo | undefined): 
         }
 
         case 'some': {
-            const who = { segmentIds: showTo.segment ?? [], templates: showTo.template ?? [] };
-
-            return `Show to some: ${whoText(who)} can see it, through a new audience. ${TOP}${templateNote(who)}`;
+            return `Show to some: ${whoText(showTo.who)} can see it, through a new audience. ${TOP}${templateNote(showTo.who)}`;
         }
 
         case undefined: {
@@ -168,7 +161,6 @@ const audienceBlock = (audience: RetentionAudience, index: number, list: Retenti
     ].join('\n');
 };
 
-/** Top first, with the version that the next write names; every message of the mode is only in --json. */
 export const renderAudienceList = ({ data: list }: { data: RetentionAudienceList }): string => {
     if (!list.enabled) {
         return 'Audiences are off for this app: messages work without them, and each audience write is refused.';

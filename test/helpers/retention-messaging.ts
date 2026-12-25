@@ -190,7 +190,6 @@ export const promoBody = (overrides: Record<string, unknown> = {}): Record<strin
     ...overrides,
 });
 
-/** One command against the scripted server: what it printed, sent and exited with. */
 export const runRetention = async (
     args: readonly string[],
     { answers = [], typed }: { answers?: readonly Answer[]; typed?: string } = {},

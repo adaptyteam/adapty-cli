@@ -965,41 +965,28 @@ A discard cannot be undone, and none of the four turns on an inactive message. T
 was nothing to fix, nothing changes and it is no error, so compare the statuses, and read the message again before the next
 action. Each is sent once: when its answer is lost (exit 5, or 4 on a 5xx) the result is unknown; read the message.
 
-**Audiences** say which subscribers see which message, in an app with audiences on. `audiences list` gives them top first: the
-first audience that takes the subscriber and has a live message for the product answers, and when none does, the default
-message shows. An audience is for everyone or for the subscribers in any one of its segments; a template (`free_trial`,
-`paying`, `new_users:DAYS`) becomes a segment of the app. A new audience for some subscribers goes to the top, one for everyone
-to the bottom.
+**Audiences** say which subscribers see which message, in an app with audiences on. The first audience from the top that takes
+the subscriber and has a live message for the product answers; when none does, the default message shows. Each write takes
+`--list-version`, the version of the list that you read: when the list changed after that read, nothing is written (exit 4,
+`audience_list_version_conflict`). Read the list again and check the change against it; the CLI never reads it for you.
 
-Each write takes `--list-version`, the version of the list that you read. When the list changed after that read, nothing is
-written (exit 4, `audience_list_version_conflict`): read the list again and check the change against it; the CLI never reads
-it for you. `audiences update` changes only what you name; `--segment` and `--template` replace the whole Who, and only
-`--everyone` removes all the segments. `audiences delete` also deletes the Draft A/B test of the audience.
+`messages create --show-to` says who sees a new promo message or a realtime text (`"type": "realtime"`, a text that Adapty sends
+through an audience). With no `--show-to` the message gets an audience for everyone at the bottom of the list, and so does an
+inactive promo message that no audience serves when you activate it. With audiences off, `--show-to`, realtime texts and the
+audience writes are refused (`retention_audiences_disabled`).
 
-With audiences on, a promo message needs no default message on its products, and many promo messages can share a product, so
-`products suggest` gives no `used` and no `no_default_message` for promo and realtime. A realtime text (`"type": "realtime"`) is
-a text that Adapty sends through an audience: its products have no association, and it can have an image and bullet points.
-`messages create --show-to` says who sees a promo message or a realtime text: `everyone`, `some` (with `--segment` or `--template`)
-or `nobody` (no audience yet). With no `--show-to` the message gets an audience for everyone at the bottom of the list. With
-audiences on, activating an inactive promo message that no audience serves makes an audience for everyone at the bottom of the list; a
-realtime text that no audience serves shows to nobody. With audiences off, `--show-to`, realtime texts and the audience
-writes are refused (`retention_audiences_disabled`).
-
-**A/B tests** split the subscribers of one audience between messages. The first variant is the message that the audience
-serves now; `"message_id": null` is the variant "Without this audience", whose subscribers go on to the next audience or the default
-message, and a variant with no `message_id` key is refused. Weights are whole percents that sum to 100; with no weights the split
-is even:
+**A/B tests** split the subscribers of one audience between messages. The first variant is the message that the audience serves
+now; `"message_id": null` is the variant "Without this audience", whose subscribers go on to the next audience or the default
+message:
 
 ```sh
 adapty retention-messaging ab-tests create --app UUID --mode production --audience UUID \
   --variants '[{"message_id": "UUID", "weight": 80}, {"message_id": null, "weight": 20}]'
 ```
 
-A Draft changes nothing that subscribers see: create, update and delete do not ask. `start` locks the weights, the messages, and the
-segments and the message of the audience (`retention_ab_test_locked`). `stop` cannot be undone and needs its outcome: `--winner` with a
-variant ID makes that message the only message of the audience at once, with no Apple review; "Without this audience" as the
-winner pauses the audience; `--no-winner` keeps the first variant. In sandbox only `subscriptions` and `shown` of `results` carry
-meaning. Each write of audiences and A/B tests is sent once: when its answer is lost, read the list or the test.
+A Draft changes nothing that subscribers see. `start` locks the test and the segments and the message of its audience. `stop`
+cannot be undone and needs `--winner` or `--no-winner`. Each write of audiences and A/B tests is sent once: when its answer is
+lost, read the list or the test. The `--help` of each command has its full rules.
 
 ### Profiles
 

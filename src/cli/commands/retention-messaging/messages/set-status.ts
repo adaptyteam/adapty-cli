@@ -1,12 +1,11 @@
 import { Flags } from '@oclif/core';
 
 import { retentionStatusActions } from '../../../../sdk/adapty/retention-messaging/index.js';
-import { AdaptyCommand } from '../../../base/adapty/index.js';
-import { withUnknownResult } from '../../../errors/unknown-result.js';
+import { RetentionWriteCommand } from '../../../base/adapty/index.js';
 import { appIdFlag } from '../../../input/app.js';
-import { confirmAction, yesFlag } from '../../../input/confirm.js';
+import { yesFlag } from '../../../input/confirm.js';
 import { messageIdArg } from '../../../input/retention-messaging.js';
-import { ASK_THE_USER, LIVE_TEST_LOCK, renderWritten } from '../../../views/retention-messaging.js';
+import { LIVE_TEST_LOCK, renderWritten } from '../../../views/retention-messaging.js';
 
 import type { RetentionMessageAnswer, RetentionStatusAction } from '../../../../sdk/adapty/retention-messaging/index.js';
 
@@ -18,7 +17,7 @@ const effectOf = (action: RetentionStatusAction, messageId: string): string => (
     ? `Activate retention message ${messageId}. After Apple approves it, Apple shows it to subscribers on the cancel screen. ${ONLY_THROUGH_AUDIENCES}`
     : `Deactivate retention message ${messageId}. Apple stops showing it from now on; the displays that already happened stay.`);
 
-export default class RetentionMessagingMessagesSetStatus extends AdaptyCommand {
+export default class RetentionMessagingMessagesSetStatus extends RetentionWriteCommand {
     static override summary = 'Activate or deactivate a retention message';
 
     static override description = 'activate takes an inactive message, deactivate a live one. It asks first in both modes, '
@@ -40,22 +39,12 @@ export default class RetentionMessagingMessagesSetStatus extends AdaptyCommand {
     async run(): Promise<RetentionMessageAnswer> {
         const { args, flags } = await this.parse(RetentionMessagingMessagesSetStatus);
 
-        await confirmAction({
-            effect: `${effectOf(flags.action, args.message_id)}\n${ASK_THE_USER}`,
-            interactive: this.interactive,
-            signal: this.signal,
-            yes: flags.yes,
+        return this.writeOnce({
+            ask: { effect: effectOf(flags.action, args.message_id), yes: flags.yes },
+            lost: 'Do not repeat the action. Read the message with `adapty retention-messaging messages '
+                + `get ${args.message_id} --app ${flags.app}\` and check its state.`,
+            send: () => this.adapty.retentionMessaging.messages.setStatus(flags.app, args.message_id, flags.action),
+            view: renderWritten(flags.action === 'activate' ? 'Message activated!' : 'Message deactivated!'),
         });
-
-        const { messages } = this.adapty.retentionMessaging;
-
-        const answer = await messages.setStatus(flags.app, args.message_id, flags.action).catch((error: unknown) => {
-            throw withUnknownResult(error, 'Do not repeat the action. Read the message with `adapty retention-messaging messages '
-                + `get ${args.message_id} --app ${flags.app}\` and check its state.`);
-        });
-
-        this.render(answer, renderWritten(flags.action === 'activate' ? 'Message activated!' : 'Message deactivated!'));
-
-        return answer;
     }
 }
