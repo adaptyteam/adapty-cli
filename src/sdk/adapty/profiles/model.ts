@@ -72,6 +72,8 @@ export type ProfileAttribution = {
 };
 
 export type ProfileCustomAttribute = {
+    /** The id that the update and the delete take; a rename gives a new one. */
+    id: string;
     name: string;
     value: number | string;
 };

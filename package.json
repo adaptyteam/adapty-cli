@@ -211,7 +211,13 @@
         "description": "Plans to switch to from a product, for a promo retention message"
       },
       "profiles": {
-        "description": "Read the profiles of the end users of an app: one profile with its access levels and events, the list, and the exact search"
+        "description": "The profiles of the end users of an app: read one, list and search them, set access, change the custom attributes, and delete a profile"
+      },
+      "profiles:access-levels": {
+        "description": "The access of one profile: give, extend, shorten or end it"
+      },
+      "profiles:attributes": {
+        "description": "The custom attributes of one profile: create, update and delete"
       },
       "virtual-currencies": {
         "description": "Virtual currencies of an app: the currencies, the coins that each product purchase gives, and the coin ledger"
