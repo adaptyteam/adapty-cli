@@ -971,8 +971,8 @@ the subscriber and has a live message for the product answers; when none does, t
 `audience_list_version_conflict`). Read the list again and check the change against it; the CLI never reads it for you.
 
 `messages create --show-to` says who sees a new promo message or a realtime text (`"type": "realtime"`, a text that Adapty sends
-through an audience). With no `--show-to` the message gets an audience for everyone at the bottom of the list, and so does an
-inactive promo message that no audience serves when you activate it. With audiences off, `--show-to`, realtime texts and the
+through an audience). With audiences on and no `--show-to`, the message gets an audience for everyone at the bottom of the list,
+and so does an inactive promo message that no audience serves when you activate it. With audiences off, `--show-to`, realtime texts and the
 audience writes are refused (`retention_audiences_disabled`).
 
 **A/B tests** split the subscribers of one audience between messages. The first variant is the message that the audience serves

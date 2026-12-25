@@ -97,7 +97,7 @@ src/
                      # audiences (list, create, update, delete, order — every write asks and takes --list-version from the
                      # user, never read for them; cli/base/adapty/retention-audience-command.ts), ab-tests (list, get,
                      # create, update, delete, start, stop, results — only start and stop ask; stop needs --winner or
-                     # --no-winner), products|promo-offers|plan-switches suggest; Apple Retention Messaging. Implementation in src/cli/commands/retention-messaging, rules
+                     # --no-winner; the writes extend cli/base/adapty/retention-write-command.ts), products|promo-offers|plan-switches suggest; Apple Retention Messaging. Implementation in src/cli/commands/retention-messaging, rules
                      # (PNG checks, the merge of an update, the multipart form) in src/sdk/adapty/retention-messaging
     skills/          # install — the Adapty skills into the coding agents on PATH, through each agent's own
                      # plugin or skills command. Implementation in src/cli/commands/skills
