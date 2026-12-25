@@ -14,7 +14,7 @@ import { appIdFlag } from '../../../input/app.js';
 import { confirmAction, yesFlag } from '../../../input/confirm.js';
 import { readJsonFile } from '../../../input/json.js';
 import { changeFromInput, fileFolder, messageIdArg, readIcons, readImage } from '../../../input/retention-messaging.js';
-import { ASK_THE_USER, LOCALE_RULE, renderWritten } from '../../../views/retention-messaging.js';
+import { ASK_THE_USER, LIVE_TEST_LOCK, LOCALE_RULE, renderWritten } from '../../../views/retention-messaging.js';
 
 import type { MessageChange, RetentionMessageAnswer } from '../../../../sdk/adapty/retention-messaging/index.js';
 
@@ -40,6 +40,7 @@ export default class RetentionMessagingMessagesUpdate extends AdaptyCommand {
         'Each update, also of the name only, sends the message to Apple review, and an inactive message starts to show again '
         + 'after Apple approves it. If someone edits the message in the dashboard at the same time, a change made between the '
         + 'read and the write of this update can be lost.',
+        LIVE_TEST_LOCK,
     ].join('\n\n');
 
     static override examples = [

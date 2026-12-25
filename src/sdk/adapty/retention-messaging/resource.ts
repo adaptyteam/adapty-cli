@@ -1,5 +1,7 @@
 import { pageQuery } from '../pagination.js';
 
+import { retentionAbTests } from './ab-tests.js';
+import { retentionAudiences } from './audiences.js';
 import { messageForm } from './form.js';
 
 import type {
@@ -34,6 +36,10 @@ export const retentionMessaging = (http: Http) => {
     const suggestQuery = (params: SuggestParams) => ({ limit: params.limit, search: params.search });
 
     return {
+        abTests: retentionAbTests(http, base),
+
+        audiences: retentionAudiences(http, base),
+
         setupStatus: (appId: string) => http.get<RetentionSetupStatus>(`${base(appId)}/setup-status`),
 
         realtimeUrl: (appId: string) => http.get<RealtimeUrl>(`${base(appId)}/realtime-url`),

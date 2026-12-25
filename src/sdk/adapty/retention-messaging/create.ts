@@ -1,12 +1,15 @@
+import { showToBody } from './audiences.js';
 import { validateRetentionImage } from './image.js';
 
+import type { ShowTo } from './audiences.js';
 import type { ImageFile, MessageWritePlan } from './model.js';
 import type { Issue } from '../../core/errors.js';
 
 /**
  * The create file: the body of the create request as the server takes it, except that a bullet point
  * names its icon by `image_path` (relative to the folder of the file) and never by `image_index`. The
- * index is the position of the icon in the form, and only the form builder knows it.
+ * index is the position of the icon in the form, and only the form builder knows it. `show_to` is not in the
+ * file either: the caller gives it beside the file, so the question always says who will see the message.
  */
 export type CreateMessageFile = Record<string, unknown>;
 
@@ -47,6 +50,10 @@ export const validateCreateFile = (file: unknown): Issue[] => {
         return [{ message: 'the file must hold a JSON object: the body of the message' }];
     }
 
+    if ('show_to' in file) {
+        return [{ fields: ['showTo'], message: 'show_to is not allowed in the file: give {showTo}' }];
+    }
+
     if ('bullet_points' in file && !Array.isArray(file.bullet_points)) {
         return [{ message: 'bullet_points must be an array' }];
     }
@@ -65,7 +72,7 @@ export const validateCreateImages = (images: CreateMessageImages): Issue[] => [
 ];
 
 /** What the create sends: the body without `image_path`, each icon bound to its bullet point. */
-export const planCreate = (file: CreateMessageFile, images: CreateMessageImages): MessageWritePlan => {
+export const planCreate = (file: CreateMessageFile, images: CreateMessageImages, showTo?: ShowTo): MessageWritePlan => {
     const bullets = bulletsOf(file).map((bullet) => {
         const { image_path: _path, ...rest } = isObject(bullet) ? bullet : {};
 
@@ -73,7 +80,7 @@ export const planCreate = (file: CreateMessageFile, images: CreateMessageImages)
     });
 
     return {
-        data: { ...file, bullet_points: bullets },
+        data: { ...file, bullet_points: bullets, ...(showTo === undefined ? {} : { show_to: showToBody(showTo) }) },
         icons: images.icons.map((icon, bullet) => ({ bullet, file: icon })),
         image: images.image,
     };

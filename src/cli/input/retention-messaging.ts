@@ -17,10 +17,12 @@ export const modeFlag = (description: string) => ({
     mode: Flags.option({ description, options: retentionModes, required: true })(),
 });
 
+export const messageIdParser = uuidParser('Invalid message ID format. Run `adapty retention-messaging messages list --app <app> --mode <mode>` to find it.');
+
 export const messageIdArg = {
     message_id: Args.string({
         description: 'Retention message ID (UUID)',
-        parse: uuidParser('Invalid message ID format. Run `adapty retention-messaging messages list --app <app> --mode <mode>` to find it.'),
+        parse: messageIdParser,
         required: true,
     }),
 };
@@ -28,7 +30,7 @@ export const messageIdArg = {
 export const productIdArg = {
     product_id: Args.string({
         description: 'Product ID (UUID), the id of a product in `adapty retention-messaging products suggest`',
-        parse: uuidParser('Invalid product ID format. Run `adapty retention-messaging products suggest --app <app> --mode <sandbox|production> --type <default|promo>` to find it.'),
+        parse: uuidParser('Invalid product ID format. Run `adapty retention-messaging products suggest --app <app> --mode <sandbox|production> --type <default|promo|realtime>` to find it.'),
         required: true,
     }),
 };

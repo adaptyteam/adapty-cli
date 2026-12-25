@@ -9,7 +9,7 @@ import type { Paginated } from '../pagination.js';
 export const retentionModes = ['sandbox', 'production'] as const;
 export type RetentionMode = (typeof retentionModes)[number];
 
-export const retentionMessageTypes = ['default', 'promo'] as const;
+export const retentionMessageTypes = ['default', 'promo', 'realtime'] as const;
 export const retentionMessageStates = ['in_review', 'live', 'rejected', 'inactive'] as const;
 
 /** `needs_action` is only a filter; the other values are the `status` of a message. */
@@ -58,8 +58,13 @@ export type RetentionLocalization = {
     title: string;
 };
 
+type RetentionMessageUse = {
+    ab_tests: { ab_test_id: string; name: string; status: string }[];
+    audiences: { audience_id: string; title: string }[];
+};
+
 /** One message as the detail, create, update and status answers carry it under `data`. */
-export type RetentionMessage = {
+export type RetentionMessage = RetentionMessageUse & {
     body: string;
     bullet_points: RetentionBulletPoint[];
     header_position: string;
@@ -75,7 +80,7 @@ export type RetentionMessage = {
 
 export type RetentionMessageAnswer = { data: RetentionMessage };
 
-export type RetentionMessageRow = {
+export type RetentionMessageRow = RetentionMessageUse & {
     message_id: string;
     name: string;
     products_count: number;

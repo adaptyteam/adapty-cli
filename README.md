@@ -919,12 +919,14 @@ adapty retention-messaging setup-status --app UUID
 adapty retention-messaging realtime-url get --app UUID
 adapty retention-messaging realtime-url configure --app UUID --mode sandbox|production [--replace-other-url] [--yes]
 adapty retention-messaging performance-test start --app UUID
-adapty retention-messaging messages list --app UUID --mode sandbox|production [--search TEXT] [--type default|promo]
+adapty retention-messaging messages list --app UUID --mode sandbox|production [--search TEXT] [--type default|promo|realtime]
                                          [--state in_review|live|rejected|inactive] [--active | --inactive]
                                          [--status ready|awaiting_review|source_rejected|send_failed|needs_action]
                                          [--ordering FIELD] [--page N] [--page-size N]
 adapty retention-messaging messages get MESSAGE_ID --app UUID
-adapty retention-messaging messages create --app UUID --mode sandbox|production --file PATH|- [--image PNG] [--yes]
+adapty retention-messaging messages create --app UUID --mode sandbox|production --file PATH|- [--image PNG]
+                                           [--show-to everyone|some|nobody] [--segment ID]... [--template TEMPLATE]...
+                                           [--list-version N] [--yes]
 adapty retention-messaging messages update MESSAGE_ID --app UUID [--name ...] [--title ...] [--body ...] [--alt-text ...]
                                            [--image PNG | --remove-image] [--file PATH|-] [--yes]
 adapty retention-messaging messages set-status MESSAGE_ID --app UUID --action activate|deactivate [--yes]
@@ -932,17 +934,33 @@ adapty retention-messaging messages retry MESSAGE_ID --app UUID [--yes]
 adapty retention-messaging messages resubmit MESSAGE_ID --app UUID [--yes]
 adapty retention-messaging messages discard-locale MESSAGE_ID LOCALE --app UUID [--yes]
 adapty retention-messaging messages discard-images MESSAGE_ID --app UUID [--yes]
-adapty retention-messaging products suggest --app UUID --mode sandbox|production --type default|promo [--message-id ID]
+adapty retention-messaging products suggest --app UUID --mode sandbox|production --type default|promo|realtime [--message-id ID]
 adapty retention-messaging promo-offers suggest PRODUCT_ID --app UUID
 adapty retention-messaging plan-switches suggest PRODUCT_ID --app UUID
+adapty retention-messaging audiences list --app UUID --mode sandbox|production
+adapty retention-messaging audiences create --app UUID --mode sandbox|production --list-version N --title TITLE --message MESSAGE_ID
+                                            (--everyone | [--segment ID]... [--template TEMPLATE]...) [--paused] [--yes]
+adapty retention-messaging audiences update AUDIENCE_ID --app UUID --mode sandbox|production --list-version N [--title TITLE]
+                                            [--message MESSAGE_ID] [--everyone | [--segment ID]... [--template TEMPLATE]...]
+                                            [--pause | --resume] [--yes]
+adapty retention-messaging audiences delete AUDIENCE_ID --app UUID --mode sandbox|production --list-version N [--yes]
+adapty retention-messaging audiences order --app UUID --mode sandbox|production --list-version N --audience ID... [--yes]
+adapty retention-messaging ab-tests list --app UUID --mode sandbox|production [--status draft|live|completed]
+adapty retention-messaging ab-tests get AB_TEST_ID --app UUID
+adapty retention-messaging ab-tests create --app UUID --mode sandbox|production --audience ID --variants JSON [--name NAME]
+adapty retention-messaging ab-tests update AB_TEST_ID --app UUID [--name NAME] [--variants JSON]
+adapty retention-messaging ab-tests delete AB_TEST_ID --app UUID
+adapty retention-messaging ab-tests start AB_TEST_ID --app UUID [--yes]
+adapty retention-messaging ab-tests stop AB_TEST_ID --app UUID (--winner VARIANT_ID | --no-winner) [--yes]
+adapty retention-messaging ab-tests results AB_TEST_ID --app UUID [--store-product-id ID]
 ```
 
 The setup status works for any app; the realtime URL and the performance test need the App Store key and the Apple
 access; Apple shows a message after the access, the URL and its own approval. `realtime-url configure`, `messages create`,
-`messages update`, `messages set-status`, `messages retry`, `messages resubmit`, `messages discard-locale` and
-`messages discard-images` ask in both modes: in a terminal `Apply? [y/N]`, with `--json`, a pipe or no terminal exit 6
-unless `--yes`. When Apple has the realtime URL of another server, `configure` warns that it replaces it:
-with no terminal it exits 6 also with `--yes`, unless `--replace-other-url` is given. `messages list` and `messages get`
+`messages update`, `messages set-status`, `messages retry`, `messages resubmit`, `messages discard-locale`,
+`messages discard-images`, each write of `audiences`, and `ab-tests start` and `stop` ask in both modes: in a terminal
+`Apply? [y/N]`, with `--json`, a pipe or no terminal exit 6 unless `--yes`. When Apple has the realtime URL of another
+server, `configure` warns that it replaces it: with no terminal it exits 6 also with `--yes`, unless `--replace-other-url` is given. `messages list` and `messages get`
 ask Apple for review results as the dashboard does, so they can start to show an approved message.
 
 `create` takes the message as a JSON file; a bullet point names its icon by `image_path`, relative to the file. `update`
@@ -974,6 +992,29 @@ turned off; with neither flag the list has both. Read the message first (`messag
 A discard cannot be undone, and none of the four turns on an inactive message. They print the message as it is now: when there
 was nothing to fix, nothing changes and it is no error, so compare the statuses, and read the message again before the next
 action. Each is sent once: when its answer is lost (exit 5, or 4 on a 5xx) the result is unknown; read the message.
+
+**Audiences** say which subscribers see which message, in an app with audiences on. The first audience from the top that takes
+the subscriber and has a live message for the product answers; when none does, the default message shows. Each write takes
+`--list-version`, the version of the list that you read: when the list changed after that read, nothing is written (exit 4,
+`audience_list_version_conflict`). Read the list again and check the change against it; the CLI never reads it for you.
+
+`messages create --show-to` says who sees a new promo message or a realtime text (`"type": "realtime"`, a text that Adapty sends
+through an audience). With audiences on and no `--show-to`, the message gets an audience for everyone at the bottom of the list,
+and so does an inactive promo message that no audience serves when you activate it. With audiences off, `--show-to`, realtime texts and the
+audience writes are refused (`retention_audiences_disabled`).
+
+**A/B tests** split the subscribers of one audience between messages. The first variant is the message that the audience serves
+now; `"message_id": null` is the variant "Without this audience", whose subscribers go on to the next audience or the default
+message:
+
+```sh
+adapty retention-messaging ab-tests create --app UUID --mode production --audience UUID \
+  --variants '[{"message_id": "UUID", "weight": 80}, {"message_id": null, "weight": 20}]'
+```
+
+A Draft changes nothing that subscribers see. `start` locks the test and the segments and the message of its audience. `stop`
+cannot be undone and needs `--winner` or `--no-winner`. Each write of audiences and A/B tests is sent once: when its answer is
+lost, read the list or the test. The `--help` of each command has its full rules.
 
 ### Profiles
 
