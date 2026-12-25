@@ -949,13 +949,19 @@ action. Each is sent once: when its answer is lost (exit 5, or 4 on a 5xx) the r
 
 ### Profiles
 
-The profiles of the end users of an app: one profile with its access levels and events, the list, and the exact search.
-Reads only.
+The profiles of the end users of an app: read one profile with its access levels and events, list them, find one by an
+exact search, set its access, change its custom attributes, and delete it.
 
 ```sh
 adapty profiles get --app UUID (--profile UUID | --customer-user-id ID) [--events-limit N] [--show-personal-data]
 adapty profiles list --app UUID [--country CODE]... [--page N] [--page-size N] [--show-personal-data]
 adapty profiles search --app UUID --query VALUE [--show-personal-data]
+adapty profiles access-levels set --app UUID (--profile UUID | --customer-user-id ID) --access-level UUID \
+  [--expiration-date DAY] [--yes]
+adapty profiles attributes create --app UUID (--profile UUID | --customer-user-id ID) --name NAME --value VALUE
+adapty profiles attributes update ATTRIBUTE_ID --app UUID (--profile UUID | --customer-user-id ID) --name NAME --value VALUE
+adapty profiles attributes delete ATTRIBUTE_ID --app UUID (--profile UUID | --customer-user-id ID) [--yes]
+adapty profiles delete --app UUID (--profile UUID | --customer-user-id ID) [--yes]
 ```
 
 The CLI sends only the flags you give. The API masks the personal data (email, phone number, names, birthday,
@@ -963,6 +969,23 @@ advertising IDs and the integration IDs) unless `--show-personal-data` is given,
 default number of the newest events unless `--events-limit` is given, and refuses a value over its limit (exit 4).
 `search` matches a profile ID, customer user ID, email or store transaction ID exactly. A profile of another app, an
 unknown or a deleted profile, and an unknown customer user ID exit 4 with `profile_does_not_exist`.
+
+`access-levels set` gives, extends, shortens or ends the access of the profile to one access level. The access lasts until
+the end of `--expiration-date` (`YYYY-MM-DD`) in UTC; without the flag it is lifetime access. A date earlier than the current
+end shortens the access, and a past date takes it away at once: there is no separate revoke command. It does not change a
+store subscription or its payments, so a later renewal can give the access again, and it sets only the own access of the
+profile, not the access inherited from another profile.
+
+`attributes create` gives an existing name the new value. `attributes update` and `attributes delete` take the attribute
+ID, which `profiles get` shows; an update needs both the name and the value, and a new name gives the attribute a new ID.
+A value is sent as given, and the server stores one that looks like a number as a number.
+
+`profiles delete` erases the profile and its data. It cannot be undone. If the app of that user keeps running with the
+same profile, the profile can become active again without its old data.
+
+`access-levels set`, `attributes delete` and `delete` ask each time: in a terminal `Apply? [y/N]` (exit 1 on no), with
+`--json`, a pipe or no terminal exit 6 unless `--yes`. The role of your account decides which writes you can do: a refusal
+says who can, and exits 3. No write is sent twice: after a network error or a 5xx, read the profile before you repeat.
 
 ### Virtual currencies
 

@@ -122,10 +122,14 @@ answer is the message and does not say whether the action changed it, so the CLI
 no change. `realtime-url configure`, `messages create`, `messages update`, `messages set-status` and these four ask first
 (exit 6 when nobody can answer).
 
-`profiles/` is the apps shape, reads only: `get.ts` and `list.ts` (the query of each read: a value is sent only when
-given, as given; the server masks the personal data, cuts the events, owns the limits and the defaults), `model.ts` and
-`resource.ts`. A profile has two reads, `get` by profile id and `getByCustomerUserId`; the command picks one by its flag.
-The list and the exact search are one route; the search is the list with `filter[search]`.
+`profiles/` is the apps shape: `get.ts` and `list.ts` (the query of each read: a value is sent only when
+given, as given; the server masks the personal data, cuts the events, owns the limits and the defaults), `access-level.ts`
+and `attribute.ts` (the input of the writes), `model.ts` and `resource.ts`. Each method that takes one profile has a twin
+that names it by the customer user id (`get` and `getByCustomerUserId`, `delete` and `deleteByCustomerUserId`); the command
+picks one by its flag. The list and the exact search are one route; the search is the list with `filter[search]`. The
+writes hold no date, role or value rule: an expiration date left out sends no field (lifetime access), a past one ends the
+access, and an attribute value goes as the given string. No write is retried. `access-levels set` always asks, because only
+the server knows the current end; `attributes delete` and `delete` ask too, and the attribute create and update do not.
 
 `virtual-currencies/` is the apps shape: `create.ts`, `update.ts` (the read and both fields: the server clears the
 description on null), `mappings.ts` (the form of a mapping file, and the upsert body), `transactions.ts` (the ledger
@@ -445,7 +449,7 @@ resolve `../../base/adapty` to its index automatically. See
 | 3 | auth — no token, expired, or authorization refused |
 | 4 | api — the server rejected a well-formed request |
 | 5 | network — no whole answer came: the server was not reached, or the connection broke before the end of the answer body (a write can have gone through) |
-| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `flows draft update`, `flows layouts delete`, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `products delete`, `products store-products upsert`, `delete`, `segments delete`, `access-levels delete`, `retention-messaging messages retry`, `resubmit`, `discard-locale`, `discard-images`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
+| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `flows draft update`, `flows layouts delete`, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `products delete`, `products store-products upsert`, `delete`, `segments delete`, `access-levels delete`, `profiles access-levels set`, `profiles attributes delete`, `profiles delete`, `retention-messaging messages retry`, `resubmit`, `discard-locale`, `discard-images`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
 | 130 | cancelled — Ctrl+C (128 + SIGINT) |
 
 ### The `--json` contract

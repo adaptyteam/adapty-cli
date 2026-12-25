@@ -15,6 +15,7 @@ import type * as sinon from 'sinon';
 const PROFILE = 'aa0e8400-e29b-41d4-a716-446655440021';
 const PREMIUM_LEVEL = 'bb0e8400-e29b-41d4-a716-446655440031';
 const GRANT = 'cc0e8400-e29b-41d4-a716-446655440041';
+const ATTRIBUTE = 'ee0e8400-e29b-41d4-a716-446655440061';
 
 const subscription = { expires_at: '2027-01-01T00:00:00Z', name: 'Premium', price_usd: 9.99, state: 'active' };
 
@@ -56,7 +57,7 @@ const DETAIL = {
             shared: [],
         },
         attribution: { ad_group: null, ad_set: null, campaign: null, channel: 'organic', creative: null, source: 'apple_search_ads', status: 'organic' },
-        custom_attributes: [{ name: 'plan_note', value: 'beta' }],
+        custom_attributes: [{ id: ATTRIBUTE, name: 'plan_note', value: 'beta' }],
         device: { adapty_sdk_version: '3.4.0', app_build: '12', app_version: '1.2', device: 'iPhone 15', os: 'iOS 18' },
         events: [
             { created_at: '2026-12-02T10:00:00Z', event_type: 'subscription_renewed', profile_event_id: 'dd0e8400-e29b-41d4-a716-446655440052', transaction_id: '2000000002', vendor_product: 'premium.monthly' },
@@ -196,7 +197,7 @@ describe('profiles reads', () => {
                     '  State: active',
                     'Access Levels:\n  Own:\n    - Activated At: 2026-12-01T10:00:00Z',
                     '      Title: premium',
-                    'Custom Attributes:\n  - Name: plan_note\n    Value: beta',
+                    `Custom Attributes:\n  - ID: ${ATTRIBUTE}\n    Name: plan_note\n    Value: beta`,
                     'Integration IDs:\n  Amplitude User ID: amp-1',
                     'Is Test User: true',
                     'Events, newest first (2):',

@@ -760,22 +760,34 @@ adapty retention-messaging messages discard-locale MESSAGE_UUID de-DE --app APP_
 
 ## Profiles
 
-The profiles of the end users of an app: reads only. Every command takes `--app`. The CLI sends only the flags given: the API masks the personal data, gives its default number of events and its default page, and refuses a value over its limit (exit 4).
+The profiles of the end users of an app: read, set access, change custom attributes, delete. Every command takes `--app`. The CLI sends only the flags given: the API masks the personal data, gives its default number of events and its default page, and refuses a value over its limit (exit 4).
 
 | Command | Required flags / notes |
 |---------|------------------------|
 | `profiles get` | `--profile` or `--customer-user-id` (exactly one); optional `--events-limit`, `--show-personal-data`. The subscription state, the access levels (own, inherited, shared), the custom attributes, the attribution, the integration IDs, the test user flag and the newest events |
 | `profiles list` | Optional `--country` (repeat it; ISO 3166-1 alpha-2 codes), `--page`, `--page-size`, `--show-personal-data`. The newest profiles first |
 | `profiles search` | `--query`; optional `--show-personal-data`. The one profile whose profile ID, customer user ID, email or store transaction ID is exactly the query, or none |
+| `profiles access-levels set` | `--profile` or `--customer-user-id` (exactly one), `--access-level` (ID); optional `--expiration-date` (`YYYY-MM-DD`, the last day of access in UTC; lifetime access when omitted); asks each time (`--yes`). Gives, extends, shortens or ends the access to one access level |
+| `profiles attributes create` | `--profile` or `--customer-user-id` (exactly one), `--name`, `--value`; no question. An existing name gets the new value |
+| `profiles attributes update <attribute_id>` | `--profile` or `--customer-user-id` (exactly one), `--name`, `--value` (both required); no question. A new name gives a new attribute ID |
+| `profiles attributes delete <attribute_id>` | `--profile` or `--customer-user-id` (exactly one); asks (`--yes`). An ID that the profile does not have is a success too |
+| `profiles delete` | `--profile` or `--customer-user-id` (exactly one); asks (`--yes`). Erases the profile and its data; it cannot be undone |
 
 - **Personal data.** Email, phone number, names, birthday, IDFA, advertising ID and the integration IDs are null unless `--show-personal-data` is given. Ask for them only when the task needs them.
 - **Countries.** `ip_country` and `store_country` are ISO 3166-1 alpha-2 codes, the same codes that `--country` takes; an unknown code exits 4. `--country` compares the store country of a profile, or its IP country when it has no store country. With `--country`, the total and the page count of `meta.pagination` are those of all profiles of the app.
-- **Not found.** A profile of another app, an unknown or a deleted profile, and an unknown customer user ID all exit 4 with `profile_does_not_exist`.
+- **Not found.** A profile of another app, an unknown or a deleted profile, and an unknown customer user ID all exit 4 with `profile_does_not_exist`. An access level that the app does not have exits 4 with `paid_access_level_does_not_exist`; `attributes update` of an unknown ID with `profile_custom_attribute_does_not_exist`.
+- **Access.** Read the profile first (`profiles get`): `access_levels.own` has the current end. A later date extends the access; an earlier date shortens it; a past date takes it away at once, and that is the revoke. Leaving out `--expiration-date` gives lifetime access, so never leave it out when the user named an end. The write does not change a store subscription or its payments: a later renewal can give the access again. Only the own access is set, not the access in `access_levels.inherited`. `--json` is `{"data": {"own": [], "inherited": [], "shared": []}}`, the access levels after the write.
+- **Attributes.** The ID of an attribute is in `custom_attributes[].id` of `profiles get`, and in the answer of a create or an update (`{"data": {"id", "name", "value"}}`). A value is sent as given; the server stores one that looks like a number as a number. A create with the value that the attribute has already is refused with `attribute_exists`.
+- **Delete.** `profiles delete` is for a data erasure request. If the app of that user keeps running with the same profile, the profile can become active again without its old data.
+- **Questions.** `access-levels set`, `attributes delete` and `profiles delete` ask. With no terminal and no `--yes` they exit 6 with the text and send nothing: show the text to the user, and run with `--yes` only after a clear yes.
+- **Roles and lost answers.** The role of the account decides which writes it can do; a refusal (403 `edit_rights_required`, exit 3) says who can. No write is sent twice: after a network error or a 5xx, read the profile before you repeat.
 
 ```sh
 adapty profiles search --app APP_UUID --query user@example.com --json
 adapty profiles get --app APP_UUID --customer-user-id user-42 --events-limit 10 --json
 adapty profiles list --app APP_UUID --country US --page-size 50 --json
+adapty profiles access-levels set --app APP_UUID --customer-user-id user-42 --access-level ACCESS_LEVEL_UUID --expiration-date 2027-01-31 --yes --json
+adapty profiles attributes create --app APP_UUID --customer-user-id user-42 --name plan_source --value promo --json
 ```
 
 ## Virtual currencies
