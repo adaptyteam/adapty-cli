@@ -30,6 +30,7 @@ export type {
     AudienceChange,
     AudienceWho,
     AudienceWriteScope,
+    CreateAudienceInput,
     RetentionAudience,
     RetentionAudienceCreatedAnswer,
     RetentionAudienceList,

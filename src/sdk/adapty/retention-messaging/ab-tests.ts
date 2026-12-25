@@ -63,7 +63,6 @@ export const validateRetentionAbTestChange = (change: RetentionAbTestChange): Is
         ? [{ fields: ['name', 'variants'], message: 'name at least one change: {name} or {variants}' }]
         : []);
 
-/** The A/B tests of the audiences. Each write is sent once. */
 export const retentionAbTests = (http: Http, base: (appId: string) => string) => {
     const testPath = (appId: string, abTestId: string): string => `${base(appId)}/ab-tests/${abTestId}`;
 
@@ -76,16 +75,13 @@ export const retentionAbTests = (http: Http, base: (appId: string) => string) =>
         create: (appId: string, { audienceId, mode, name, variants }: CreateRetentionAbTestInput) =>
             http.post<RetentionAbTestAnswer>(`${base(appId)}/ab-tests`, { audience_id: audienceId, mode, name, variants }),
 
-        /** What is left out stays; `variants` replaces all of them. */
         update: (appId: string, abTestId: string, change: RetentionAbTestChange) =>
             http.put<RetentionAbTestAnswer>(testPath(appId, abTestId), change),
 
-        /** 204, no body. */
         delete: (appId: string, abTestId: string) => http.delete<undefined>(testPath(appId, abTestId)),
 
         start: (appId: string, abTestId: string) => http.post<RetentionAbTestAnswer>(`${testPath(appId, abTestId)}/start`),
 
-        /** `winnerVariantId` undefined is a stop with no winner: the audience keeps the first variant. */
         stop: (appId: string, abTestId: string, winnerVariantId: string | undefined) =>
             http.post<RetentionAbTestAnswer>(
                 `${testPath(appId, abTestId)}/stop`,

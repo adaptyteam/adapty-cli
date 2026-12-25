@@ -1,7 +1,6 @@
 import { Flags } from '@oclif/core';
 
-import { AdaptyCommand } from '../../../base/adapty/index.js';
-import { withUnknownResult } from '../../../errors/unknown-result.js';
+import { RetentionWriteCommand } from '../../../base/adapty/index.js';
 import { appIdFlag } from '../../../input/app.js';
 import { variantsFlag } from '../../../input/retention-ab-tests.js';
 import { audienceParser } from '../../../input/retention-audiences.js';
@@ -11,7 +10,7 @@ import { VARIANTS_RULE } from '../../../views/retention-messaging.js';
 
 import type { RetentionAbTestAnswer } from '../../../../sdk/adapty/retention-messaging/index.js';
 
-export default class RetentionMessagingAbTestsCreate extends AdaptyCommand {
+export default class RetentionMessagingAbTestsCreate extends RetentionWriteCommand {
     static override summary = 'Create a Draft A/B test of the messages of a retention audience';
 
     static override description = [
@@ -38,18 +37,16 @@ export default class RetentionMessagingAbTestsCreate extends AdaptyCommand {
     async run(): Promise<RetentionAbTestAnswer> {
         const { flags } = await this.parse(RetentionMessagingAbTestsCreate);
 
-        const answer = await this.adapty.retentionMessaging.abTests.create(flags.app, {
-            audienceId: flags.audience,
-            mode: flags.mode,
-            name: flags.name,
-            variants: flags.variants,
-        }).catch((error: unknown) => {
-            throw withUnknownResult(error, 'Do not repeat the create. Look for a Draft test of the audience with `adapty '
-                + `retention-messaging ab-tests list --app ${flags.app} --mode ${flags.mode} --status draft\`.`);
+        return this.writeOnce({
+            lost: 'Do not repeat the create. Look for a Draft test of the audience with `adapty '
+                + `retention-messaging ab-tests list --app ${flags.app} --mode ${flags.mode} --status draft\`.`,
+            send: () => this.adapty.retentionMessaging.abTests.create(flags.app, {
+                audienceId: flags.audience,
+                mode: flags.mode,
+                name: flags.name,
+                variants: flags.variants,
+            }),
+            view: answer => `A/B test created!\n${renderRetentionAbTest(answer.data)}`,
         });
-
-        this.render(answer, value => `A/B test created!\n${renderRetentionAbTest(value.data)}`);
-
-        return answer;
     }
 }

@@ -58,7 +58,6 @@ export type RetentionLocalization = {
     title: string;
 };
 
-/** The audiences that serve a message and the Draft and Live A/B tests that use it. */
 type RetentionMessageUse = {
     ab_tests: { ab_test_id: string; name: string; status: string }[];
     audiences: { audience_id: string; title: string }[];

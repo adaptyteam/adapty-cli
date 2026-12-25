@@ -42,7 +42,6 @@ describe('retention-messaging messages: realtime texts and Show to', () => {
 
     const created = { body: { data: promoMessage() }, status: 201 };
 
-    // external: show_to is sent only when the user says it, so an app with audiences off works as before
     describe('what the create sends as show_to', () => {
         const rows: { args: string[]; showTo?: unknown }[] = [
             { args: [] },
@@ -68,7 +67,6 @@ describe('retention-messaging messages: realtime texts and Show to', () => {
         }
     });
 
-    // external: the question names who will see the message, also when the user did not say it
     describe('the question names who sees the message', () => {
         const rows: { args: string[]; id: string; not?: string; text: string; type: string }[] = [
             {
@@ -140,7 +138,6 @@ describe('retention-messaging messages: realtime texts and Show to', () => {
         expect(message).to.contain('adapty retention-messaging audiences list');
     });
 
-    // external: a realtime text takes an image and icons as a default does, and keeps them after an edit of the title
     describe('a realtime text with an image and bullet points', () => {
         it('create sends the image and the icons', async () => {
             await files.write('icon.png', opaquePng(1024, 1024));
@@ -164,7 +161,6 @@ describe('retention-messaging messages: realtime texts and Show to', () => {
         });
     });
 
-    // external: a person reads which audiences and tests use a message before a change of it
     describe('list and get name the audiences and the A/B tests', () => {
         const use = {
             ab_tests: [{ ab_test_id: TEST, name: 'Offer test', status: 'live' }],
@@ -198,7 +194,6 @@ describe('retention-messaging messages: realtime texts and Show to', () => {
             .and.to.contain('a realtime text shows to nobody until an audience serves it');
     });
 
-    // external: a status change whose answer is lost is sent once and names the read
     for (const [failure, exitOf] of [['network', exitCode.network], [{ body: {}, status: 503 }, exitCode.api]] as const) {
         it(`set-status, a lost answer: ${failure === 'network' ? 'network error' : '503'}`, async () => {
             const { exit, lines, message } = await runRetention(

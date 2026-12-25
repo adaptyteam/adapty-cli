@@ -13,7 +13,6 @@ export const audienceIdArg = {
     audience_id: Args.string({ description: 'Audience ID (UUID)', parse: audienceParser, required: true }),
 };
 
-/** The audiences of a new order: repeated, top first. */
 export const audienceOrderFlag = {
     audience: Flags.string({
         description: 'Audience ID; repeat it for each audience of the list once, top first',
@@ -57,7 +56,6 @@ const parseTemplate = (input: string): SegmentTemplate => {
     return { days: Number(days), template };
 };
 
-/** Some subscribers: a subscriber in any one of the segments or templates matches. */
 const someSubscribersFlags = (dependsOn: string[] = []) => ({
     segment: Flags.string({
         dependsOn,
@@ -93,7 +91,6 @@ type WhoFlags = {
 export const whoFromFlags = ({ everyone, segment = [], template = [] }: WhoFlags): AudienceWho | undefined =>
     (everyone || segment.length > 0 || template.length > 0 ? { segmentIds: segment, templates: template } : undefined);
 
-/** Who sees a new message: the flags of `messages create`. */
 export const showToFlags = {
     'show-to': Flags.option({
         description: 'Who sees the message; when omitted, everyone, from the bottom of the audience list',
@@ -105,11 +102,15 @@ export const showToFlags = {
 
 type ShowToFlags = {
     'list-version'?: number | undefined;
-    'segment'?: string[] | undefined;
+    'segment'?: readonly string[] | undefined;
     'show-to'?: ShowTo['type'] | undefined;
-    'template'?: SegmentTemplate[] | undefined;
+    'template'?: readonly SegmentTemplate[] | undefined;
 };
 
 export const showToFromFlags = (flags: ShowToFlags): ShowTo | undefined => (flags['show-to'] === undefined
     ? undefined
-    : { listVersion: flags['list-version'], segment: flags.segment, template: flags.template, type: flags['show-to'] });
+    : {
+            listVersion: flags['list-version'],
+            type: flags['show-to'],
+            who: { segmentIds: flags.segment ?? [], templates: flags.template ?? [] },
+        });

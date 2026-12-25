@@ -8,7 +8,6 @@ const WITHOUT_AUDIENCE = '"Without this audience"';
 
 const contentText = (variant: Variant): string => (variant.message_id === null ? WITHOUT_AUDIENCE : `message ${variant.message_id}`);
 
-/** What the audience serves after a stop, for the question (`will`) and for the line after it. */
 const outcomeText = (test: RetentionAbTest, winnerVariantId: null | string | undefined): string => {
     const audience = `audience "${test.audience_name}"`;
     const winner = test.variants.find(variant => variant.variant_id === winnerVariantId);
@@ -28,6 +27,9 @@ const outcomeText = (test: RetentionAbTest, winnerVariantId: null | string | und
         + 'with no Apple review.';
 };
 
+export const readTheTest = (write: string, appId: string, abTestId: string, sign = ''): string =>
+    `Do not repeat the ${write}. Read the test with \`adapty retention-messaging ab-tests get ${abTestId} --app ${appId}\`${sign}.`;
+
 export const startTestEffect = (test: RetentionAbTest): string => [
     `Start A/B test "${test.name}" (${test.ab_test_id}) on audience "${test.audience_name}". Its subscribers are split at once:`,
     ...test.variants.map(variant => `  - ${variant.weight}% ${contentText(variant)}${variant.message_id === null
@@ -42,7 +44,6 @@ export const stopTestEffect = (test: RetentionAbTest, winnerVariantId: string | 
     `Stop A/B test "${test.name}" (${test.ab_test_id}). ${outcomeText(test, winnerVariantId)} An audience that is paused now stays `
     + 'paused. The test becomes Completed. This cannot be undone.';
 
-/** Read from the answer, so a stop with no winner never reads as one with a winner. */
 export const stoppedTestLine = (test: RetentionAbTest): string =>
     `Stopped A/B test "${test.name}". ${outcomeText(test, test.winner_variant_id)}`;
 
@@ -72,7 +73,6 @@ export const renderRetentionAbTests = (list: RetentionAbTestList): string => [
     list.data.length === 0 ? 'No A/B tests.' : list.data.map(test => renderRetentionAbTest(test)).join('\n---\n'),
 ].join('\n');
 
-/** The rows name only the variant ID, so the test gives what each variant shows. */
 export const renderRetentionAbTestResults = ({ data }: RetentionAbTestResults, test: RetentionAbTest): string => {
     const rows = data.rows.map(row => [
         row.variant_id,

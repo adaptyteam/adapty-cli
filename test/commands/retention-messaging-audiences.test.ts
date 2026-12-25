@@ -56,7 +56,6 @@ const WRITES = [
 ];
 
 describe('retention-messaging audiences', () => {
-    // external: each write sends the version that the user gave and only the fields that the user named
     describe('what each write sends', () => {
         const rows: { args: string[]; body: unknown; id: string; line: string }[] = [
             { args: [...CREATE, '--everyone'], body: { ...created, segment_ids: [] }, id: 'create for everyone', line: 'POST /audiences/' },
@@ -108,7 +107,6 @@ describe('retention-messaging audiences', () => {
         });
     });
 
-    // external: an unclear input is refused before any request, and "everyone" is never a default
     describe('refused with nothing sent', () => {
         const noVersion = ['--mode', 'production'];
 
@@ -137,7 +135,6 @@ describe('retention-messaging audiences', () => {
         }
     });
 
-    // external: with nobody to answer, nothing is sent, and the question says who sees what after the change
     describe('each write asks first', () => {
         const rows: { args: string[]; id: string; not?: string; texts: string[] }[] = [
             {
@@ -204,7 +201,6 @@ describe('retention-messaging audiences', () => {
         });
     });
 
-    // external: an old version writes nothing, and the CLI never reads the list by itself to try again
     describe('a stale list version', () => {
         const conflict = refusal(409, 'audience_list_version_conflict', 'The audiences changed since they were read: reload them');
         const advice = 'Read it again with `adapty retention-messaging audiences list --app <app> --mode <mode>`';
@@ -229,7 +225,6 @@ describe('retention-messaging audiences', () => {
         });
     });
 
-    // external: a write whose answer is lost is sent once and names the read
     describe('a lost answer', () => {
         for (const { args, id } of WRITES) {
             for (const [failure, exitOf] of [['network', exitCode.network], [{ body: {}, status: 503 }, exitCode.api]] as const) {
