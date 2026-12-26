@@ -41,6 +41,8 @@ src/
     cross-ab-tests/  # list, get — crossplacement tests, read-only; implementation in src/cli/commands/cross-ab-tests
     placements/      # list (--type), get, create, update (audiences[] or deprecated --paywall-id);
                      # delete (asks first; implementation in src/cli/commands/placements/delete.ts);
+                     # hide (asks first), unhide (does not ask) — one PUT of the is_hidden flag each, list --hidden / --no-hidden;
+                     # implementation in src/cli/commands/placements/hide.ts and unhide.ts;
                      # metrics/ (list, get, values — flow and paywall placements, --type; implementation in src/cli/commands/placements/metrics)
     flows/           # list, get, create; archive (asks first), restore (does not ask) — implementation in
                      # src/cli/commands/flows/archive.ts and restore.ts; config/ (get, update — builder config with optimistic lock:

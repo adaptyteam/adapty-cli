@@ -365,7 +365,7 @@ export type {
     WrittenSetting,
 } from './stores/index.js';
 export type { PageParams, Paginated, Pagination } from './pagination.js';
-export type { PlacementsApi } from './placements.js';
+export type { Placement, PlacementsApi } from './placements.js';
 export type { SegmentsApi } from './segments.js';
 export type {
     Adjustment,

@@ -306,6 +306,11 @@ export type PlacementSummaryDTO = {
      * Optional — the paywall placements list leaves it out.
      */
     is_active?: boolean;
+    /**
+     * Hidden placements are left out of the dashboard list by default and take no new A/B test; the SDK still
+     * returns them. Written by `placements hide` and `placements unhide`, never by a create or an update.
+     */
+    is_hidden?: boolean;
     title: string;
     /** What the placement shows; null for a placement made without a type. */
     type?: 'flow' | 'onboarding' | 'paywall' | null;
@@ -317,6 +322,11 @@ export type PlacementDetailDTO = {
     id: string;
     /** Placement activation state: true = Live, false = Inactive. */
     is_active: boolean;
+    /**
+     * Hidden placements are left out of the dashboard list by default and take no new A/B test; the SDK still
+     * returns them. Written by `placements hide` and `placements unhide`, never by a create or an update.
+     */
+    is_hidden?: boolean;
     title: string;
     /** What the placement shows; null for a placement made without a type. */
     type?: 'flow' | 'onboarding' | 'paywall' | null;
