@@ -212,17 +212,26 @@ it back from the archive and does not ask: it makes nothing unavailable. `archiv
 ### Placements
 
 ```sh
-adapty placements list --app UUID [--type paywall|flow|onboarding] [--page N] [--page-size N]
+adapty placements list --app UUID [--type paywall|flow|onboarding] [--hidden|--no-hidden] [--page N] [--page-size N]
 adapty placements get --app UUID PLACEMENT_ID
 adapty placements create --app UUID [flags]
 adapty placements update --app UUID PLACEMENT_ID [flags]
 adapty placements delete --app UUID PLACEMENT_ID [--yes]
+adapty placements hide --app UUID PLACEMENT_ID [--yes]
+adapty placements unhide --app UUID PLACEMENT_ID
 ```
 
 `placements delete` deletes a placement for good, as the dashboard does. The SDK stops returning it: an app version
 that requests it by its developer ID gets an error or its fallback, and SDK answers can stay in caches for up to 20 minutes.
 Delete a placement only when no released app version requests it. The server refuses a placement with a
 cross-placement A/B test. In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given.
+
+`placements hide` hides a placement, as the dashboard does: the dashboard leaves it out of the placements list by
+default, and a new A/B test on it is refused (`placement_is_hidden`). The app still gets the placement, and its
+audiences and running A/B tests stay. It asks first, like `placements delete`. `placements unhide` shows the placement
+again and does not ask: it makes nothing unavailable. Both print the placement, with `is_hidden`.
+`placements list --hidden` lists only hidden placements, `--no-hidden` only the ones that are not hidden; with neither
+flag the list has both kinds. `placements create` and `placements update` do not change `is_hidden`.
 
 ### A/B tests
 

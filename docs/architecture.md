@@ -440,7 +440,7 @@ resolve `../../base/adapty` to its index automatically. See
 | 3 | auth — no token, expired, or authorization refused |
 | 4 | api — the server rejected a well-formed request |
 | 5 | network — no whole answer came: the server was not reached, or the connection broke before the end of the answer body (a write can have gone through) |
-| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `flows draft update`, `flows layouts delete`, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `products delete`, `products store-products upsert`, `delete`, `segments delete`, `access-levels delete`, `retention-messaging messages retry`, `resubmit`, `discard-locale`, `discard-images`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
+| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `flows draft update`, `flows layouts delete`, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `placements hide`, `products delete`, `products store-products upsert`, `delete`, `segments delete`, `access-levels delete`, `retention-messaging messages retry`, `resubmit`, `discard-locale`, `discard-images`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
 | 130 | cancelled — Ctrl+C (128 + SIGINT) |
 
 ### The `--json` contract
@@ -484,7 +484,7 @@ The pre-sdk stack (`src/lib` + the commands written against it) is still there a
 most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `asa budget-advisor`, `attribution`, `auth`, `cross-ab-tests`, `fallbacks`, `feedback`, `flows draft`, `flows duplicate`, `flows funnel`, `flows layouts`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
 `paywalls metrics`, `placements metrics`, `product-groups`, `product-offers`, `product-prices`, `products create|get|update|push|store-products`, `refund-saver`,
 `skills`, `stores`, `virtual-currencies`, and the archive, restore and delete commands: `flows archive|restore`,
-`paywalls archive|restore`, `placements delete`, `products delete`, `segments delete` and `access-levels delete`.
+`paywalls archive|restore`, `placements delete|hide|unhide`, `products delete`, `segments delete` and `access-levels delete`.
 
 oclif discovers commands only under `src/commands`, so a migrated command keeps a one-line file
 there re-exporting the real class from `src/cli/commands`.

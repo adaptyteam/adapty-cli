@@ -214,13 +214,17 @@ An item without `hypothesis_id` gets a new one, printed to stderr before the req
 
 | Command                           | Required flags                                    |
 |----------------------------------|--------------------------------------------------|
-| `placements list`                 | `--app`; optional `--type paywall\|flow\|onboarding` (only placements of that type) |
+| `placements list`                 | `--app`; optional `--type paywall\|flow\|onboarding` (only placements of that type), `--hidden` (only hidden placements) or `--no-hidden` (only the ones that are not hidden) |
 | `placements get <placement_id>`   | `--app`                                           |
 | `placements create`               | `--app`, `--title`, `--developer-id`, exactly one of `--audiences` or `--paywall-id` (deprecated) |
 | `placements update <placement_id>` | `--app`, `--title`, `--developer-id`, exactly one of `--audiences` or `--paywall-id` (deprecated) |
 | `placements delete <placement_id>` | `--app`; `--yes`                                  |
+| `placements hide <placement_id>`  | `--app`; `--yes`                                  |
+| `placements unhide <placement_id>` | `--app`                                          |
 
 **Delete.** `placements delete` deletes a placement for good and prints its id (`--json`: `{"id": "<placement_id>", "deleted": true}`). The SDK stops returning it: an app version that requests it by its developer ID gets an error or its fallback, and SDK answers can stay in caches for up to 20 minutes. Delete a placement only after the person says that no released app version requests it. The server refuses a placement with a cross-placement A/B test. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`.
+
+**Hide and unhide.** `placements hide` hides a placement and prints it (`is_hidden: true`). The dashboard leaves a hidden placement out of the placements list by default, and a new A/B test on it is refused with `placement_is_hidden`. The app still gets the placement from the SDK, and its audiences and running A/B tests stay. It asks first, like `placements delete`: exit 6 (`confirm_required`) with `--json`, a pipe or no terminal unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `placements unhide` shows the placement again (`is_hidden: false`) and does not ask: it makes nothing unavailable. When `ab-tests start` answers `placement_is_hidden`, ask the person, then run `placements unhide` and start the test again. The same value again changes nothing. `placements list` and `placements get` show `is_hidden`; `placements list` has both kinds unless `--hidden` or `--no-hidden` is given. `placements create` and `placements update` do not change `is_hidden`.
 
 **`--audiences` JSON shape** — array of entries, each with an explicit `content_type`:
 - Paywall: `{content_type: "paywall", segment_ids: string[], paywall_id: string, priority: number}`

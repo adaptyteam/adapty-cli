@@ -7,8 +7,8 @@ import type { FilterValues, MetricsInput, MetricsTree, PaywallMetricsTree, Place
 import type { Http } from '../core/http/index.js';
 
 /**
- * The placements of an app. Only the metrics of flow and paywall placements and the delete are here: the other
- * placement operations still live in the old stack and move here when the topic is ported.
+ * The placements of an app. Only the metrics of flow and paywall placements, the delete and the visibility write
+ * are here: the other placement operations still live in the old stack and move here when the topic is ported.
  *
  * Metrics are reads, though `get` is a POST: the body only describes the question. Like the other
  * analytics queries (`attribution report`) it is never retried: it is heavy, and a 429 (the routes
@@ -18,6 +18,18 @@ import type { Http } from '../core/http/index.js';
  * The routes take the placement `type` as a query value and refuse one that does not match the
  * stored type; which types exist is the server's knowledge.
  */
+/** A placement as the visibility write answers: the object of `placements get`. */
+export type Placement = {
+    audiences?: unknown[];
+    developer_id: string;
+    id: string;
+    is_active: boolean;
+    /** Hidden: left out of the dashboard list by default, no new A/B test; the SDK still returns it. */
+    is_hidden: boolean;
+    title: string;
+    type?: null | string;
+};
+
 export const placements = (http: Http) => ({
     delete: (appId: string, placementId: string) => http.delete<Deletion>(`/apps/${appId}/placements/${placementId}`),
 
@@ -45,6 +57,13 @@ export const placements = (http: Http) => ({
         values: (appId: string, placementId: string, type: string) =>
             http.get<FilterValues>(`/apps/${appId}/placements/${placementId}/metrics/values`, { query: { type } }),
     },
+
+    /**
+     * Hides a placement or shows it again. Only the flag is written: the audiences and the A/B tests stay, and the
+     * SDK keeps returning a hidden placement. The same value again changes nothing, so the PUT is safe to repeat.
+     */
+    setVisibility: (appId: string, placementId: string, isHidden: boolean) =>
+        http.put<Placement>(`/apps/${appId}/placements/${placementId}/visibility`, { is_hidden: isHidden }),
 });
 
 export type PlacementsApi = ReturnType<typeof placements>;

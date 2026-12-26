@@ -26,3 +26,25 @@ describe('adapty.placements.metrics', () => {
         expect(calls).to.have.length(0);
     });
 });
+
+describe('adapty.placements.setVisibility', () => {
+    const PLACEMENT = { developer_id: 'default', id: 'placement-1', is_active: true, is_hidden: true, title: 'Default' };
+
+    it('writes only the flag with one PUT to the visibility route and returns the placement', async () => {
+        const scripted = createScriptedFetch([{ body: PLACEMENT }, { body: { ...PLACEMENT, is_hidden: false } }]);
+        const adapty = createAdapty({ baseUrl: BASE, clock: createFakeClock(), fetch: scripted.fetch, token: 't' });
+
+        const hidden = await adapty.placements.setVisibility(APP, 'placement-1', true);
+        const shown = await adapty.placements.setVisibility(APP, 'placement-1', false);
+
+        expect(hidden).to.deep.equal(PLACEMENT);
+        expect(shown.is_hidden).to.equal(false);
+
+        expect(scripted.calls.map(call => `${call.method} ${call.url}`)).to.deep.equal([
+            `PUT ${BASE}/apps/${APP}/placements/placement-1/visibility/`,
+            `PUT ${BASE}/apps/${APP}/placements/placement-1/visibility/`,
+        ]);
+
+        expect(scripted.calls.map(call => call.body)).to.deep.equal(['{"is_hidden":true}', '{"is_hidden":false}']);
+    });
+});
