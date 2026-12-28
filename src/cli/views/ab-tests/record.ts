@@ -46,8 +46,13 @@ const summaryTail = (test: AbTestSummary): string[] => [
     `Stopped At: ${test.stopped_at ?? NONE}`,
 ];
 
+/** The star of the user. No line when the server does not say. */
+export const favoriteLines = (isFavorite: boolean | undefined): string[] =>
+    (isFavorite === undefined ? [] : [`Favorite: ${isFavorite ? 'yes' : 'no'}`]);
+
 /** One block of a list: the summary, nothing more. */
-export const renderAbTestSummary = (test: AbTestSummary): string => [...summaryHead(test), ...summaryTail(test)].join('\n');
+export const renderAbTestSummary = (test: AbTestSummary): string =>
+    [...summaryHead(test), ...summaryTail(test), ...favoriteLines(test.is_favorite)].join('\n');
 
 /** The test and its arms; the goal follows the title, the priority and the arms come last. */
 export const renderAbTest = (test: AbTestDetail): string => {

@@ -9,6 +9,7 @@ import { auth } from './auth/index.js';
 import { crossAbTests } from './cross-ab-tests/index.js';
 import { developerErrorParser } from './errors.js';
 import { fallbacks } from './fallbacks.js';
+import { favorites } from './favorites.js';
 import { feedback } from './feedback/index.js';
 import { flows } from './flows.js';
 import { fonts } from './fonts/index.js';
@@ -34,6 +35,7 @@ import type { AppsApi } from './apps/index.js';
 import type { AuthApi } from './auth/index.js';
 import type { CrossAbTestsApi } from './cross-ab-tests/index.js';
 import type { FallbacksApi } from './fallbacks.js';
+import type { FavoritesApi } from './favorites.js';
 import type { FeedbackApi } from './feedback/index.js';
 import type { FlowsApi } from './flows.js';
 import type { FontsApi } from './fonts/index.js';
@@ -74,6 +76,7 @@ export { decideSave, isFailed, isPending, isSynced, storePrices, storesWritten }
 export { productPeriods, productStores } from './products/index.js';
 export { appStorePreferences, customPreferences, playStorePreferences, refundStores } from './refund-saver/index.js';
 export { developerErrorParser } from './errors.js';
+export { favoriteQuery, favoriteTypes } from './favorites.js';
 export { sentiments } from './feedback/index.js';
 export { predictReasons, probabilityReasons, pValueReasons, validateMetricsInput } from './metrics.js';
 export { NO_ANSWER, toFactFilters } from './flow-funnel.js';
@@ -160,6 +163,7 @@ export type {
 } from './cross-ab-tests/index.js';
 export type { Deletion } from './deletion.js';
 export type { FallbackInput, FallbackPlatform, FallbacksApi } from './fallbacks.js';
+export type { Favorites, FavoritesApi, FavoriteType } from './favorites.js';
 export type { FeedbackApi, SendFeedbackInput, Sentiment } from './feedback/index.js';
 export type {
     AnswerOptionReport,
@@ -417,6 +421,7 @@ export type Adapty = {
     auth: AuthApi;
     crossAbTests: CrossAbTestsApi;
     fallbacks: FallbacksApi;
+    favorites: FavoritesApi;
     feedback: FeedbackApi;
     flows: FlowsApi;
     fonts: FontsApi;
@@ -484,6 +489,7 @@ export const createAdapty = (options: AdaptyOptions = {}): Adapty => {
         auth: auth(http),
         crossAbTests: crossAbTests(http),
         fallbacks: fallbacks(http),
+        favorites: favorites(http),
         feedback: feedback(http),
         flows: flows(http, options.clock ?? systemClock),
         fonts: fonts(http),

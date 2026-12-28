@@ -1,3 +1,4 @@
+import { favoriteQuery } from './favorites.js';
 import { pageQuery } from './pagination.js';
 
 import type { AbTestState, AbTestType } from './ab-tests/index.js';
@@ -5,6 +6,7 @@ import type { PageParams } from './pagination.js';
 import type { QueryParams } from '../core/http/index.js';
 
 export type ListAbTestsParams = PageParams & {
+    favoritesOnly?: boolean | undefined;
     /** One or more placements: the server takes the ids comma separated and matches any of them. */
     placementIds?: readonly string[] | undefined;
     search?: string | undefined;
@@ -26,6 +28,7 @@ const joined = (ids: readonly string[] | undefined): string | undefined =>
  */
 export const abTestListQuery = (params: ListAbTestsParams | undefined): QueryParams => ({
     ...pageQuery(params),
+    ...favoriteQuery(params?.favoritesOnly),
     'filter[placement_id]': joined(params?.placementIds),
     'filter[search]': params?.search,
     'filter[segment_id]': joined(params?.segmentIds),

@@ -1,4 +1,4 @@
-import { audienceText, NONE, placementText, renderBlocks } from '../ab-tests/record.js';
+import { audienceText, favoriteLines, NONE, placementText, renderBlocks } from '../ab-tests/record.js';
 
 import type {
     CrossAbTestDetail,
@@ -46,6 +46,7 @@ const renderSummary = (test: CrossAbTestSummary): string => [
     ...head(test),
     ...body(test),
     `Variants: ${test.variants.map(variant => `${variant.title} ${String(variant.weight)}`).join(', ')}`,
+    ...favoriteLines(test.is_favorite),
 ].join('\n');
 
 export const renderCrossAbTestPage = (page: Paginated<CrossAbTestSummary>): string => renderBlocks(page, renderSummary);

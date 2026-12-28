@@ -79,6 +79,8 @@ src/
     migrations/      # create, list, use, current, unuse, status (--wait), steps, show, run, close — a thin client of the
                      # Wizard Service: the flow lives on the server, every answer is one envelope.
                      # Implementation in src/cli/commands/migrations
+    favorites/       # list, add, remove — the personal marks of the token owner, --favorites on the list commands filters
+                     # by them. Implementation in src/cli/commands/favorites, the resource in src/sdk/adapty/favorites.ts
     fallbacks/       # get. Implementation in src/cli/commands/fallbacks
     refund-saver/    # get, on, off, update, readiness, requests, metrics, profile (get, update).
                      # Implementation in src/cli/commands/refund-saver
