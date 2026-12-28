@@ -9,6 +9,8 @@ import type { Http } from '../core/http/index.js';
 /** A paywall as the developer API gives it; the answer has more fields, and they pass through as they are. */
 export type Paywall = {
     id: string;
+    /** One label or null, stored in lowercase. */
+    label?: null | string;
     title: string;
 };
 

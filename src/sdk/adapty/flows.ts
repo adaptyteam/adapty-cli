@@ -19,6 +19,8 @@ import type { Http } from '../core/http/index.js';
 /** A flow as the developer API gives it. */
 export type Flow = {
     id: string;
+    /** One label or null; a copy keeps the label of its source. */
+    label?: null | string;
     name: string;
     /** Null when the flow was never published. */
     published_flow_version_id?: null | string;

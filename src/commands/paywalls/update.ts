@@ -2,7 +2,13 @@ import { Args, Command, Flags } from '@oclif/core';
 
 import { appIdFlag } from '../../cli/input/app.js';
 import { readBodyFile } from '../../cli/input/json.js';
-import { paywallFieldFlags, paywallFieldsFromFlags, PRODUCT_ID_DEPRECATION, requirePaywallFields } from '../../cli/input/paywall.js';
+import {
+    isLabelOnly,
+    paywallFieldFlags,
+    paywallFieldsFromFlags,
+    PRODUCT_ID_DEPRECATION,
+    requirePaywallFields,
+} from '../../cli/input/paywall.js';
 import { createAuthenticatedClient } from '../../lib/client-from-config.js';
 import { isValidUuid } from '../../lib/flags.js';
 import { printResponse } from '../../lib/output.js';
@@ -19,6 +25,8 @@ export default class PaywallsUpdate extends Command {
     static override summary = 'Replace a paywall: every field is required, and a field that is not sent is refused, not reset.';
     static override description = [
         'Send the body of `paywalls get --json` with --file, or give one flag for each field.',
+        '--label is the one field that is not required: without it the label stays, and null removes it.',
+        'With only --label, only the label changes.',
         '',
         'Each paywall has a read-only `kind`: `custom` when it uses no legacy Paywall Builder, `legacy_builder` when it is set to use one.',
         '`kind` follows the builder setting, not a saved layout, and names no builder version.',
@@ -32,6 +40,7 @@ export default class PaywallsUpdate extends Command {
     static override examples = [
         '<%= config.bin %> paywalls get --app UUID 550e8400-... --json > paywall.json',
         '<%= config.bin %> paywalls update --app UUID 550e8400-... --file paywall.json',
+        '<%= config.bin %> paywalls update --app UUID 550e8400-... --label spring.promo',
         '<%= config.bin %> paywalls update --app UUID 550e8400-... --title "Default Paywall" '
         + '--products \'[{"product_id":"UUID1"}]\' --remote-configs \'[{"locale":"en","data":"{}"}]\' --use-paywall-builder-v4 --screenshot-id null '
         + '--builder-screenshot-id null --web-purchase-url null',
@@ -60,17 +69,23 @@ export default class PaywallsUpdate extends Command {
         }
 
         let body: Record<string, unknown>;
+        let path = `/apps/${flags.app}/paywalls/${args.paywall_id}/`;
 
         if (flags.file === undefined) {
             body = paywallFieldsFromFlags(flags);
-            requirePaywallFields(body);
+
+            if (isLabelOnly(body)) {
+                path += 'label/';
+            } else {
+                requirePaywallFields(body);
+            }
         } else {
             body = await readBodyFile(flags.file);
         }
 
         const client = await createAuthenticatedClient(this.config);
 
-        const result = await client.put<PaywallDTO>(`/apps/${flags.app}/paywalls/${args.paywall_id}`, body);
+        const result = await client.put<PaywallDTO>(path, body);
 
         this.log('Paywall updated!');
         printResponse(result, this.log.bind(this));

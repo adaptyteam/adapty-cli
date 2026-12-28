@@ -3,6 +3,7 @@ import { Flags } from '@oclif/core';
 import { usageError } from '../errors.js';
 
 import { parseJson } from './json.js';
+import { labelWriteFlag } from './label.js';
 
 /** `null` is the literal that clears a nullable field; anything else goes to `parse`. */
 const nullable = <T>(parse: (input: string) => Promise<T>) => (input: string): Promise<null | T> => (input === 'null'
@@ -18,6 +19,7 @@ export const PRODUCT_ID_DEPRECATION = 'The --product-id flag is deprecated: it s
 
 /** The paywall fields after `title`; `create` takes them as optional, `update` as required. */
 export const paywallFieldFlags = {
+    ...labelWriteFlag,
     'builder-screenshot-id': Flags.custom<null | number>({
         description: 'Image ID of the builder screenshot, or null for none',
         parse: nullable(imageId),
@@ -53,6 +55,7 @@ export const paywallFieldFlags = {
 
 type PaywallFlags = {
     'builder-screenshot-id'?: null | number | undefined;
+    'label'?: null | string | undefined;
     'product-id'?: string[] | undefined;
     'products'?: string | undefined;
     'remote-configs'?: string | undefined;
@@ -66,6 +69,7 @@ type PaywallFlags = {
 export const paywallFieldsFromFlags = (flags: PaywallFlags): Record<string, unknown> => {
     const fields: Record<string, unknown> = {
         builder_screenshot_id: flags['builder-screenshot-id'],
+        label: flags.label,
         products: flags.products === undefined
             ? flags['product-id']?.map(id => ({ product_id: id }))
             : parseJson(flags.products, '--products'),
@@ -97,14 +101,22 @@ export const requireProducts = (fields: Record<string, unknown>): void => {
     }
 };
 
-/** Every missing flag in one exit-2 error; nothing is sent. */
+/** `update` with `--label` and no other field flag changes only the label, through its own route. */
+export const isLabelOnly = (fields: Record<string, unknown>): boolean => {
+    const keys = Object.keys(fields);
+
+    return keys.length === 1 && keys[0] === 'label';
+};
+
+/** Every missing flag in one exit-2 error; nothing is sent. `label` is not required: without it the label stays. */
 export const requirePaywallFields = (fields: Record<string, unknown>): void => {
     const missing = REQUIRED_FIELDS.filter(([key]) => !(key in fields)).map(([, flag]) => flag);
 
     if (missing.length > 0) {
         throw usageError(
             `Missing flags: ${missing.join(', ')}. Give every field (null is valid for --screenshot-id, `
-            + '--builder-screenshot-id and --web-purchase-url), or send the whole body with --file PATH|-.',
+            + '--builder-screenshot-id and --web-purchase-url), or send the whole body with --file PATH|-.'
+            + ('label' in fields ? ' To change only the label, give --label and no other field flag.' : ''),
         );
     }
 };

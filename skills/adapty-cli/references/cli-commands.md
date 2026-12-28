@@ -84,15 +84,17 @@ An introductory offer (`offer_type` `introductory`, App Store only) has no `stor
 
 | Command                              | Required flags                  |
 |-------------------------------------|---------------------------------|
-| `paywalls list`                      | `--app`; optional `--kind custom\|legacy_builder` (only paywalls of that kind) |
+| `paywalls list`                      | `--app`; optional `--kind custom\|legacy_builder` (only paywalls of that kind), `--label <label>` (only paywalls with that label) |
 | `paywalls get <paywall_id>`          | `--app`                         |
-| `paywalls create`                    | `--app`, `--title`, exactly one of `--products` (JSON list `[{"product_id": ...}]`, with optional `offer_id`, `fallback_offer_id`, `billing_plan_id`) and the deprecated `--product-id` (repeatable; no offer, no billing plan); optional `--remote-configs`, `--use-paywall-builder-v4`, `--screenshot-id`, `--builder-screenshot-id`, `--web-purchase-url` (`null` clears) |
-| `paywalls update <paywall_id>`       | `--app`, then either `--file <path\|->` (the body of `paywalls get --json`) or every field flag: `--title`, `--products` (or the deprecated `--product-id`), `--remote-configs`, `--use-paywall-builder-v4`/`--no-use-paywall-builder-v4`, `--screenshot-id`, `--builder-screenshot-id`, `--web-purchase-url`. A missing field is refused (exit 2), never reset; `--file` and a field flag cannot be mixed; a write replaces the whole remote config list |
+| `paywalls create`                    | `--app`, `--title`, exactly one of `--products` (JSON list `[{"product_id": ...}]`, with optional `offer_id`, `fallback_offer_id`, `billing_plan_id`) and the deprecated `--product-id` (repeatable; no offer, no billing plan); optional `--remote-configs`, `--use-paywall-builder-v4`, `--screenshot-id`, `--builder-screenshot-id`, `--web-purchase-url`, `--label` (`null` clears) |
+| `paywalls update <paywall_id>`       | `--app`, then either `--file <path\|->` (the body of `paywalls get --json`) or every field flag: `--title`, `--products` (or the deprecated `--product-id`), `--remote-configs`, `--use-paywall-builder-v4`/`--no-use-paywall-builder-v4`, `--screenshot-id`, `--builder-screenshot-id`, `--web-purchase-url`. A missing field is refused (exit 2), never reset; `--label` is not required (without it the label stays; `null` removes it), and `--label` alone changes only the label; `--file` and a field flag cannot be mixed; a write replaces the whole remote config list |
 | `paywalls placements <paywall_id>`   | `--app` — lists placements that currently use this paywall (slim summary; no `audiences`) |
 | `paywalls archive <paywall_id>`      | `--app`; `--yes`                |
 | `paywalls restore <paywall_id>`      | `--app`; no `--yes`: it does not ask |
 
 **`paywalls list` and `paywalls get` show the read-only `kind`**: `custom` when the paywall uses no legacy Paywall Builder, `legacy_builder` when it is set to use one. `kind` follows the builder setting, not a saved layout, and names no builder version. The server checks the `--kind` value and answers a wrong one with the valid ones. `update --file` sends `kind` as it is in the file and the server ignores it; an update sets the older builder flag to false, so a paywall with only the older builder flag shows `kind: custom` after it. Use `paywalls placements` for the placements that use a paywall now, and `paywalls metrics get` for its traffic in a period.
+
+**Labels.** A flow or a paywall has one label or none (`label` in `list`, `get` and each write answer; `null` when it has none). A label groups copies of one item, for example the variants of an A/B test or the copies for different audiences. It has only Latin letters, digits, `.`, `-` and `_`, with no spaces; the server checks the length and stores it in lowercase (`AB-Test` becomes `ab-test`). Flows and paywalls have separate labels in each app. `list --label <label>` gives only the items with that label, in any case; it combines with `--kind` and finds archived items too. `create --label` sets it. On `update`, `--label <label>` sets it, `--label null` removes it, and an update without `--label` keeps it. `flows update` takes `--name`, `--label` or both; `paywalls update` with only `--label` changes only the label, and with other field flags it needs every field as before. `flows duplicate`, with or without `--to-app`, keeps the label of the source. There is no command that lists the labels: read them in `list`. The CLI sends a label as given: a write with a bad label gets the server error that says why, and a list with a bad label finds nothing, because no item has such a label. An empty `--label` on a list is refused (exit 2) before any request.
 
 **Archive and restore.** `paywalls archive` moves a paywall to the archive and prints its id (`--json`: `{"id": "<paywall_id>", "deleted": true}`). The server refuses a paywall that a live placement, a live, draft or completed A/B test or an active flow uses: the error has the server message, and with `--json` it has the A/B tests and placements that use the paywall in `error.data` (`ab_tests`, `placements`). An A/B test entry has `ab_test_id`, `title` and `state`; a placement entry has its ids under `placement` (`placement.placement_id`, `placement.developer_id`). Remove the uses, then ask again. It asks first, like the one-way A/B test actions: in a terminal `Apply? [y/N]`; with `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`. `paywalls restore` brings the paywall back and does not ask: it makes nothing unavailable. A paywall of an active flow is refused both ways.
 
@@ -538,6 +540,22 @@ adapty flows layouts delete FLOW_UUID LAYOUT_UUID --app APP_UUID --yes
   single config first with `flows config update`), `flow_config_conflict` (409), `flow_publishing`, `flow_archived`,
   `flow_not_found`. A layout id that the draft does
   not have (`layouts delete`, `--copy-of`) and a wrong flag are refused with exit 2 before the write.
+
+## Flows
+
+| Command | Required flags |
+|---|---|
+| `flows list` | `--app`; optional `--label <label>` (only flows with that label) |
+| `flows get <flow_id>` | `--app` |
+| `flows create` | `--app`, `--name`; optional `--label` |
+| `flows update <flow_id>` | `--app`, and `--name`, `--label` or both (`--label null` removes the label; a flag that is not given keeps its value) |
+
+```bash
+adapty flows list --app APP_UUID --label spring.promo --json
+adapty flows update FLOW_UUID --app APP_UUID --label spring.promo
+```
+
+The labels of flows work as the labels of paywalls (see **Labels** in [Paywalls](#paywalls)).
 
 ## Flow archive
 

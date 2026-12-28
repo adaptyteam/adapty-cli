@@ -94,6 +94,8 @@ export type PaywallKind = 'custom' | 'legacy_builder';
 export type PaywallSummaryDTO = {
     id: string;
     readonly kind: PaywallKind;
+    /** One label or null. */
+    label?: null | string;
     products: PaywallProductDTO[];
     title: string;
 };
@@ -108,6 +110,8 @@ export type PaywallDTO = {
     builder_screenshot_id: null | number;
     id: string;
     readonly kind: PaywallKind;
+    /** One label or null, stored in lowercase. */
+    label?: null | string;
     products: PaywallProductDTO[];
     remote_configs: PaywallRemoteConfigDTO[];
     screenshot_id: null | number;
@@ -130,6 +134,8 @@ export type FlowStatus = string;
 
 export type FlowDTO = {
     id: string;
+    /** One label or null, stored in lowercase. */
+    label?: null | string;
     name: string;
     /** The live version; null when the flow was never published. */
     published_flow_version_id?: null | string;
@@ -160,7 +166,9 @@ export type FlowConfigDTO = {
     updated_at: number;
 };
 
+/** `label`: a key that is not sent keeps the stored label, and null removes it. */
 export type FlowWriteRequestDTO = {
+    label?: null | string;
     name: string;
 };
 
