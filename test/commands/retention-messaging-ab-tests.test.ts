@@ -133,6 +133,13 @@ describe('retention-messaging ab-tests', () => {
                 not: 'The winner is',
                 texts: [`There is NO winner: audience "Trials" keeps the first variant, message ${MESSAGE}`],
             },
+            {
+                answer: live,
+                args: ['ab-tests', 'stop', TEST, '--winner', PROMO],
+                id: 'stop with a winner that is not in the test',
+                not: 'NO winner',
+                texts: [`The winner is variant ${PROMO}. An audience`],
+            },
         ];
 
         for (const row of rows) {
@@ -189,24 +196,15 @@ describe('retention-messaging ab-tests', () => {
         }
     });
 
-    describe('a stop that cannot be', () => {
-        const rows = [
-            { answer: live, code: 'retention_ab_test_winner_invalid', id: 'a message ID as the winner', text: `not its message ID): ${FIRST}, ${SECOND}, ${WITHOUT}`, winner: PROMO },
-            { answer: answerOf(), code: 'retention_ab_test_not_live', id: 'a Draft', text: 'this one is draft', winner: SECOND },
-        ];
+    it('a stop that cannot be is refused by the server', async () => {
+        const text = 'Only a Live test can be stopped';
+        const args = ['ab-tests', 'stop', TEST, '--winner', SECOND, '--yes', '--json'];
+        const { exit, lines, stdout } = await runRetention(args, { answers: [answerOf(), refusal(409, 'retention_ab_test_not_live', text)] });
+        const { error } = JSON.parse(stdout) as { error: { code: string; message: string } };
 
-        for (const { answer, code, id, text, winner } of rows) {
-            it(id, async () => {
-                const args = ['ab-tests', 'stop', TEST, '--winner', winner, '--yes', '--json'];
-                const { exit, lines, stdout } = await runRetention(args, { answers: [answer] });
-                const { error } = JSON.parse(stdout) as { error: { code: string; message: string } };
-
-                expect(exit, 'exit').to.equal(exitCode.api);
-                expect(lines).to.deep.equal([`GET /ab-tests/${TEST}/`]);
-                expect(error.code).to.equal(code);
-                expect(error.message).to.contain(text);
-            });
-        }
+        expect(exit, 'exit').to.equal(exitCode.api);
+        expect(lines).to.deep.equal([`GET /ab-tests/${TEST}/`, `POST /ab-tests/${TEST}/stop/`]);
+        expect([error.code, error.message]).to.deep.equal(['retention_ab_test_not_live', text]);
     });
 
     it('a refusal of the server reaches the user with its text', async () => {

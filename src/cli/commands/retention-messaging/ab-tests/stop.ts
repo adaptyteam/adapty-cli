@@ -1,4 +1,3 @@
-import { ApiError } from '../../../../sdk/core/errors.js';
 import { RetentionWriteCommand } from '../../../base/adapty/index.js';
 import { appIdFlag } from '../../../input/app.js';
 import { yesFlag } from '../../../input/confirm.js';
@@ -6,27 +5,7 @@ import { retentionAbTestIdArg, winnerFlags } from '../../../input/retention-ab-t
 import { readTheTest, renderRetentionAbTest, stoppedTestLine, stopTestEffect } from '../../../views/retention-ab-tests.js';
 import { AB_TEST_WRITE_RULE } from '../../../views/retention-messaging.js';
 
-import type { RetentionAbTest, RetentionAbTestAnswer } from '../../../../sdk/adapty/retention-messaging/index.js';
-
-const refusal = (code: string, status: number, field: string, message: string): ApiError => new ApiError({
-    code,
-    details: { errors: { [field]: [message] } },
-    message,
-    status,
-});
-
-const assertCanStop = (test: RetentionAbTest, winnerVariantId: string | undefined): void => {
-    if (test.status !== 'live') {
-        throw refusal('retention_ab_test_not_live', 409, 'non_field_errors', `Only a Live test can be stopped: this one is ${test.status}`);
-    }
-
-    const variantIds = test.variants.map(variant => variant.variant_id);
-
-    if (winnerVariantId !== undefined && !variantIds.includes(winnerVariantId)) {
-        throw refusal('retention_ab_test_winner_invalid', 400, 'winner_variant_id', 'The winner is a variant of this test, by its variant '
-            + `ID (not its message ID): ${variantIds.join(', ')}`);
-    }
-};
+import type { RetentionAbTestAnswer } from '../../../../sdk/adapty/retention-messaging/index.js';
 
 export default class RetentionMessagingAbTestsStop extends RetentionWriteCommand {
     static override summary = 'Stop a Live A/B test of a retention audience, with a winner or with none';
@@ -53,8 +32,6 @@ export default class RetentionMessagingAbTestsStop extends RetentionWriteCommand
         const { args, flags } = await this.parse(RetentionMessagingAbTestsStop);
         const { abTests } = this.adapty.retentionMessaging;
         const { data: test } = await abTests.get(flags.app, args.ab_test_id);
-
-        assertCanStop(test, flags.winner);
 
         return this.writeOnce({
             ask: { effect: stopTestEffect(test, flags.winner), yes: flags.yes },

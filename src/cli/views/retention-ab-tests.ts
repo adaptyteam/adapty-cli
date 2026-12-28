@@ -10,12 +10,17 @@ const contentText = (variant: Variant): string => (variant.message_id === null ?
 
 const outcomeText = (test: RetentionAbTest, winnerVariantId: null | string | undefined): string => {
     const audience = `audience "${test.audience_name}"`;
-    const winner = test.variants.find(variant => variant.variant_id === winnerVariantId);
 
-    if (winner === undefined) {
+    if (winnerVariantId === null || winnerVariantId === undefined) {
         const [first] = test.variants;
 
         return `There is NO winner: ${audience} keeps the first variant${first === undefined ? '' : `, ${contentText(first)}`}, as its only message.`;
+    }
+
+    const winner = test.variants.find(variant => variant.variant_id === winnerVariantId);
+
+    if (winner === undefined) {
+        return `The winner is variant ${winnerVariantId}.`;
     }
 
     if (winner.message_id === null) {
