@@ -189,3 +189,41 @@ export const promoBody = (overrides: Record<string, unknown> = {}): Record<strin
     title: 'Title',
     ...overrides,
 });
+
+export const runRetention = async (
+    args: readonly string[],
+    { answers = [], typed }: { answers?: readonly Answer[]; typed?: string } = {},
+) => {
+    process.env.ADAPTY_TOKEN = 'test-token';
+    process.exitCode = undefined;
+
+    const stub = serve(answers);
+    const restoreStreams = useStreams(typed === undefined ? { terminal: false } : { terminal: true, typed });
+
+    try {
+        const { error, stderr, stdout } = await runCli(['retention-messaging', ...args, '--app', APP]);
+        const requests = sent(stub);
+
+        return {
+            exit: error?.oclif?.exit ?? process.exitCode,
+            lines: requests.map(({ method, path }) => `${method} ${path.replace(BASE, '')}`),
+            message: error?.message ?? '',
+            requests,
+            stderr,
+            stdout,
+        };
+    } finally {
+        restoreStreams();
+        stub.restore();
+        process.exitCode = undefined;
+        delete process.env.ADAPTY_TOKEN;
+    }
+};
+
+export const jsonBody = (request: Sent | undefined): unknown =>
+    (request?.body === undefined ? undefined : JSON.parse(request.body as string));
+
+export const refusal = (status: number, code: string, text: string, field = 'non_field_errors'): Answer => ({
+    body: { error_code: code, errors: { [field]: [text] }, status_code: status },
+    status,
+});
