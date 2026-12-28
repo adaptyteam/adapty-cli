@@ -210,6 +210,17 @@ describe('virtual-currencies writes', () => {
         }
     });
 
+    // The server owns the value lists and the CLI checks none of them, so the help is where a caller learns them.
+    it('the help of mappings upsert names each value of a rule', async () => {
+        const { stdout } = await runCli(['virtual-currencies', 'mappings', 'upsert', '--help']);
+        const help = stdout.replaceAll(/\s+/g, ' ');
+
+        for (const value of ['purchase', 'purchase_or_renewal', 'free_period_start', 'schedule', '`day`, `week` or `month`',
+            'never', '"duration"', '"P30D"', '"period_end"', '"intervals", "value": 4']) {
+            expect(help).to.contain(value);
+        }
+    });
+
     // external: the mapping file is sent as given, and a file of the wrong form is exit 2 before any request
     describe('the mapping file of an upsert', () => {
         const rows: { content: unknown; id: string; sent: boolean }[] = [

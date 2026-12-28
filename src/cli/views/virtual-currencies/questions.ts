@@ -28,7 +28,11 @@ const AFTER_A_LOST_ANSWER = 'After a network error or a 5xx, read the currency b
 export const MAPPING_HELP = 'A mapping is the coins that a product gives: on each purchase of a one-time product, on '
     + 'each period of a subscription. An item with `rules` sets them as grant rules instead (`purchase`, '
     + '`purchase_or_renewal`, `free_period_start` or `schedule` with `credit_schedule`, each with an optional `expires`), '
-    + 'the full list of the mapping: a rule with no `id` is new and a stored rule left out is deleted; a write of the old fields to a mapping whose rules they cannot hold fails with 409 mapping_rules_not_expressible.';
+    + 'the full list of the mapping: a rule with no `id` is new and a stored rule left out is deleted; a write of the old fields to a mapping whose rules they cannot hold fails with 409 mapping_rules_not_expressible.\n\n'
+    + 'The `interval` of `credit_schedule` is `day`, `week` or `month`. Leave `expires` out for never, or give the type '
+    + 'of the trigger: `purchase` {"type": "duration", "value": "P30D"} (ISO 8601: days, weeks, months or years); '
+    + '`purchase_or_renewal` and `free_period_start` {"type": "period_end"}; `schedule` (inside `credit_schedule`) '
+    + '{"type": "intervals", "value": 4} (a whole number, 1 or more).';
 
 /** A value of a mapping item as a person reads it: null is none, anything that is not a word is its JSON. */
 const text = (value: unknown): string => {
