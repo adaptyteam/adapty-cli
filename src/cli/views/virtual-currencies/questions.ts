@@ -1,3 +1,5 @@
+import { profileText } from '../profiles/questions.js';
+
 import { creditOf } from './currencies.js';
 
 import type {
@@ -108,11 +110,6 @@ export const createQuestion = (code: string, items: readonly MappingItem[]): str
     return `Create the virtual currency ${code}. A currency cannot be deleted and its code cannot change; an app has a `
         + `limited number of currencies.\n${mapped}`;
 };
-
-/** The profile of a write, as the caller named it. */
-const profileText = (address: ProfileAddress): string => (address.profile === undefined
-    ? `the profile with the customer user ID ${String(address.customerUserId)}`
-    : `the profile ${address.profile}`);
 
 /** The question of an adjustment: the profile, the change of its coins and the fields that the ledger row keeps. */
 export const adjustmentQuestion = (address: ProfileAddress, input: AdjustmentInput): string => {

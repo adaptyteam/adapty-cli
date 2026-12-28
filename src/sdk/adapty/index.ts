@@ -321,7 +321,10 @@ export type {
     ListProfilesOptions,
     ProfileAccessLevel,
     ProfileAccessLevels,
+    ProfileAccessLevelsAnswer,
     ProfileAnswer,
+    ProfileAttributeAnswer,
+    ProfileAttributeInput,
     ProfileAttribution,
     ProfileCustomAttribute,
     ProfileDetail,
@@ -333,6 +336,7 @@ export type {
     ProfileSubscription,
     ProfileSubscriptionCommitment,
     SearchProfilesOptions,
+    SetProfileAccessLevelInput,
 } from './profiles/index.js';
 export type {
     RefundMetrics,
