@@ -919,6 +919,8 @@ adapty retention-messaging setup-status --app UUID
 adapty retention-messaging realtime-url get --app UUID
 adapty retention-messaging realtime-url configure --app UUID --mode sandbox|production [--replace-other-url] [--yes]
 adapty retention-messaging performance-test start --app UUID
+adapty retention-messaging report --app UUID --mode sandbox|production --date-from YYYY-MM-DD --date-to YYYY-MM-DD
+                                  [--group-by message|product|country|date]... [--message-id ID] [--csv | --json]
 adapty retention-messaging messages list --app UUID --mode sandbox|production [--search TEXT] [--type default|promo]
                                          [--state in_review|live|rejected|inactive] [--active | --inactive]
                                          [--status ready|awaiting_review|source_rejected|send_failed|needs_action]
@@ -974,6 +976,40 @@ turned off; with neither flag the list has both. Read the message first (`messag
 A discard cannot be undone, and none of the four turns on an inactive message. They print the message as it is now: when there
 was nothing to fix, nothing changes and it is no error, so compare the statuses, and read the message again before the next
 action. Each is sent once: when its answer is lost (exit 5, or 4 on a 5xx) the result is unknown; read the message.
+
+`report` gives the metrics of the messages for a period, counted as the dashboard counts them, split by any combination of
+`message`, `product`, `country` and `date` (a repeated `--group-by`); with none, one total row. It is a read with no effect:
+it asks no question, needs no `--yes`, changes no message and sends nothing to Apple, so a script can run it with a
+read-only token. `messages list` counts the last 12 months; for another period, use `report`.
+
+```sh
+adapty retention-messaging report --app UUID --mode production --date-from 2026-11-02 --date-to 2026-11-08 \
+  --group-by message --group-by date --group-by country --csv > report.csv
+```
+
+The days are UTC and both ends count; the first day is at most 6 months ago. `--csv` and `--json` have every row. The CSV
+columns are, in this order:
+
+- `app_id`;
+- the chosen ones of `date`, `product_id`, `product_name`, `country`;
+- by message, `message_id`, `message_name`, `message_type` (`default`, `promo_offer`, `plan_switch`, `realtime`),
+  `message_status` (`live`, `inactive`, `in_review`, `rejected`), `message_started_at`, `promo_offer_id`,
+  `plan_switch_product_id` (several values joined with `;`, a list in `--json`);
+- `shown`, `retained`, `churned`, `pending`, `matured`, `saved_users`, `save_rate`, `retention_rate`, `saved_revenue`,
+  `calculated_at`.
+
+`retention_rate` is `retained / (retained + churned)` and `save_rate` is `saved_users / matured` (the shows older than 24
+hours), in percent. A rate with a zero divisor is empty (`null` in `--json`), not 0. To get the rate of several rows, sum
+their counts first. `saved_revenue` is not rounded: round only a sum. Outcomes are as of `calculated_at`, so the same days
+can give other numbers later. By message, a message with no shows has one row of zeros with no date, product or country.
+
+The country is the one of the last purchase before the show (at most 12 months old), else of the nearest event of the
+subscription, else `Unknown`; it can be wrong when the subscriber changed the store country. `message_started_at` can be
+later than the first show. In sandbox, outcomes can be missing: Adapty imports only production transactions for analytics.
+
+The Developer API, MCP and the CLI share the limits: 5 requests in 10 seconds and one running report for an app. On a 429
+the command waits as long as the server asks and tries again, at most 3 attempts. A report that takes more than 7 seconds
+is stopped with no data (exit 4) and is not repeated: use a shorter period or fewer breakdowns.
 
 ### Profiles
 
