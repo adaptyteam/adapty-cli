@@ -1,5 +1,7 @@
 import { expect } from 'chai';
 
+import { toFlowAnswersRequest } from '../../../src/sdk/adapty/flow-answers.js';
+import { toFlowFunnelRequest } from '../../../src/sdk/adapty/flow-funnel.js';
 import { createAdapty } from '../../../src/sdk/adapty/index.js';
 import { ApiError } from '../../../src/sdk/core/errors.js';
 import { createFakeClock, createScriptedFetch } from '../../../src/sdk/core/testing.js';
@@ -68,6 +70,70 @@ describe('adapty.flows.funnel', () => {
         await funnel.values(APP, 'flow-1');
 
         expect(calls.map(call => call.method)).to.deep.equal(['GET', 'GET']);
+    });
+});
+
+describe('adapty.flows.answers', () => {
+    const INPUT = { dateFrom: '2026-11-01', dateTo: '2026-11-30', dateType: 'purchase_date' };
+
+    const setup = (script: Parameters<typeof createScriptedFetch>[0]) => {
+        const scripted = createScriptedFetch(script);
+        const adapty = createAdapty({ baseUrl: BASE, clock: createFakeClock(), fetch: scripted.fetch, token: 't' });
+
+        return { answers: adapty.flows.answers, calls: scripted.calls };
+    };
+
+    it('does not repeat the report POST, and leaves the server wait on the error', async () => {
+        for (const status of [429, 503]) {
+            const { answers, calls } = setup([{ headers: { 'retry-after': '2' }, status }, { body: TREE }]);
+
+            const error = await rejection(answers.get(APP, 'flow-1', INPUT));
+
+            expect(error, String(status)).to.have.property('retryAfterMs', 2000);
+            expect(calls, String(status)).to.have.length(1);
+        }
+    });
+
+    it('repeats a catalog GET after a 503', async () => {
+        const { answers, calls } = setup([{ status: 503 }, { body: { data: {}, meta: null } }]);
+
+        await answers.catalog(APP, 'flow-1');
+
+        expect(calls.map(call => call.method)).to.deep.equal(['GET', 'GET']);
+    });
+});
+
+describe('toFlowFunnelRequest', () => {
+    const INPUT = { dateFrom: '2026-11-01', dateTo: '2026-11-30', dateType: 'purchase_date' };
+
+    it('sends neither fact_filters nor group_by_fact without answers, also for an empty list', () => {
+        expect(toFlowFunnelRequest({ ...INPUT, answers: [] })).to.deep.equal({
+            date_type: 'purchase_date',
+            filters: { date: ['2026-11-01', '2026-11-30'] },
+        });
+    });
+
+    it('keeps one entry per question in the order given, each value once', () => {
+        const body = toFlowFunnelRequest({
+            ...INPUT,
+            answers: [
+                { factKey: 'q1', values: ['a', 'b', 'a'] },
+                { factKey: 'q2', values: ['x'] },
+                { factKey: 'q1', values: ['c', 'b'] },
+            ],
+            splitByAnswer: 'q3',
+        });
+
+        expect(body.fact_filters).to.deep.equal([{ fact_key: 'q1', values: ['a', 'b', 'c'] }, { fact_key: 'q2', values: ['x'] }]);
+        expect(body.group_by_fact).to.equal('q3');
+    });
+
+    it('never sends the split in the answers report body', () => {
+        expect(toFlowAnswersRequest({ ...INPUT, answers: [{ factKey: 'q1', values: ['a'] }] })).to.deep.equal({
+            date_type: 'purchase_date',
+            fact_filters: [{ fact_key: 'q1', values: ['a'] }],
+            filters: { date: ['2026-11-01', '2026-11-30'] },
+        });
     });
 });
 

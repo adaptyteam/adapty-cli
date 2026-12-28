@@ -5,6 +5,8 @@ export type CreateProductInput = {
     accessLevelId: string;
     androidBasePlanId?: string | undefined;
     androidProductId?: string | undefined;
+    funnelfoxBillingPriceId?: string | undefined;
+    funnelfoxBillingProductId?: string | undefined;
     iosProductId?: string | undefined;
     paddlePriceId?: string | undefined;
     paddleProductId?: string | undefined;
@@ -25,9 +27,11 @@ const storeIdFields = [
     'stripePriceId',
     'paddleProductId',
     'paddlePriceId',
+    'funnelfoxBillingProductId',
+    'funnelfoxBillingPriceId',
 ] as const;
 
-/** The server takes the ids of a Stripe or Paddle pair both or neither. */
+/** The server takes the ids of a Stripe, Paddle or FunnelFox Billing pair both or neither. */
 const pairIssues = (input: CreateProductInput, a: Field, b: Field): Issue[] => {
     if ((input[a] === undefined) === (input[b] === undefined)) {
         return [];
@@ -75,6 +79,7 @@ export const validateCreateProduct = (input: CreateProductInput): Issue[] => {
         ...issues,
         ...pairIssues(input, 'stripeProductId', 'stripePriceId'),
         ...pairIssues(input, 'paddleProductId', 'paddlePriceId'),
+        ...pairIssues(input, 'funnelfoxBillingProductId', 'funnelfoxBillingPriceId'),
     ];
 };
 
@@ -82,6 +87,8 @@ type CreateProductRequest = {
     access_level_id: string;
     android_base_plan_id?: string;
     android_product_id?: string;
+    funnelfox_billing_price_id?: string;
+    funnelfox_billing_product_id?: string;
     ios_product_id?: string;
     paddle_price_id?: string;
     paddle_product_id?: string;
@@ -104,4 +111,10 @@ export const toCreateRequest = (input: CreateProductInput): CreateProductRequest
     ...(input.stripePriceId === undefined ? {} : { stripe_price_id: input.stripePriceId }),
     ...(input.paddleProductId === undefined ? {} : { paddle_product_id: input.paddleProductId }),
     ...(input.paddlePriceId === undefined ? {} : { paddle_price_id: input.paddlePriceId }),
+    ...(input.funnelfoxBillingProductId === undefined
+        ? {}
+        : { funnelfox_billing_product_id: input.funnelfoxBillingProductId }),
+    ...(input.funnelfoxBillingPriceId === undefined
+        ? {}
+        : { funnelfox_billing_price_id: input.funnelfoxBillingPriceId }),
 });

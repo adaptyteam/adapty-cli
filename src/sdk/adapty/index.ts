@@ -20,6 +20,7 @@ import { productGroups } from './product-groups/index.js';
 import { productOffers } from './product-offers/index.js';
 import { productPrices } from './product-prices/index.js';
 import { products } from './products/index.js';
+import { profiles } from './profiles/index.js';
 import { refundSaver } from './refund-saver/index.js';
 import { retentionMessaging } from './retention-messaging/index.js';
 import { segments } from './segments.js';
@@ -44,6 +45,7 @@ import type { ProductGroupsApi } from './product-groups/index.js';
 import type { ProductOffersApi } from './product-offers/index.js';
 import type { ProductPricesApi } from './product-prices/index.js';
 import type { ProductsApi } from './products/index.js';
+import type { ProfilesApi } from './profiles/index.js';
 import type { RefundSaverApi } from './refund-saver/index.js';
 import type { RetentionMessagingApi } from './retention-messaging/index.js';
 import type { SegmentsApi } from './segments.js';
@@ -74,6 +76,7 @@ export { appStorePreferences, customPreferences, playStorePreferences, refundSto
 export { developerErrorParser } from './errors.js';
 export { sentiments } from './feedback/index.js';
 export { predictReasons, probabilityReasons, pValueReasons, validateMetricsInput } from './metrics.js';
+export { NO_ANSWER, toFactFilters } from './flow-funnel.js';
 export {
     addLayoutRequest,
     deleteLayoutRequest,
@@ -158,8 +161,28 @@ export type {
 export type { Deletion } from './deletion.js';
 export type { FallbackInput, FallbackPlatform, FallbacksApi } from './fallbacks.js';
 export type { FeedbackApi, SendFeedbackInput, Sentiment } from './feedback/index.js';
+export type {
+    AnswerOptionReport,
+    AnswerQuestionReport,
+    AnswersBaseline,
+    CatalogQuestion,
+    FlowAnswersAnswer,
+    FlowAnswersCatalogAnswer,
+    FlowAnswersInput,
+    FlowAnswersReport,
+} from './flow-answers.js';
+export type {
+    AnswerFilter,
+    FlowFunnel,
+    FlowFunnelAnswer,
+    FlowFunnelInput,
+    FlowFunnelScreen,
+    FlowFunnelSegment,
+    FlowFunnelSplit,
+    FlowFunnelStep,
+    FlowOutcome,
+} from './flow-funnel.js';
 export type { RenderCapacity, RenderOrder, RenderPlatform, RenderResult } from './flow-renders.js';
-export type { FlowFunnelAnswer, FlowFunnelScreen, FlowFunnelStep } from './flow-funnel.js';
 export type {
     Flow,
     FlowConfig,
@@ -294,6 +317,24 @@ export type {
     UpdateProductInput,
 } from './products/index.js';
 export type {
+    GetProfileOptions,
+    ListProfilesOptions,
+    ProfileAccessLevel,
+    ProfileAccessLevels,
+    ProfileAnswer,
+    ProfileAttribution,
+    ProfileCustomAttribute,
+    ProfileDetail,
+    ProfileDevice,
+    ProfileEvent,
+    ProfileList,
+    ProfileListItem,
+    ProfilesApi,
+    ProfileSubscription,
+    ProfileSubscriptionCommitment,
+    SearchProfilesOptions,
+} from './profiles/index.js';
+export type {
     RefundMetrics,
     RefundPeriodInput,
     RefundRequest,
@@ -387,6 +428,7 @@ export type Adapty = {
     productOffers: ProductOffersApi;
     productPrices: ProductPricesApi;
     products: ProductsApi;
+    profiles: ProfilesApi;
     refundSaver: RefundSaverApi;
     retentionMessaging: RetentionMessagingApi;
     segments: SegmentsApi;
@@ -455,6 +497,7 @@ export const createAdapty = (options: AdaptyOptions = {}): Adapty => {
         productOffers: productOffers(http),
         productPrices: productPrices(http, options.clock ?? systemClock),
         products: products(http),
+        profiles: profiles(http),
         refundSaver: refundSaver(http),
         retentionMessaging: retentionMessaging(http),
         segments: segments(http),

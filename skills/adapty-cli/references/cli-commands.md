@@ -32,7 +32,7 @@ EU account: `adapty auth login --region eu` or `ADAPTY_REGION=eu`; after a damag
 |-----------------------------|--------------------------------------------------|
 | `products list`              | `--app`                                           |
 | `products get <product_id>`  | `--app`                                           |
-| `products create`            | `--app`, `--title`, `--period`, `--access-level-id`; optional `--price-usd` and store bindings (`--ios-product-id` / `--android-product-id` / `--stripe-product-id` / `--paddle-product-id`). Android subscriptions also need `--android-base-plan-id`; a `lifetime` or `consumable` product has no base plan. Stripe/Paddle each require the product+price pair together: `--stripe-product-id` + `--stripe-price-id`, `--paddle-product-id` + `--paddle-price-id`. To make a product in the stores, create it with `--price-usd` and no binding, then `products push`; a binding means the product already exists in that store |
+| `products create`            | `--app`, `--title`, `--period`, `--access-level-id`; optional `--price-usd` and store bindings (`--ios-product-id` / `--android-product-id` / `--stripe-product-id` / `--paddle-product-id` / `--funnelfox-billing-product-id`). Android subscriptions also need `--android-base-plan-id`; a `lifetime` or `consumable` product has no base plan. Stripe/Paddle/FunnelFox Billing each require the product+price pair together: `--stripe-product-id` + `--stripe-price-id`, `--paddle-product-id` + `--paddle-price-id`, `--funnelfox-billing-product-id` + `--funnelfox-billing-price-id` (in FunnelFox, Products → the product: Details shows the product ID; Edit on a price puts `price_id=<ID>` in the address). To make a product in the stores, create it with `--price-usd` and no binding, then `products push`; a binding means the product already exists in that store |
 | `products update <product_id>` | `--app`, and at least one of `--title`, `--access-level-id`, `--price-usd` |
 | `products delete <product_id>` | `--app`; `--yes`                                  |
 | `products store-products list` | `--app`, `--product` |
@@ -45,7 +45,7 @@ EU account: `adapty auth login --region eu` or `ADAPTY_REGION=eu`; after a damag
 
 **Immutable on create:** `--period`. The store products change with `products store-products`.
 
-`products store-products` is the store products of an existing product, as the dashboard reads and writes them. `list` prints each store product: `store`, `vendor_product_id` and the fields of its store (`app_store_id`, `subscription_group_id`, `store_status`; `play_store_id`, `base_plan_id`, `fallback_product`; `product_id`, `price_id` for Stripe and Paddle); an item is a valid upsert body. `upsert --file` sends one store product as it is (for example `{"store":"app_store","app_store_id":"com.example.pro"}` or `{"store":"play_store","play_store_id":"pro","base_plan_id":"monthly"}`) and prints the saved store product: a store with no store product gets it; a store product with other IDs (the store product ID, the Google Play base plan ID, the Stripe or Paddle price ID) is replaced, and its plans leave the product (400 `monthly_plan_used_in_paywalls` when a paywall or flow sells its App Store monthly plan). An upsert with the same IDs rewrites the stored store product: it clears store_status, the App Store subscription_group_id and the Google Play fallback product. `delete` takes the `vendor_product_id` of `list` and prints `{"id": "<store_product_id>", "deleted": true}`; the product in the store stays; an ID the product does not have exits 4 (404 `vendor_product_does_not_exist`). `upsert` and `delete` ask first (exit 6 `confirm_required` with `--json`, a pipe or no terminal): show the person the effect and wait for their yes before you pass `--yes`.
+`products store-products` is the store products of an existing product, as the dashboard reads and writes them. `list` prints each store product: `store`, `vendor_product_id` and the fields of its store (`app_store_id`, `subscription_group_id`, `store_status`; `play_store_id`, `base_plan_id`, `fallback_product`; `product_id`, `price_id` for Stripe, Paddle and FunnelFox Billing); an item is a valid upsert body. `upsert --file` sends one store product as it is (for example `{"store":"app_store","app_store_id":"com.example.pro"}` or `{"store":"play_store","play_store_id":"pro","base_plan_id":"monthly"}` or `{"store":"funnelfox-billing","product_id":"<FunnelFox product ID>","price_id":"<FunnelFox price ID>"}`, where `price_id` is required) and prints the saved store product: a store with no store product gets it; a store product with other IDs (the store product ID, the Google Play base plan ID, the Stripe, Paddle or FunnelFox Billing price ID) is replaced, and its plans leave the product (400 `monthly_plan_used_in_paywalls` when a paywall or flow sells its App Store monthly plan). An upsert with the same IDs rewrites the stored store product: it clears store_status, the App Store subscription_group_id and the Google Play fallback product. `delete` takes the `vendor_product_id` of `list` and prints `{"id": "<store_product_id>", "deleted": true}`; the product in the store stays; an ID the product does not have exits 4 (404 `vendor_product_does_not_exist`). `upsert` and `delete` ask first (exit 6 `confirm_required` with `--json`, a pipe or no terminal): show the person the effect and wait for their yes before you pass `--yes`.
 
 ## Push to the stores, groups and prices
 
@@ -322,7 +322,7 @@ it. Read-only; one funnel is one flow version, never all versions.
 
 | Command | Required flags / notes |
 |---------|------------------------|
-| `flows funnel get <flow_id>` | `--app`, `--date-from`, `--date-to`, `--date-type purchase_date\|profile_install_date` (all required, no default); `--flow-version-id` (a version ID; the published version when omitted), `--filter key=value[,value]` (repeatable), `--timezone`, `--csv` |
+| `flows funnel get <flow_id>` | `--app`, `--date-from`, `--date-to`, `--date-type purchase_date\|profile_install_date` (all required, no default); `--flow-version-id` (a version ID; the published version when omitted), `--filter key=value[,value]` (repeatable), `--answer <fact_key>=<value>[,<value>]` (repeatable), `--split-by-answer <fact_key>`, `--timezone`, `--csv` (not with `--split-by-answer`) |
 | `flows funnel values <flow_id>` | `--app`; the filter keys and values that `get --filter` takes (`platform`, `subscription_state` and the keys the app has data for) |
 
 ```sh
@@ -344,6 +344,64 @@ adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-09-01 --date-t
   `flow_version_id`). `flows versions list` gives the version IDs.
 - **Errors.** A flow with no published version (and no `--flow-version-id`) is a 400; an unknown flow, a flow of
   another app and a version of another flow are a 404. Each exits 4 with the route's text.
+- **By answer.** `--answer` keeps the users whose answers match and `--split-by-answer` shows the funnel once more for
+  each answer to one choice or toggle question; see [Flow quiz answers](#flow-quiz-answers). With the split, the
+  table is what each segment bought (users, CR purchases, CR trials, ARPU, revenue; `All users` first) and, per step,
+  the users of each segment who reached it and its drop rate there (two columns per segment, so a question with many
+  answers makes a wide table: read `--json`); `--json` adds `group_by_fact`, `group_by_question`, `fact_segments[]` (each with `value`, `title`,
+  `summary`, `steps`, `outcome`) and `outcome`. `--csv` is the whole funnel only, so it does not go with `--split-by-answer`.
+
+## Flow quiz answers
+
+How the users of a flow answered its quiz questions (single choice, multi choice, toggle, Number Picker), as the
+Answers tab of the dashboard shows it: per question who reached it, answered it, left the default or skipped it, and per
+answer its users, share and conversions. Read-only; one report is one flow version. The full agent guide, with how a
+flow starts collecting answers, is `docs/agent/flow-answers.md` in the adapty-cli repository.
+
+| Command | Required flags / notes |
+|---------|------------------------|
+| `flows answers catalog <flow_id>` | `--app`; optional `--flow-version-id` (the published version when omitted). The questions of the version: `fact_key`, type, title, screen, options, whether each is counted (`tracked`, `untracked_reason`) |
+| `flows answers get <flow_id>` | `--app`, `--date-from`, `--date-to`, `--date-type purchase_date\|profile_install_date` (all required, no default); `--flow-version-id`, `--filter key=value[,value]` (repeatable; the keys of `flows funnel values`), `--answer <fact_key>=<value>[,<value>]` (repeatable), `--timezone` |
+
+```sh
+adapty flows answers catalog FLOW_UUID --app APP_UUID --json
+adapty flows answers get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-to 2026-11-30 --date-type purchase_date
+adapty flows answers get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-to 2026-11-30 --date-type purchase_date --answer 'flow_answer:FLOW_UUID:goal=lose_weight'
+adapty flows funnel get FLOW_UUID --app APP_UUID --date-from 2026-11-01 --date-to 2026-11-30 --date-type purchase_date --split-by-answer 'flow_answer:FLOW_UUID:plan'
+```
+
+- **Catalog first.** A question is named by its `fact_key` (`flow_answer:<flow_id>:<question_id>`). Take it from
+  `flows answers catalog --json` of the same version (the same `--flow-version-id`, or none); never build one. A
+  question that the catalog does not list has it in `questions[].fact_key` of `flows answers get --json` without
+  `--answer`. The values `--answer` takes: an option `id` of the catalog, `true` / `false` for a toggle (On / Off in the
+  tables), a number as text (`34`, `12.5`) for a Number Picker.
+- **`--answer`.** `--answer <fact_key>=<value>[,<value>]` keeps the users whose latest answer in the version is any of
+  the values (OR); several `--answer` flags must all match (AND); the same key twice keeps all its values. Up to 10
+  questions. It narrows the whole report, and also the filtered question's own card. With `--answer` the report adds
+  `baseline` (the same figures for all users), shown as `Share (all)` beside each answer.
+- **Output.** `get` prints the users who entered, then for each question its counts (saw the screen, or saw the
+  question when `reach_basis` is `question`; answered, left the default, skipped, response rate), what its respondents bought, and a table of its answers (users, share, CR
+  purchases, CR trials, ARPU, revenue). A multi choice user counts in each chosen answer, so the shares can add up to
+  more than 100%. `--json` is the answer unchanged, with every field; there is no `--csv`. `—` (null in `--json`) is a rate with nothing to divide, never 0.
+- **Collecting.** A flow collects answers only with `analytics.collectAnswers: true` in the draft's `shared_config`,
+  and only from the next published version on (`flows draft get --json`, edit, `flows draft update`, `flows publish`;
+  ask the user first). Every choice, toggle and Number Picker question then counts, unless its `analytics.track` is
+  `false`: on the selectable group (`layouts[].config.screens[].selectableGroups[].analytics`) or on the Number
+  Picker's `props.analytics` (`wheel-range-picker`); `analytics.title` names the question in the catalog. Keep a
+  question's settings the same in every layout. Steps and the reasons a question is not counted:
+  `docs/agent/flow-answers.md`.
+- **Not counted.** A question with `tracked: false` sends no answers; `untracked_reason` says why
+  (`flow_collection_off`: the flow does not collect answers; `disabled_by_author`: the question is switched off;
+  `ineligible_duplicate_ids`, `ineligible_empty_ids`, `ineligible_other`: its ids cannot be counted; the meanings are in
+  the agent guide). `has_catalog: false`: the version has no catalog; `collect_answers` tells nothing then,
+  and `get` still lists its answered questions.
+- **Refusals** (exit 4). The server refuses a key that is not a counted question of the version, and a split by a
+  number question; the text names the flag, the key and the next step. With two or more refused keys the code is
+  `base_error`: read `errors` in `--json` (`fact_filters.<i>.fact_key` is the i-th distinct key of the `--answer` flags,
+  from 0; `group_by_fact` the split), never only `error_code`. Each code: "Refusals" in the agent guide.
+- **Rate limits.** 25 calls per 10 seconds per app, one counter for `flows answers catalog` and `get`, another for
+  `flows funnel get` and `values`; a throttled call exits 4 (`throttled`). Run the calls one
+  after another, with no retry loop: wait the seconds the text names, then run the command once more.
 
 ## Flow version history
 
@@ -464,6 +522,8 @@ adapty flows layouts delete FLOW_UUID LAYOUT_UUID --app APP_UUID --yes
 - **Questions.** `draft update` and `layouts delete` ask first; with `--json` or no terminal and no `--yes` they exit
   6 `confirm_required` and send nothing. Ask the user before you pass `--yes`: a deleted layout does not come back.
   `layouts add` does not ask.
+- **Quiz answers.** `shared_config.analytics.collectAnswers` and the per-question `analytics` keys turn the collection
+  of answers on and off: see [Flow quiz answers](#flow-quiz-answers).
 - **A flow with no draft.** The first write makes a draft from the live version, and every layout gets a new id:
   `layout_id_map` in the answer maps each id that you sent to the new one. Nothing is published.
 - **Conflicts.** A change of the draft after your read (the Flow Builder, a `flows config update`, another draft
@@ -729,9 +789,10 @@ Apple Retention Messaging: the message that Apple shows on the App Store cancel 
 | `retention-messaging realtime-url get` | The Adapty URL for Apple, one for both modes |
 | `retention-messaging realtime-url configure` | `--mode sandbox\|production`; asks (`--yes`). Reads the setup status first; when Apple has the URL of another server in that mode it warns: with no terminal it exits 6 also with `--yes`, unless `--replace-other-url` (give it only after a separate yes of the user) |
 | `retention-messaging performance-test start` | Sandbox only; no question. Then read `setup-status` until the test is passed or failed |
-| `retention-messaging messages list` | `--mode`; optional `--search`, `--type default\|promo`, `--state in_review\|live\|rejected\|inactive`, `--status ready\|awaiting_review\|source_rejected\|send_failed\|needs_action`, `--active` or `--inactive`, `--ordering`, `--page`, `--page-size`. Six metrics per message, over the last 12 months; the dashboard table counts its selected period, so its numbers can differ |
-| `retention-messaging messages get <message_id>` | The texts, image, bullet points, products and localizations |
-| `retention-messaging messages create` | `--mode`, `--file` (the message; a bullet point has `image_path`, never `image_index`), optional `--image`; asks in both modes (`--yes`) |
+| `retention-messaging report` | `--mode`, `--date-from`, `--date-to` (UTC days, both inclusive, at most 6 months back); optional `--group-by message\|product\|country\|date` (repeatable), `--message-id`, `--csv`. The metrics of a period; a read with no effect and no question |
+| `retention-messaging messages list` | `--mode`; optional `--search`, `--type default\|promo\|realtime`, `--state in_review\|live\|rejected\|inactive`, `--status ready\|awaiting_review\|source_rejected\|send_failed\|needs_action`, `--active` or `--inactive`, `--ordering`, `--page`, `--page-size`. Six metrics per message, over the last 12 months; the dashboard table counts its selected period, so its numbers can differ. For a period or a breakdown use `retention-messaging report` |
+| `retention-messaging messages get <message_id>` | The texts, image, bullet points, products, localizations, audiences and Draft or Live A/B tests |
+| `retention-messaging messages create` | `--mode`, `--file` (the message; a bullet point has `image_path`, never `image_index`), optional `--image`, `--show-to everyone\|some\|nobody` with `--segment`, `--template`, `--list-version`; asks in both modes (`--yes`) |
 | `retention-messaging messages update <message_id>` | `--name`, `--title`, `--body`, `--alt-text`, `--image`, `--remove-image`, `--file` (the change); asks (`--yes`) |
 | `retention-messaging messages set-status <message_id>` | `--action activate\|deactivate`; asks in both modes (`--yes`) |
 | `retention-messaging messages retry <message_id>` | Sends again to Apple what failed to send, with the same content; asks in both modes (`--yes`) |
@@ -741,9 +802,23 @@ Apple Retention Messaging: the message that Apple shows on the App Store cancel 
 | `retention-messaging products suggest` | `--mode`, `--type`; optional `--message-id` (the message you edit), `--search`, `--limit` |
 | `retention-messaging promo-offers suggest <product_id>` | Optional `--search`, `--limit` |
 | `retention-messaging plan-switches suggest <product_id>` | Optional `--search`, `--limit`; needs the App Store Connect key |
+| `retention-messaging audiences list` | `--mode`. The audiences top first, each with who it is for, its message, pause, warnings and Draft or Live A/B test, and the list version for the next write |
+| `retention-messaging audiences create` | `--mode`, `--list-version`, `--title`, `--message`, and `--everyone` or `--segment` / `--template` (repeatable); optional `--paused`; asks in both modes (`--yes`) |
+| `retention-messaging audiences update <audience_id>` | `--mode`, `--list-version`; what changes: `--title`, `--message`, `--everyone` or `--segment` / `--template`, `--pause` or `--resume`; asks in both modes (`--yes`) |
+| `retention-messaging audiences delete <audience_id>` | `--mode`, `--list-version`; deletes its Draft A/B test too, its message stays; asks in both modes (`--yes`) |
+| `retention-messaging audiences order` | `--mode`, `--list-version`, `--audience` for each audience of the list once, top first; asks in both modes (`--yes`) |
+| `retention-messaging ab-tests list` | `--mode`; optional `--status draft\|live\|completed`. Newest first, with the leader |
+| `retention-messaging ab-tests get <ab_test_id>` | The status, audience, leader, winner and variants with their variant IDs |
+| `retention-messaging ab-tests create` | `--mode`, `--audience`, `--variants` (JSON); optional `--name`. A Draft; no question |
+| `retention-messaging ab-tests update <ab_test_id>` | `--name`, `--variants` (replaces all of them); a Draft only; no question |
+| `retention-messaging ab-tests delete <ab_test_id>` | A Draft only; no question |
+| `retention-messaging ab-tests start <ab_test_id>` | Subscribers are split at once and the weights lock; asks in both modes (`--yes`) |
+| `retention-messaging ab-tests stop <ab_test_id>` | `--winner <variant_id>` or `--no-winner` (exactly one); cannot be undone; asks in both modes (`--yes`) |
+| `retention-messaging ab-tests results <ab_test_id>` | Optional `--store-product-id` (the App Store product ID, not the Adapty UUID). One row for each variant |
 
 - **Reads with an effect.** `messages list` and `messages get` ask Apple for review results, as the dashboard does: they can start to show a message that Apple approved. Tell the user before the first read.
-- **Questions.** `realtime-url configure`, `messages create`, `messages update`, `messages set-status`, `messages retry`, `messages resubmit`, `messages discard-locale` and `messages discard-images` ask in both modes. With no terminal they exit 6 and print what the action does: show it to the user, wait for a clear yes, then re-run with `--yes`. A yes is for one action on one message.
+- **Report.** For a question on numbers, run `retention-messaging report` directly, with no setup check and no message list first: it asks Apple nothing and changes no message. `--csv` and `--json` have every row; with no `--group-by`, one total row. An empty rate (`null`) means that no outcome is known yet, not 0. For the rate of several rows, sum their counts first: `retained / (retained + churned)`, `saved_users / matured`. Round only a sum of `saved_revenue`. Outcomes are as of `calculated_at`. The limits are 5 requests in 10 seconds and one running report for an app; the command waits on a 429 by itself. When a report is stopped as too long or too large (exit 4), do not repeat it: take a shorter period or fewer breakdowns.
+- **Questions.** `realtime-url configure`, `messages create`, `messages update`, `messages set-status`, `messages retry`, `messages resubmit`, `messages discard-locale`, `messages discard-images`, each write of `audiences`, `ab-tests start` and `ab-tests stop` ask in both modes. With no terminal they exit 6 and print what the action does: show it to the user, wait for a clear yes, then re-run with `--yes`. A yes is for one action on one message.
 - **Find what needs action.** `messages list --status needs_action` finds each message with a failed send or a rejection in any language or image, also when the message is ready or inactive. The other four values tell only the state of English (US), its text and its images. `--active` gives the messages that are turned on, also while they are in review or rejected; `--inactive` the ones that are turned off; with neither flag the list has both.
 - **Choose the fix.** Read the message first (`messages get`): `status`, `send_failed_reason`, `pending_changes` and each `change_status`. A failed send (`send_failed`): `messages retry` first; when `send_failed_reason` is `apple_limit`, it can fail again until Apple has room for the message. A rejected text or image (`rejected`): the user chooses `messages update` to correct it, `messages resubmit` when the content is right, or `messages discard-locale` or `messages discard-images` to keep the live version. A language that waits for a rejected image (`blocked_by_image`): fix the image, not the text. Read the message again after each action, before the next one.
 - **Result of a fix.** The four actions answer with the message as it is now. When there was nothing to fix, nothing changes and the exit is 0: compare the statuses before you tell the user that something changed. None of them turns on an inactive message. After a discard, the edits that stay can go to Apple review again; a new bullet point keeps its icon. `discard-locale en-US` with no live English version is refused (409, exit 4).
@@ -751,15 +826,47 @@ Apple Retention Messaging: the message that Apple shows on the App Store cancel 
 - **Create file.** The create body of the server; a bullet point has `image_path` (relative to the folder of the file) in place of `image_index`:
   `{"name": "Winter", "type": "default", "title": "...", "body": "...", "products": [{"store_id": "annual"}], "bullet_points": [{"image_path": "icon.png", "text": "..."}], "localizations": [{"locale": "de-DE", "title": "...", "body": "...", "bullet_points": [{"text": "..."}]}]}`.
 - **Change file.** Only what changes: `name`, `title`, `body`, `alt_text`; `localizations` by `locale` (`title`, `body`, `bullet_texts` by `bullet_id`); `bullet_points` by `bullet_id` (`text`, `alt_text`, `image_path` for a new icon; a new bullet point has no `bullet_id` and needs `image_path`, `text` and `texts` for every localization); `products` by `store_id` (a left-out `association` stays, `null` removes it). Removal only by `remove_localizations`, `remove_bullet_points`, `remove_products`, `remove_image`. The CLI reads the message and sends it back whole: what you do not name stays. A conflict (one object both changed and removed, a field both as a flag and in the file) and an object that the message does not have are refused with exit 2, with nothing sent.
+- **Audiences.** They work in an app with audiences on (`audiences list` says when they are off). The first audience from the top that takes the subscriber and has a live message for the product answers; else the default message shows. Who: everyone, or a subscriber in any one of the segments and templates (`free_trial`, `paying`, `new_users:DAYS`; a template becomes a segment of the app). On an update, `--segment` and `--template` replace all the segments: name each one that must stay; only `--everyone` removes them all.
+- **List version.** Read `audiences list` first, show the user the change against that list, then write with its version as `--list-version`. On `audience_list_version_conflict` (409, exit 4) nothing was written: read the list again, check the change, ask again. Never take a new version only to make the write pass.
+- **Show to.** Ask the user who must see a new promo message or realtime text: `--show-to everyone` (a new audience at the bottom of the list), `some` with `--segment` or `--template` (at the top) or `nobody` (no audience yet). `everyone` and `some` need `--list-version`. With no `--show-to` the message gets an audience for everyone at the bottom. Not in the create file, not for a default message (only `nobody`), and refused with audiences off. With audiences on, `messages set-status --action activate` on an inactive promo message that no audience serves also makes an audience for everyone at the bottom; a realtime text that no audience serves shows to nobody.
+- **Realtime text.** `"type": "realtime"` in the create file: a text that Adapty sends through an audience, with an optional image and bullet points and no product association. With audiences on, a promo message needs no default message on its products, and many promo messages can share a product: `products suggest` gives no `used` and no `no_default_message` for promo and realtime. With audiences off, both rules hold and a realtime text is refused.
+- **A/B tests of an audience.** `--variants '[{"message_id": "UUID", "weight": 80}, {"message_id": null, "weight": 20}]'`: first the message that the audience serves now; `null` is "Without this audience" (its subscribers go on to the next audience or the default message); a variant with no `message_id` key is refused; weights are whole percents that sum to 100, in all variants or in none. For tests of paywalls and flows, use the `ab-tests` topic.
+- **Stop.** Ask the user for the outcome. `--winner` takes a variant ID from `ab-tests get`, not a message ID: that message becomes the only message of the audience at once, with no Apple review; "Without this audience" as the winner pauses the audience. `--no-winner` keeps the first variant. A paused audience stays paused.
+- **Locked by a Live test.** `retention_ab_test_locked` (409): a message of a Live test cannot be changed, and its audience cannot change its segments or message or be deleted. Tell the user; stop the test only when they ask for it.
 - **Locales.** A `locale` is an App Store Connect locale code, exact case. Most languages are the language code alone (`ru`, `ja`, `it`, `ko`, `pl`, `sv`); a region or a script is part of the code only when App Store Connect lists it (`de-DE`, `pt-BR`, `en-GB`, `zh-Hant`). The full list is Apple's [App Store Connect locale shortcode table](https://developer.apple.com/documentation/appstoreconnectapi/managing-metadata-in-your-app-by-using-locale-shortcodes). The CLI holds no list: the server refuses any other code with exit 4, and its error names the code, suggests the code of that language when there is one, and lists the supported codes.
-- **Lost answer.** A create or an update is sent once. If its answer is lost (exit 5, or 4 on a 5xx), the result is unknown: never repeat it. After a create, look for the message by name in `messages list` (every page) and read each candidate; after an update, read the message. The four actions that fix a message are sent once too: after a lost answer, read the message.
+- **Lost answer.** A create or an update is sent once. If its answer is lost (exit 5, or 4 on a 5xx), the result is unknown: never repeat it. After a create, look for the message by name in `messages list` (every page) and read each candidate; after an update, read the message. The four actions that fix a message are sent once too: after a lost answer, read the message. After a write of an audience read `audiences list`, after a write of an A/B test `ab-tests get` (after its create `ab-tests list`).
 
 ```sh
 adapty retention-messaging setup-status --app APP_UUID
 adapty retention-messaging messages create --app APP_UUID --mode sandbox --file message.json --image header.png --yes
 adapty retention-messaging messages update MESSAGE_UUID --app APP_UUID --file changes.json --yes
 adapty retention-messaging messages list --app APP_UUID --mode production --status needs_action
+adapty retention-messaging report --app APP_UUID --mode production --date-from 2026-11-02 --date-to 2026-11-08 --group-by message --group-by product --csv
 adapty retention-messaging messages discard-locale MESSAGE_UUID de-DE --app APP_UUID --yes
+adapty retention-messaging audiences list --app APP_UUID --mode production
+adapty retention-messaging messages create --app APP_UUID --mode production --file promo.json --show-to some --template free_trial --list-version 7 --yes
+adapty retention-messaging audiences update AUDIENCE_UUID --app APP_UUID --mode production --list-version 8 --pause --yes
+adapty retention-messaging ab-tests stop AB_TEST_UUID --app APP_UUID --winner VARIANT_UUID --yes
+```
+
+## Profiles
+
+The profiles of the end users of an app: reads only. Every command takes `--app`. The CLI sends only the flags given: the API masks the personal data, gives its default number of events and its default page, and refuses a value over its limit (exit 4).
+
+| Command | Required flags / notes |
+|---------|------------------------|
+| `profiles get` | `--profile` or `--customer-user-id` (exactly one); optional `--events-limit`, `--show-personal-data`. The subscription state, the access levels (own, inherited, shared), the custom attributes, the attribution, the integration IDs, the test user flag and the newest events |
+| `profiles list` | Optional `--country` (repeat it; ISO 3166-1 alpha-2 codes), `--page`, `--page-size`, `--show-personal-data`. The newest profiles first |
+| `profiles search` | `--query`; optional `--show-personal-data`. The one profile whose profile ID, customer user ID, email or store transaction ID is exactly the query, or none |
+
+- **Personal data.** Email, phone number, names, birthday, IDFA, advertising ID and the integration IDs are null unless `--show-personal-data` is given. Ask for them only when the task needs them.
+- **Countries.** `ip_country` and `store_country` are ISO 3166-1 alpha-2 codes, the same codes that `--country` takes; an unknown code exits 4. `--country` compares the store country of a profile, or its IP country when it has no store country. With `--country`, the total and the page count of `meta.pagination` are those of all profiles of the app.
+- **Not found.** A profile of another app, an unknown or a deleted profile, and an unknown customer user ID all exit 4 with `profile_does_not_exist`.
+
+```sh
+adapty profiles search --app APP_UUID --query user@example.com --json
+adapty profiles get --app APP_UUID --customer-user-id user-42 --events-limit 10 --json
+adapty profiles list --app APP_UUID --country US --page-size 50 --json
 ```
 
 ## Virtual currencies

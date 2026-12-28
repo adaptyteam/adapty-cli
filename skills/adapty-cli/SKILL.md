@@ -1,6 +1,6 @@
 ---
 name: adapty-cli
-description: Use when setting up or managing Adapty in-app subscriptions, paywalls, placements, or migrations via CLI, when reading an app's analytics (revenue, MRR, conversions, funnel, retention, LTV, cohorts) with `adapty analytics`, when reading Attribution analytics (spend, installs, ROAS, cohort revenue, predictions) with `adapty attribution`, when managing Refund Saver (the switch, store refund preferences, readiness, requests, metrics) with `adapty refund-saver`, or when connecting an app to the App Store or Google Play (store keys, notification URLs, key checks, test notifications) with `adapty stores`.
+description: Use when setting up or managing Adapty in-app subscriptions, paywalls, placements, or migrations via CLI, when reading an app's analytics (revenue, MRR, conversions, funnel, retention, LTV, cohorts) with `adapty analytics`, when reading how the users of a flow answered its quiz questions with `adapty flows answers`, when reading Attribution analytics (spend, installs, ROAS, cohort revenue, predictions) with `adapty attribution`, when managing Refund Saver (the switch, store refund preferences, readiness, requests, metrics) with `adapty refund-saver`, or when connecting an app to the App Store or Google Play (store keys, notification URLs, key checks, test notifications) with `adapty stores`.
 ---
 
 # Adapty CLI Skill
@@ -82,7 +82,7 @@ Execution order (each step uses output from previous):
 1. `adapty auth login` (if not already authenticated, check with `adapty auth whoami`)
    EU account: `adapty auth login --region eu` or `ADAPTY_REGION=eu`; after a damaged login file, run `adapty auth login --region us` or `--region eu` with the region of the account (with no region, the login stops at the damaged file too); if you do not know it, ask the user. A script with `ADAPTY_TOKEN` also sets `ADAPTY_REGION`: without it the command takes the region of the saved login, which can belong to another account.
 2. `adapty apps create --title "..." --platform ... --apple-bundle-id/--google-bundle-id ...` → save output: `id` (use as `--app`), `sdk_key` (use in SDK), plus the default access level `id` and `sdk_id` printed after creation
-3. For each product: `adapty products create --app <APP_ID> --title "..." --period ... --access-level-id <DEFAULT_AL_ID> --ios-product-id/--android-product-id ... [--android-base-plan-id ...]` → save product IDs. Android subscriptions (not `lifetime` or `consumable`) require `--android-base-plan-id`. Web products bind Stripe/Paddle instead: `--stripe-product-id`+`--stripe-price-id` or `--paddle-product-id`+`--paddle-price-id` (each pair required together).
+3. For each product: `adapty products create --app <APP_ID> --title "..." --period ... --access-level-id <DEFAULT_AL_ID> --ios-product-id/--android-product-id ... [--android-base-plan-id ...]` → save product IDs. Android subscriptions (not `lifetime` or `consumable`) require `--android-base-plan-id`. Web products bind Stripe/Paddle/FunnelFox Billing instead: `--stripe-product-id`+`--stripe-price-id`, `--paddle-product-id`+`--paddle-price-id` or `--funnelfox-billing-product-id`+`--funnelfox-billing-price-id` (each pair required together).
 4. `adapty paywalls create --app <APP_ID> --title "..." --products '[{"product_id":"<ID1>"},{"product_id":"<ID2>"}]'` → save paywall ID
 5. For each placement: `adapty placements create --app <APP_ID> --title "..." --developer-id ... --audiences '[{"content_type":"paywall","segment_ids":[],"paywall_id":"<PAYWALL_ID>","priority":0}]'`
    - `--paywall-id <PAYWALL_ID>` is still accepted as legacy shorthand but emits a stderr deprecation warning. Prefer `--audiences` for the canonical default-audience shape.
@@ -198,6 +198,17 @@ funnel, retention, LTV, cohorts) live in the read-only `adapty analytics` topic.
 `references/cli-commands.md`. Discover before querying: `adapty analytics catalog --app <APP_ID>`, then `values`
 when filtering, then one data command. Totals come first; `null` means no value, never zero. Never add these
 numbers to `attribution` numbers.
+
+---
+
+## Flow Quiz Answers
+
+How the users of a flow answered its quiz questions (choices, toggles, Number Pickers), with what each group of
+answers bought, lives in `adapty flows answers catalog|get`; `adapty flows funnel get` takes `--answer` and
+`--split-by-answer`. See the `Flow quiz answers` section of `references/cli-commands.md`. Read the catalog first and
+take every `fact_key` from it; never build one. A flow collects answers only with `analytics.collectAnswers: true` in
+its draft, from the next published version on: ask the user before that draft write and publish. A refusal names
+the refused keys in `errors` (`fact_filters.<i>.fact_key`, `group_by_fact`): read those, not only `error_code`.
 
 ---
 

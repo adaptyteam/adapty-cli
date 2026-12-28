@@ -37,6 +37,14 @@ export default class ProductsCreate extends AdaptyCommand {
         'stripe-price-id': Flags.string({ description: 'Stripe price ID (requires --stripe-product-id)', helpGroup: 'STORE BINDINGS' }),
         'paddle-product-id': Flags.string({ description: 'Paddle product ID (requires --paddle-price-id)', helpGroup: 'STORE BINDINGS' }),
         'paddle-price-id': Flags.string({ description: 'Paddle price ID (requires --paddle-product-id)', helpGroup: 'STORE BINDINGS' }),
+        'funnelfox-billing-product-id': Flags.string({
+            description: 'FunnelFox Billing product ID (requires --funnelfox-billing-price-id)',
+            helpGroup: 'STORE BINDINGS',
+        }),
+        'funnelfox-billing-price-id': Flags.string({
+            description: 'FunnelFox Billing price ID (requires --funnelfox-billing-product-id)',
+            helpGroup: 'STORE BINDINGS',
+        }),
     };
 
     async run(): Promise<Product> {
@@ -46,6 +54,8 @@ export default class ProductsCreate extends AdaptyCommand {
             accessLevelId: flags['access-level-id'],
             androidBasePlanId: flags['android-base-plan-id'],
             androidProductId: flags['android-product-id'],
+            funnelfoxBillingPriceId: flags['funnelfox-billing-price-id'],
+            funnelfoxBillingProductId: flags['funnelfox-billing-product-id'],
             iosProductId: flags['ios-product-id'],
             paddlePriceId: flags['paddle-price-id'],
             paddleProductId: flags['paddle-product-id'],

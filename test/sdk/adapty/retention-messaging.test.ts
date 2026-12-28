@@ -1,6 +1,10 @@
 import { expect } from 'chai';
 
+import { createAdapty } from '../../../src/sdk/adapty/index.js';
 import { messageForm, planCreate } from '../../../src/sdk/adapty/retention-messaging/index.js';
+import { createFakeClock, createScriptedFetch } from '../../../src/sdk/core/testing.js';
+
+import type { ScriptedResponse } from '../../../src/sdk/core/testing.js';
 
 const bytesOf = async (part: unknown): Promise<number[]> => [...new Uint8Array(await (part as Blob).arrayBuffer())];
 
@@ -24,4 +28,37 @@ describe('retention messaging form', () => {
         expect(await bytesOf(parts[data.bullet_points[0]?.image_index ?? -1]), 'One').to.deep.equal([1, 1, 1]);
         expect(await bytesOf(parts[data.bullet_points[1]?.image_index ?? -1]), 'Two').to.deep.equal([2, 2, 2]);
     });
+});
+
+describe('retention messaging report', () => {
+    const done: ScriptedResponse = { body: { data: [], meta: { app_id: 'app', calculated_at: '2026-12-16T12:00:00Z', group_by: [] } } };
+
+    const refusal = (status: number, code: string, retryAfter?: string): ScriptedResponse => ({
+        body: { error_code: code, errors: {}, status_code: status },
+        status,
+        ...(retryAfter === undefined ? {} : { headers: { 'retry-after': retryAfter } }),
+    });
+
+    const busy = refusal(429, 'retention_report_busy', '2');
+
+    const rows = [
+        { id: 'busy, then the report', steps: [busy, done], waits: [2000] },
+        { id: 'busy 3 times', steps: [busy, busy, busy, done], waits: [2000, 2000] },
+        { id: 'over the request limit, then the report', steps: [refusal(429, 'throttled', '7'), done], waits: [7000] },
+        { id: 'stopped after 7 seconds', steps: [refusal(504, 'retention_report_timeout'), done], waits: [] },
+    ];
+
+    // external: the server counts a repeat before its wait is over, and refuses it again
+    for (const { id, steps, waits } of rows) {
+        it(`waits as long as the server says: ${id}`, async () => {
+            const clock = createFakeClock();
+            const adapty = createAdapty({ baseUrl: 'https://api.example.com/v1', clock, fetch: createScriptedFetch(steps).fetch, token: 't' });
+
+            await Promise.allSettled([
+                adapty.retentionMessaging.report('app', { dateFrom: '2026-11-01', dateTo: '2026-11-30', mode: 'production' }),
+            ]);
+
+            expect(clock.sleeps).to.deep.equal(waits);
+        });
+    }
 });

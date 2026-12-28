@@ -1,7 +1,7 @@
 {
   "name": "adapty",
   "description": "Adapty command line interface",
-  "version": "0.54.0",
+  "version": "0.57.0",
   "author": "Adapty team <support@adapty.io>",
   "bin": {
     "adapty": "./bin/run.js"
@@ -120,6 +120,9 @@
       "flows": {
         "description": "Manage flows (onboardings)"
       },
+      "flows:answers": {
+        "description": "The quiz answers of a flow: the questions of a version with their keys, and how the users answered them"
+      },
       "flows:config": {
         "description": "Read and write a flow's builder config: the shared content and the default layout"
       },
@@ -190,13 +193,19 @@
         "description": "Attribution analytics: reports across ad networks, and the metric and dimension catalogs"
       },
       "retention-messaging": {
-        "description": "Apple Retention Messaging: the setup, the messages shown on the App Store cancel screen with their metrics, and the suggestions for a message"
+        "description": "Apple Retention Messaging: the setup, the messages shown on the App Store cancel screen, the report on their metrics, and the suggestions for a message"
       },
       "retention-messaging:realtime-url": {
         "description": "The Adapty realtime URL for Apple: read it, and set it in Apple for one mode"
       },
       "retention-messaging:performance-test": {
         "description": "The Apple performance test of Retention Messaging (sandbox)"
+      },
+      "retention-messaging:audiences": {
+        "description": "Who sees which retention message: the audience list of one mode, its order and its writes"
+      },
+      "retention-messaging:ab-tests": {
+        "description": "A/B tests of the messages of a retention audience: drafts, start, stop and results"
       },
       "retention-messaging:messages": {
         "description": "Retention messages: list with metrics, read, create, update, activate and deactivate, and fix a failed send or a rejection"
@@ -209,6 +218,9 @@
       },
       "retention-messaging:plan-switches": {
         "description": "Plans to switch to from a product, for a promo retention message"
+      },
+      "profiles": {
+        "description": "Read the profiles of the end users of an app: one profile with its access levels and events, the list, and the exact search"
       },
       "virtual-currencies": {
         "description": "Virtual currencies of an app: the currencies, the coins that each product purchase gives, and the coin ledger"

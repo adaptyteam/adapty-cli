@@ -19,11 +19,13 @@ export default class RetentionMessagingMessagesList extends AdaptyCommand {
     static override summary = 'List the retention messages of one mode, with their metrics';
 
     static override description = [
-        'Each row has the name, type, state and six metrics of the last 12 months, the columns of the dashboard table. The '
+        'Each row has the name, type, state and six metrics of the last 12 months, the columns of the dashboard table, with the '
+        + 'audiences that serve the message and its Draft and Live A/B tests. The '
         + 'dashboard table counts its selected period (Last 30 days by default), so its numbers can differ. A display is one '
         + '(subscription, UTC day) pair. shown = retained + churned + pending. retention_rate = retained / (retained + churned) '
         + '× 100, one decimal. save_rate = saved_users / matured displays (older than 24 hours) × 100, one decimal. A rate with '
-        + 'a zero denominator is 0.0. saved_revenue is in USD before the Apple commission, two decimals.',
+        + 'a zero denominator is 0.0. saved_revenue is in USD before the Apple commission, two decimals. For another period or a '
+        + 'split by product, country or day, use `retention-messaging report`.',
         'The read asks Apple for review results and saves them, as the dashboard does: it can start to show a message that '
         + 'Apple has approved to subscribers. meta.exists says whether the mode has any message, with no filter.',
         '--status needs_action finds each message with a failed send or a rejection in any language or image, also when the '

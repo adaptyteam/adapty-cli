@@ -587,7 +587,8 @@ tab of the dashboard; read-only).
 adapty flows funnel values FLOW_ID --app UUID
 adapty flows funnel get FLOW_ID --app UUID --date-from 2026-09-01 --date-to 2026-10-21 \
   --date-type purchase_date|profile_install_date [--flow-version-id UUID] \
-  [--filter key=value[,value] ...] [--timezone Europe/Berlin] [--csv]
+  [--filter key=value[,value] ...] [--answer FACT_KEY=value[,value] ...] [--split-by-answer FACT_KEY] \
+  [--timezone Europe/Berlin] [--csv]
 ```
 
 `get` prints a summary (entered, completed, drop rate, revenue), then a row for each step and, under a step with more
@@ -597,6 +598,33 @@ whole answer unchanged and `--csv` the CSV that the dashboard downloads, as the 
 `--date-to` and `--date-type` are required; there are no defaults. Read `values` first for the keys and values that
 `--filter key=value` takes. A flow with no published version, an unknown flow and a version of another flow answer
 with the route's text (exit 4).
+
+`--answer` keeps the users whose answer to a quiz question is one of the values (repeatable: every question must
+match, any value of one question); `--split-by-answer` shows the funnel once more for each answer to one choice or
+toggle question: what each answer's users bought, then the users who reached each step and the drop rate there,
+two columns per answer (read `--json` for a question with many answers). `--csv` is the whole funnel only, so it does
+not go with `--split-by-answer`. The keys come from `flows answers catalog`.
+
+#### Flow quiz answers
+
+How the users of a flow answered its quiz questions (single and multi choice, toggles, Number Pickers): per question
+who saw it, answered it, left the default or skipped it, and per answer its users, share and conversions (the Answers
+tab of the dashboard; read-only).
+
+```sh
+adapty flows answers catalog FLOW_ID --app UUID [--flow-version-id UUID]
+adapty flows answers get FLOW_ID --app UUID --date-from 2026-11-01 --date-to 2026-11-30 \
+  --date-type purchase_date|profile_install_date [--flow-version-id UUID] \
+  [--filter key=value[,value] ...] [--answer FACT_KEY=value[,value] ...] [--timezone Europe/Berlin]
+```
+
+`catalog` lists the questions of a version with the `fact_key` that `--answer` and `--split-by-answer` take, the
+values of each, and whether it is counted (`untracked_reason` says why not). `get` prints the users who entered, then
+for each question its counts, what its respondents bought and a table of its answers (users, share, CR purchases, CR
+trials, ARPU, revenue; a toggle's answers are On and Off). With `--answer` the report is about the users with those
+answers, and a `Share (all)` column gives each answer's share among all users. `--json` prints the answer unchanged.
+How to turn the collection of answers on, how to read the numbers, and what each refusal of a key means:
+[`docs/agent/flow-answers.md`](docs/agent/flow-answers.md).
 
 ### Fonts
 
@@ -900,12 +928,16 @@ adapty retention-messaging setup-status --app UUID
 adapty retention-messaging realtime-url get --app UUID
 adapty retention-messaging realtime-url configure --app UUID --mode sandbox|production [--replace-other-url] [--yes]
 adapty retention-messaging performance-test start --app UUID
-adapty retention-messaging messages list --app UUID --mode sandbox|production [--search TEXT] [--type default|promo]
+adapty retention-messaging report --app UUID --mode sandbox|production --date-from YYYY-MM-DD --date-to YYYY-MM-DD
+                                  [--group-by message|product|country|date]... [--message-id ID] [--csv | --json]
+adapty retention-messaging messages list --app UUID --mode sandbox|production [--search TEXT] [--type default|promo|realtime]
                                          [--state in_review|live|rejected|inactive] [--active | --inactive]
                                          [--status ready|awaiting_review|source_rejected|send_failed|needs_action]
                                          [--ordering FIELD] [--page N] [--page-size N]
 adapty retention-messaging messages get MESSAGE_ID --app UUID
-adapty retention-messaging messages create --app UUID --mode sandbox|production --file PATH|- [--image PNG] [--yes]
+adapty retention-messaging messages create --app UUID --mode sandbox|production --file PATH|- [--image PNG]
+                                           [--show-to everyone|some|nobody] [--segment ID]... [--template TEMPLATE]...
+                                           [--list-version N] [--yes]
 adapty retention-messaging messages update MESSAGE_ID --app UUID [--name ...] [--title ...] [--body ...] [--alt-text ...]
                                            [--image PNG | --remove-image] [--file PATH|-] [--yes]
 adapty retention-messaging messages set-status MESSAGE_ID --app UUID --action activate|deactivate [--yes]
@@ -913,17 +945,33 @@ adapty retention-messaging messages retry MESSAGE_ID --app UUID [--yes]
 adapty retention-messaging messages resubmit MESSAGE_ID --app UUID [--yes]
 adapty retention-messaging messages discard-locale MESSAGE_ID LOCALE --app UUID [--yes]
 adapty retention-messaging messages discard-images MESSAGE_ID --app UUID [--yes]
-adapty retention-messaging products suggest --app UUID --mode sandbox|production --type default|promo [--message-id ID]
+adapty retention-messaging products suggest --app UUID --mode sandbox|production --type default|promo|realtime [--message-id ID]
 adapty retention-messaging promo-offers suggest PRODUCT_ID --app UUID
 adapty retention-messaging plan-switches suggest PRODUCT_ID --app UUID
+adapty retention-messaging audiences list --app UUID --mode sandbox|production
+adapty retention-messaging audiences create --app UUID --mode sandbox|production --list-version N --title TITLE --message MESSAGE_ID
+                                            (--everyone | [--segment ID]... [--template TEMPLATE]...) [--paused] [--yes]
+adapty retention-messaging audiences update AUDIENCE_ID --app UUID --mode sandbox|production --list-version N [--title TITLE]
+                                            [--message MESSAGE_ID] [--everyone | [--segment ID]... [--template TEMPLATE]...]
+                                            [--pause | --resume] [--yes]
+adapty retention-messaging audiences delete AUDIENCE_ID --app UUID --mode sandbox|production --list-version N [--yes]
+adapty retention-messaging audiences order --app UUID --mode sandbox|production --list-version N --audience ID... [--yes]
+adapty retention-messaging ab-tests list --app UUID --mode sandbox|production [--status draft|live|completed]
+adapty retention-messaging ab-tests get AB_TEST_ID --app UUID
+adapty retention-messaging ab-tests create --app UUID --mode sandbox|production --audience ID --variants JSON [--name NAME]
+adapty retention-messaging ab-tests update AB_TEST_ID --app UUID [--name NAME] [--variants JSON]
+adapty retention-messaging ab-tests delete AB_TEST_ID --app UUID
+adapty retention-messaging ab-tests start AB_TEST_ID --app UUID [--yes]
+adapty retention-messaging ab-tests stop AB_TEST_ID --app UUID (--winner VARIANT_ID | --no-winner) [--yes]
+adapty retention-messaging ab-tests results AB_TEST_ID --app UUID [--store-product-id ID]
 ```
 
 The setup status works for any app; the realtime URL and the performance test need the App Store key and the Apple
 access; Apple shows a message after the access, the URL and its own approval. `realtime-url configure`, `messages create`,
-`messages update`, `messages set-status`, `messages retry`, `messages resubmit`, `messages discard-locale` and
-`messages discard-images` ask in both modes: in a terminal `Apply? [y/N]`, with `--json`, a pipe or no terminal exit 6
-unless `--yes`. When Apple has the realtime URL of another server, `configure` warns that it replaces it:
-with no terminal it exits 6 also with `--yes`, unless `--replace-other-url` is given. `messages list` and `messages get`
+`messages update`, `messages set-status`, `messages retry`, `messages resubmit`, `messages discard-locale`,
+`messages discard-images`, each write of `audiences`, and `ab-tests start` and `stop` ask in both modes: in a terminal
+`Apply? [y/N]`, with `--json`, a pipe or no terminal exit 6 unless `--yes`. When Apple has the realtime URL of another
+server, `configure` warns that it replaces it: with no terminal it exits 6 also with `--yes`, unless `--replace-other-url` is given. `messages list` and `messages get`
 ask Apple for review results as the dashboard does, so they can start to show an approved message.
 
 `create` takes the message as a JSON file; a bullet point names its icon by `image_path`, relative to the file. `update`
@@ -955,6 +1003,80 @@ turned off; with neither flag the list has both. Read the message first (`messag
 A discard cannot be undone, and none of the four turns on an inactive message. They print the message as it is now: when there
 was nothing to fix, nothing changes and it is no error, so compare the statuses, and read the message again before the next
 action. Each is sent once: when its answer is lost (exit 5, or 4 on a 5xx) the result is unknown; read the message.
+
+`report` gives the metrics of the messages for a period, counted as the dashboard counts them, split by any combination of
+`message`, `product`, `country` and `date` (a repeated `--group-by`); with none, one total row. It is a read with no effect:
+it asks no question, needs no `--yes`, changes no message and sends nothing to Apple, so a script can run it with a
+read-only token. `messages list` counts the last 12 months; for another period, use `report`.
+
+```sh
+adapty retention-messaging report --app UUID --mode production --date-from 2026-11-02 --date-to 2026-11-08 \
+  --group-by message --group-by date --group-by country --csv > report.csv
+```
+
+The days are UTC and both ends count; the first day is at most 6 months ago. `--csv` and `--json` have every row. The CSV
+columns are, in this order:
+
+- `app_id`;
+- the chosen ones of `date`, `product_id`, `product_name`, `country`;
+- by message, `message_id`, `message_name`, `message_type` (`default`, `promo_offer`, `plan_switch`, `realtime`),
+  `message_status` (`live`, `inactive`, `in_review`, `rejected`), `message_started_at`, `promo_offer_id`,
+  `plan_switch_product_id` (several values joined with `;`, a list in `--json`);
+- `shown`, `retained`, `churned`, `pending`, `matured`, `saved_users`, `save_rate`, `retention_rate`, `saved_revenue`,
+  `calculated_at`.
+
+`retention_rate` is `retained / (retained + churned)` and `save_rate` is `saved_users / matured` (the shows older than 24
+hours), in percent. A rate with a zero divisor is empty (`null` in `--json`), not 0. To get the rate of several rows, sum
+their counts first. `saved_revenue` is not rounded: round only a sum. Outcomes are as of `calculated_at`, so the same days
+can give other numbers later. By message, a message with no shows has one row of zeros with no date, product or country.
+
+The country is the one of the last purchase before the show (at most 12 months old), else of the nearest event of the
+subscription, else `Unknown`; it can be wrong when the subscriber changed the store country. `message_started_at` can be
+later than the first show. In sandbox, outcomes can be missing: Adapty imports only production transactions for analytics.
+
+The Developer API, MCP and the CLI share the limits: 5 requests in 10 seconds and one running report for an app. On a 429
+the command waits as long as the server asks and tries again, at most 3 attempts. A report that takes more than 7 seconds
+is stopped with no data (exit 4) and is not repeated: use a shorter period or fewer breakdowns.
+
+**Audiences** say which subscribers see which message, in an app with audiences on. The first audience from the top that takes
+the subscriber and has a live message for the product answers; when none does, the default message shows. Each write takes
+`--list-version`, the version of the list that you read: when the list changed after that read, nothing is written (exit 4,
+`audience_list_version_conflict`). Read the list again and check the change against it; the CLI never reads it for you.
+
+`messages create --show-to` says who sees a new promo message or a realtime text (`"type": "realtime"`, a text that Adapty sends
+through an audience). With audiences on and no `--show-to`, the message gets an audience for everyone at the bottom of the list,
+and so does an inactive promo message that no audience serves when you activate it. With audiences off, `--show-to`, realtime texts and the
+audience writes are refused (`retention_audiences_disabled`).
+
+**A/B tests** split the subscribers of one audience between messages. The first variant is the message that the audience serves
+now; `"message_id": null` is the variant "Without this audience", whose subscribers go on to the next audience or the default
+message:
+
+```sh
+adapty retention-messaging ab-tests create --app UUID --mode production --audience UUID \
+  --variants '[{"message_id": "UUID", "weight": 80}, {"message_id": null, "weight": 20}]'
+```
+
+A Draft changes nothing that subscribers see. `start` locks the test and the segments and the message of its audience. `stop`
+cannot be undone and needs `--winner` or `--no-winner`. Each write of audiences and A/B tests is sent once: when its answer is
+lost, read the list or the test. The `--help` of each command has its full rules.
+
+### Profiles
+
+The profiles of the end users of an app: one profile with its access levels and events, the list, and the exact search.
+Reads only.
+
+```sh
+adapty profiles get --app UUID (--profile UUID | --customer-user-id ID) [--events-limit N] [--show-personal-data]
+adapty profiles list --app UUID [--country CODE]... [--page N] [--page-size N] [--show-personal-data]
+adapty profiles search --app UUID --query VALUE [--show-personal-data]
+```
+
+The CLI sends only the flags you give. The API masks the personal data (email, phone number, names, birthday,
+advertising IDs and the integration IDs) unless `--show-personal-data` is given, returns its
+default number of the newest events unless `--events-limit` is given, and refuses a value over its limit (exit 4).
+`search` matches a profile ID, customer user ID, email or store transaction ID exactly. A profile of another app, an
+unknown or a deleted profile, and an unknown customer user ID exit 4 with `profile_does_not_exist`.
 
 ### Virtual currencies
 

@@ -14,6 +14,8 @@ export default class RetentionMessagingProductsSuggest extends AdaptyCommand {
 
     static override description = 'A product with a disabled_reason cannot be picked: used means another message of the '
         + 'same type in the mode has it; no_default_message means a promo message needs a default message on that product first. '
+        + 'With audiences on, neither reason is given for a promo message or a realtime text: many messages can share a product, '
+        + 'no default message is needed, and the audiences decide who sees which. '
         + 'When you edit a message, give its id with --message-id so that its own products are not shown as used.';
 
     static override examples = [

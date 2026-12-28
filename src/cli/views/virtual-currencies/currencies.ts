@@ -1,5 +1,6 @@
 import { renderFooter } from '../list.js';
 import { renderRecord } from '../record.js';
+import { leftTable } from '../table.js';
 
 import type {
     UpsertedMappings,
@@ -12,13 +13,6 @@ import type {
  * The currencies of an app as text. The tables have the fields a person picks by; `--json` has every field of
  * the server, `updated_at` (the token of a write) included.
  */
-
-/** Every column left-aligned: the cells are words and ids. */
-export const leftTable = (rows: readonly string[][]): string => {
-    const widths = rows[0]?.map((_, column) => Math.max(...rows.map(row => row[column]?.length ?? 0))) ?? [];
-
-    return rows.map(row => row.map((cell, column) => cell.padEnd(widths[column] ?? 0)).join('  ').trimEnd()).join('\n');
-};
 
 export const renderCurrencyList = (page: VirtualCurrencyList): string => {
     const footer = `${renderFooter(page.meta.pagination)}; the app can have ${page.meta.remaining_count} more`;

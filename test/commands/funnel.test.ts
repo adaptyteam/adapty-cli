@@ -308,7 +308,7 @@ describe('flows funnel', () => {
             expect(fetchStub.callCount).to.equal(0);
         });
 
-        it('exits 4 with the text of the route for a flow without a published version (400) and for a flow that does not exist (404)', async () => {
+        it('exits 4 with the text of the route, the flag in place of its parameter, for a flow without a published version (400) and for a flow that does not exist (404)', async () => {
             const cases: [number, string][] = [
                 [400, 'Flow has no published version. Publish the flow or pass `flow_version_id`.'],
                 [404, 'Flow does not exist.'],
@@ -326,7 +326,7 @@ describe('flows funnel', () => {
                 fetchStub = undefined;
 
                 expect(error?.oclif?.exit, String(status)).to.equal(exitCode.api);
-                expect(error?.message, String(status)).to.contain(text);
+                expect(error?.message, String(status)).to.equal(text.replace('`flow_version_id`', '--flow-version-id'));
             }
         });
 

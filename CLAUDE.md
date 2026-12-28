@@ -58,7 +58,10 @@ src/
                      # one screen and is never repeated automatically, get waits by ID and with --output-dir saves the images;
                      # implementation in src/cli/commands/flows/renders, rules in src/sdk/adapty/flow-renders.ts);
                      # funnel/ (get, values — the screen funnel of one flow version, --csv is the dashboard CSV from the server;
-                     # implementation in src/cli/commands/flows/funnel);
+                     # get takes --answer and --split-by-answer; implementation in src/cli/commands/flows/funnel);
+                     # answers/ (catalog, get — the quiz questions of a version with their fact_key, and the answers
+                     # report; the flags in cli/base/adapty/answer-flags.ts, the refusals in cli/errors/flow-answers.ts,
+                     # implementation in src/cli/commands/flows/answers, rules in src/sdk/adapty/flow-answers.ts);
                      # versions/ (list, get, preview, rename, restore — the version history; restore asks before it
                      # replaces a draft, --yes needs --expected-updated-at); duplicate (a copy as a new flow;
                      # --to-app: a copy as a new unpublished flow in another app, with a checklist);
@@ -92,15 +95,22 @@ src/
     hypotheses/      # list, get, summary, by-ab-test, create (from a JSON file, always the batch route, client-minted
                      # hypothesis_id), accept, link, resolve, reresolve, unaccept, dismiss, restore, unlink — the backlog
                      # of changes per placement; implementation in src/cli/commands/hypotheses
-    retention-messaging/ # setup-status, realtime-url (get, configure — asks; another server's URL needs
+    retention-messaging/ # report (the metrics of a period by message, product, country and date, --csv; a read with no
+                     # effect: no question), setup-status, realtime-url (get, configure — asks; another server's URL needs
                      # --replace-other-url with no terminal), performance-test start, messages (list, get, create, update,
                      # set-status, retry, resubmit, discard-locale, discard-images — every write asks in both modes; the
-                     # last four share cli/base/adapty/retention-action-command.ts), products|promo-offers|plan-switches
-                     # suggest; Apple Retention Messaging. Implementation in src/cli/commands/retention-messaging, rules
+                     # last four share cli/base/adapty/retention-action-command.ts; create takes --show-to),
+                     # audiences (list, create, update, delete, order — every write asks and takes --list-version from the
+                     # user, never read for them; cli/base/adapty/retention-audience-command.ts), ab-tests (list, get,
+                     # create, update, delete, start, stop, results — only start and stop ask; stop needs --winner or
+                     # --no-winner; the writes extend cli/base/adapty/retention-write-command.ts), products|promo-offers|plan-switches suggest; Apple Retention Messaging. Implementation in src/cli/commands/retention-messaging, rules
                      # (PNG checks, the merge of an update, the multipart form) in src/sdk/adapty/retention-messaging
     skills/          # install — the Adapty skills into the coding agents on PATH, through each agent's own
                      # plugin or skills command. Implementation in src/cli/commands/skills
     access-levels/   # list, get, create, update; delete (asks first; implementation in src/cli/commands/access-levels)
+    profiles/        # get (--profile or --customer-user-id), list, search — reads only; each flag is sent only when
+                     # given (the server masks, cuts the events and picks the defaults). Implementation in
+                     # src/cli/commands/profiles, the resource in src/sdk/adapty/profiles
     virtual-currencies/ # list, get, create, update, mappings (upsert, delete), transactions list, profiles (transactions
                      # list, transactions create, balances get); create, the mapping writes and the profile adjustment ask
                      # (--yes; the mapping writes need --expected-updated-at with --yes); the adjustment sends an

@@ -58,7 +58,7 @@ Everything here would be the same for any HTTP API.
 ## sdk/adapty
 
 The Developer API assembled on top of core. `createAdapty(options)` builds one transport and hangs
-resources off it (`abTests`, `apps`, `auth`, `accessLevels`, `analytics`, `fallbacks`, `feedback`, `flows`, `fonts`, `hypotheses`, `migrations`, `placements`, `productGroups`, `productOffers`, `productPrices`, `products`, `refundSaver`, `segments`, `stores`, `virtualCurrencies`).
+resources off it (`abTests`, `apps`, `auth`, `accessLevels`, `analytics`, `fallbacks`, `feedback`, `flows`, `fonts`, `hypotheses`, `migrations`, `placements`, `productGroups`, `productOffers`, `productPrices`, `products`, `profiles`, `refundSaver`, `segments`, `stores`, `virtualCurrencies`).
 
 A resource owns everything about its entity: paths, request/response shapes, and its business
 rules as pure functions returning `Issue[]`. Rules return lists instead of throwing, so a table
@@ -120,7 +120,21 @@ command reads it and sends it back merged; the create and the update are never r
 `messages retry`, `resubmit`, `discard-locale` and `discard-images` are POSTs with no body, never retried either. Their
 answer is the message and does not say whether the action changed it, so the CLI prints the message as it is now and claims
 no change. `realtime-url configure`, `messages create`, `messages update`, `messages set-status` and these four ask first
-(exit 6 when nobody can answer).
+(exit 6 when nobody can answer). `report.ts` is the report of a period (`retention-messaging report`), one whole answer with no
+pages: a GET with no effect, retried like every read except on a 504, which says that the server stopped a report that is too
+long. A success without the rows or the `meta` fields that the CSV needs is a `malformed_response`. The columns come from
+`meta.group_by`, so a report with no rows has its header too (`cli/views/retention-report.ts`).
+`audiences.ts` and `ab-tests.ts` hold the audience list and the A/B tests of the audiences: the shapes, the bodies and the
+endpoint map of each, hung off `resource.ts` as `audiences` and `abTests`. Each audience write, and a create with `show_to`,
+sends the list version that the user gave as `--list-version`; the CLI never reads it for them, and on the 409
+`audience_list_version_conflict` its hint says to read the list again. Who an audience takes is always said
+(`--everyone`, or `--segment` and `--template`). `ab-tests start` and `stop` read the test first, so that the question names
+the split and the outcome; a stop takes exactly one of `--winner` and `--no-winner`. No write is retried.
+
+`profiles/` is the apps shape, reads only: `get.ts` and `list.ts` (the query of each read: a value is sent only when
+given, as given; the server masks the personal data, cuts the events, owns the limits and the defaults), `model.ts` and
+`resource.ts`. A profile has two reads, `get` by profile id and `getByCustomerUserId`; the command picks one by its flag.
+The list and the exact search are one route; the search is the list with `filter[search]`.
 
 `virtual-currencies/` is the apps shape: `create.ts`, `update.ts` (the read and both fields: the server clears the
 description on null), `mappings.ts` (the form of a mapping file, and the upsert body), `transactions.ts` (the ledger
@@ -182,6 +196,15 @@ types are in `flow-funnel.ts`, beside `metrics.ts`; the time zone header is the 
 has no `based_on` and no granularity, so it does not reuse the metrics body: `date_type`, `filters` (with `date`)
 and `flow_version_id` only when given. `csv` is the same POST with `?format=csv` and `accept: text/csv`; the server
 writes the CSV (the dashboard file) and the sdk returns its text, so the CLI builds none. The POSTs are never retried.
+The answer filters (`fact_filters`, one entry per question in the order given, a question given twice merged) and the
+split (`group_by_fact`) are in the body only when given, so a funnel without them sends what it always sent.
+
+`flows.answers` (`catalog`, `get`) is the quiz answers of one flow version (`flow-answers.ts`): `catalog` a GET of the
+questions with their `fact_key`, `get` the answers report, a POST of the funnel's body without the split, never
+retried. A question is named by the catalog's `fact_key` only; the sdk never builds or checks one. A refusal of an
+answer filter or of the split names the part in `errors` (`fact_filters.<i>.fact_key`, `group_by_fact`), while
+`error_code` is specific only for one refused key: the CLI puts the flag in place of each `errors` key
+(`cli/errors/flow-answers.ts`) and keeps the server's reason; a code of its own gets its hint in `cli/errors/hints.ts`.
 
 Responses pass through in the server's snake_case (that is what `--json` has always printed);
 input is camelCase, because that side is our API, not the server's.
@@ -275,9 +298,13 @@ text or JSON.
 - `base/adapty/fonts-command.ts` — `FontsCommand`, `AdaptyCommand` plus what the `fonts` commands share: a package
   sent file by file with its per-file report and exit code, and the flows that need a publish after a change of a
   family they use. Commands import it through `index.ts`.
-- `base/adapty/retention-action-command.ts` — `RetentionActionCommand`, `AdaptyCommand` plus what the four
+- `base/adapty/retention-write-command.ts` — `RetentionWriteCommand`, `AdaptyCommand` plus one write of
+  `retention-messaging`: the question, the one send with the advice on a lost answer, and the print.
+- `base/adapty/retention-action-command.ts` — `RetentionActionCommand`, `RetentionWriteCommand` plus what the four
   `retention-messaging messages` actions that fix a message share: the question, the one send with the advice on a lost
   answer, and the neutral result. Commands import it through `index.ts`.
+- `base/adapty/retention-audience-command.ts` — `RetentionAudienceCommand`, `RetentionWriteCommand` plus what the four
+  `retention-messaging audiences` writes share: the advice on a lost answer, and the list with its new version.
 - `base/adapty/metrics-flags.ts` — the flags and arguments only the metrics commands take (`--ids`, `--type`,
   `--csv`, `--depth` and the optional period flags), built on the shared `--filter` parser and `--timezone` of
   `flags.ts`, and `metricsInput`, where they meet the sdk's field names. Commands import them through `index.ts`.
@@ -336,7 +363,9 @@ text or JSON.
   give more fields. `views/metrics.ts` prints the metrics tree and rows (table,
   CSV; the CSV `level` cell is `root` for the root row, the node's `level` or empty for a child) and the filter values.
   `views/flow-funnel.ts` prints the screen funnel (summary, steps, and the screens of a
-  step that has more than one).
+  step that has more than one; split by an answer: what each segment bought, then each segment's users per step).
+  `views/flow-answers.ts` prints the answers catalog (one row per question) and the answers report (one table per
+  question).
 - `output/` — plain functions for a command whose stdout is a file: stream bytes to stdout, send the
   `--json` error object to stderr, check the raw argv for a flag (`output/file-to-stdout.ts`).
 - `commands/` — one class per command.
@@ -375,6 +404,8 @@ base/
 │   ├── metrics-flags.ts
 │   ├── migration-command.ts
 │   ├── retention-action-command.ts
+│   ├── retention-audience-command.ts
+│   ├── retention-write-command.ts
 │   ├── build.ts
 │   ├── flags.ts
 │   └── openSession.ts
@@ -440,7 +471,7 @@ resolve `../../base/adapty` to its index automatically. See
 | 3 | auth — no token, expired, or authorization refused |
 | 4 | api — the server rejected a well-formed request |
 | 5 | network — no whole answer came: the server was not reached, or the connection broke before the end of the answer body (a write can have gone through) |
-| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `flows draft update`, `flows layouts delete`, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `placements hide`, `products delete`, `products store-products upsert`, `delete`, `segments delete`, `access-levels delete`, `retention-messaging messages retry`, `resubmit`, `discard-locale`, `discard-images`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
+| 6 | confirm — nothing was done: the action cannot be undone or takes an object away, and needs `--yes` (`migrations run`, `ab-tests start`, `stop`, `replace`, `archive`, `products push`, `product-prices set`, `product-offers push`, `flows versions restore` over a draft, `flows versions get --output` over a file, `flows draft update`, `flows layouts delete`, `hypotheses resolve`, `reresolve`, `fonts faces replace`, `virtual-currencies create`, `mappings upsert`, `mappings delete`, `profiles transactions create`, `flows archive`, `paywalls archive`, `placements delete`, `placements hide`, `products delete`, `products store-products upsert`, `delete`, `segments delete`, `access-levels delete`, `retention-messaging messages retry`, `resubmit`, `discard-locale`, `discard-images`, `retention-messaging audiences create`, `update`, `delete`, `order`, `retention-messaging ab-tests start`, `stop`, the `stores` writes, also over a stored key with `--yes` and no `--replace`; the two mapping writes also with `--yes` and no `--expected-updated-at`) |
 | 130 | cancelled — Ctrl+C (128 + SIGINT) |
 
 ### The `--json` contract
@@ -481,8 +512,8 @@ use. Global flags belong to the base command; shared subsets stay composable obj
 ## Migration state
 
 The pre-sdk stack (`src/lib` + the commands written against it) is still there and still serves
-most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `asa budget-advisor`, `attribution`, `auth`, `cross-ab-tests`, `fallbacks`, `feedback`, `flows draft`, `flows duplicate`, `flows funnel`, `flows layouts`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
-`paywalls metrics`, `placements metrics`, `product-groups`, `product-offers`, `product-prices`, `products create|get|update|push|store-products`, `refund-saver`,
+most topics. The new stack serves `ab-tests`, `analytics`, `apps`, `asa budget-advisor`, `attribution`, `auth`, `cross-ab-tests`, `fallbacks`, `feedback`, `flows draft`, `flows duplicate`, `flows answers`, `flows funnel`, `flows layouts`, `flows metrics`, `flows publish`, `flows versions`, `fonts`, `hypotheses`, `migrations`,
+`paywalls metrics`, `placements metrics`, `product-groups`, `product-offers`, `product-prices`, `products create|get|update|push|store-products`, `profiles`, `refund-saver`,
 `skills`, `stores`, `virtual-currencies`, and the archive, restore and delete commands: `flows archive|restore`,
 `paywalls archive|restore`, `placements delete|hide|unhide`, `products delete`, `segments delete` and `access-levels delete`.
 

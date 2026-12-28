@@ -3,13 +3,8 @@ import { assertValid } from '../../../../../sdk/core/validation.js';
 import { AdaptyCommand } from '../../../../base/adapty/index.js';
 import { appIdFlag } from '../../../../input/app.js';
 import { cursorPageFlags, cursorPageParams } from '../../../../input/pagination.js';
-import {
-    ledgerFilterFlags,
-    ledgerParams,
-    optionalPeriodFlags,
-    profileAddress,
-    profileAddressFlags,
-} from '../../../../input/virtual-currencies.js';
+import { profileAddress, profileAddressFlags } from '../../../../input/profiles.js';
+import { ledgerFilterFlags, ledgerParams, optionalPeriodFlags } from '../../../../input/virtual-currencies.js';
 import { LEDGER_HELP, nextPageCommand, renderLedgerPage } from '../../../../views/virtual-currencies/ledger.js';
 
 import type { LedgerPage } from '../../../../../sdk/adapty/index.js';
