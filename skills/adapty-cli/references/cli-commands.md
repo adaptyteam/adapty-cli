@@ -84,7 +84,7 @@ An introductory offer (`offer_type` `introductory`, App Store only) has no `stor
 
 | Command                              | Required flags                  |
 |-------------------------------------|---------------------------------|
-| `paywalls list`                      | `--app`; optional `--kind custom\|legacy_builder` (only paywalls of that kind) |
+| `paywalls list`                      | `--app`; optional `--kind custom\|legacy_builder` (only paywalls of that kind), `--favorites` |
 | `paywalls get <paywall_id>`          | `--app`                         |
 | `paywalls create`                    | `--app`, `--title`, exactly one of `--products` (JSON list `[{"product_id": ...}]`, with optional `offer_id`, `fallback_offer_id`, `billing_plan_id`) and the deprecated `--product-id` (repeatable; no offer, no billing plan); optional `--remote-configs`, `--use-paywall-builder-v4`, `--screenshot-id`, `--builder-screenshot-id`, `--web-purchase-url` (`null` clears) |
 | `paywalls update <paywall_id>`       | `--app`, then either `--file <path\|->` (the body of `paywalls get --json`) or every field flag: `--title`, `--products` (or the deprecated `--product-id`), `--remote-configs`, `--use-paywall-builder-v4`/`--no-use-paywall-builder-v4`, `--screenshot-id`, `--builder-screenshot-id`, `--web-purchase-url`. A missing field is refused (exit 2), never reset; `--file` and a field flag cannot be mixed; a write replaces the whole remote config list |
@@ -102,7 +102,7 @@ Regular paywall and flow tests, and crossplacement tests (`cross-ab-tests`: one 
 
 | Command                         | Required flags                                                                     |
 |--------------------------------|-----------------------------------------------------------------------------------|
-| `ab-tests list`                 | `--app`; optional `--type paywall\|flow`, `--state`, `--placement` and `--segment` (each may repeat), `--search` |
+| `ab-tests list`                 | `--app`; optional `--type paywall\|flow`, `--state`, `--placement` and `--segment` (each may repeat), `--search`, `--favorites` |
 | `ab-tests get <ab_test_id>`     | `--app`                                                                            |
 | `ab-tests create`               | `--app`, `--title`, `--placement`, exactly one of `--paywalls` / `--flows` (the kind must match the placement: a flow placement takes flow tests); optional `--goal`, `--segment` or `--all-users` (a planned audience; none = none planned) |
 | `ab-tests update <ab_test_id>`  | the same as create, all sent again (`--placement` is required). A live or inactive test changes only title and goal: send the same arms, placement and audience again; a completed or archived test cannot change |
@@ -146,6 +146,18 @@ adapty ab-tests metrics get TEST_UUID --app APP_UUID --type paywall --date-from 
 **One-way actions** — `start`, `stop`, `replace` and `archive` change what real users see, or cannot be undone. In a terminal the CLI prints the effect and asks `Apply? [y/N]`; any answer but y or yes sends nothing (exit 1). With `--json`, a pipe or no terminal it sends nothing and exits 6 (`confirm_required`) with the effect in the message, unless `--yes` is given. Show the person the effect and wait for their yes before you pass `--yes`.
 
 **A started test** — only a draft starts. `stop` makes the test completed. `archive` refuses a live test. `replace` needs a live test and gives a new test id.
+
+## Favorites
+
+The user's own marks, the stars in the dashboard. Personal: other members do not see them, and a mark does not change the item.
+
+| Command                                | Required flags |
+|---------------------------------------|----------------|
+| `favorites list`                       | `--app`; IDs only: `flow_ids`, `paywall_ids`, `placement_ids`, `ab_test_ids`. A deleted or archived item stays in the list |
+| `favorites add <type> <object_id>`     | `--app`; the type is `flow`, `paywall`, `placement` or `ab_test` (a regular or a crossplacement test). Can be repeated; needs write access |
+| `favorites remove <type> <object_id>`  | `--app`; the same types. Can be repeated; needs write access |
+
+`--favorites` on `flows list`, `paywalls list`, `placements list`, `ab-tests list` and `cross-ab-tests list` keeps only the favorites, with their names. Each item of these lists has `is_favorite`.
 
 ## Hypotheses
 
@@ -214,7 +226,7 @@ An item without `hypothesis_id` gets a new one, printed to stderr before the req
 
 | Command                           | Required flags                                    |
 |----------------------------------|--------------------------------------------------|
-| `placements list`                 | `--app`; optional `--type paywall\|flow\|onboarding` (only placements of that type) |
+| `placements list`                 | `--app`; optional `--type paywall\|flow\|onboarding` (only placements of that type), `--favorites` |
 | `placements get <placement_id>`   | `--app`                                           |
 | `placements create`               | `--app`, `--title`, `--developer-id`, exactly one of `--audiences` or `--paywall-id` (deprecated) |
 | `placements update <placement_id>` | `--app`, `--title`, `--developer-id`, exactly one of `--audiences` or `--paywall-id` (deprecated) |

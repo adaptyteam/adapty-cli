@@ -93,6 +93,8 @@ export type PaywallKind = 'custom' | 'legacy_builder';
 /** One item of a paywall list: the list answer has no remote configs. */
 export type PaywallSummaryDTO = {
     id: string;
+    /** Whether the owner of the token starred it. Only a list has it; an older server leaves it out. */
+    is_favorite?: boolean;
     readonly kind: PaywallKind;
     products: PaywallProductDTO[];
     title: string;
@@ -130,6 +132,8 @@ export type FlowStatus = string;
 
 export type FlowDTO = {
     id: string;
+    /** Whether the owner of the token starred it. Only a list has it; an older server leaves it out. */
+    is_favorite?: boolean;
     name: string;
     /** The live version; null when the flow was never published. */
     published_flow_version_id?: null | string;
@@ -306,6 +310,8 @@ export type PlacementSummaryDTO = {
      * Optional — the paywall placements list leaves it out.
      */
     is_active?: boolean;
+    /** Whether the owner of the token starred it. Only a list has it; an older server leaves it out. */
+    is_favorite?: boolean;
     title: string;
     /** What the placement shows; null for a placement made without a type. */
     type?: 'flow' | 'onboarding' | 'paywall' | null;

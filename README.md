@@ -179,7 +179,7 @@ the product.
 ### Paywalls
 
 ```sh
-adapty paywalls list --app UUID [--kind custom|legacy_builder] [--page N] [--page-size N]
+adapty paywalls list --app UUID [--kind custom|legacy_builder] [--favorites] [--page N] [--page-size N]
 adapty paywalls get --app UUID PAYWALL_ID
 adapty paywalls create --app UUID --title "Name" --products JSON [--remote-configs JSON] [--use-paywall-builder-v4] [--screenshot-id ID|null] [--builder-screenshot-id ID|null] [--web-purchase-url URL|null]
 adapty paywalls update --app UUID PAYWALL_ID (--file PATH|- | --title "Name" --products JSON --remote-configs JSON (--use-paywall-builder-v4 | --no-use-paywall-builder-v4) --screenshot-id ID|null --builder-screenshot-id ID|null --web-purchase-url URL|null)
@@ -212,7 +212,7 @@ it back from the archive and does not ask: it makes nothing unavailable. `archiv
 ### Placements
 
 ```sh
-adapty placements list --app UUID [--type paywall|flow|onboarding] [--page N] [--page-size N]
+adapty placements list --app UUID [--type paywall|flow|onboarding] [--favorites] [--page N] [--page-size N]
 adapty placements get --app UUID PLACEMENT_ID
 adapty placements create --app UUID [flags]
 adapty placements update --app UUID PLACEMENT_ID [flags]
@@ -229,7 +229,7 @@ cross-placement A/B test. In a terminal it prints the effect and asks `Apply? [y
 Regular paywall and flow tests. `list` shows flow tests unless `--type paywall` is given.
 
 ```sh
-adapty ab-tests list --app UUID [--type paywall|flow] [--state live|draft|completed|inactive|archived] [--placement UUID]... [--segment UUID]... [--search TEXT] [--page N] [--page-size N]
+adapty ab-tests list --app UUID [--type paywall|flow] [--state live|draft|completed|inactive|archived] [--placement UUID]... [--segment UUID]... [--search TEXT] [--favorites] [--page N] [--page-size N]
 adapty ab-tests get --app UUID TEST_ID
 adapty ab-tests create --app UUID --title "Price test" [--goal TEXT] --placement UUID [--segment UUID | --all-users] (--paywalls JSON | --flows JSON)
 adapty ab-tests update --app UUID TEST_ID [the flags of create]
@@ -258,7 +258,7 @@ placement and audience again. A completed or archived test cannot change.
 One test whose variants run on several placements at once. Read-only: create, start and stop it in the dashboard, where its results are too.
 
 ```sh
-adapty cross-ab-tests list --app UUID [--type paywall|flow] [--state live|draft|completed|inactive|archived] [--placement UUID]... [--segment UUID]... [--search TEXT] [--page N] [--page-size N]
+adapty cross-ab-tests list --app UUID [--type paywall|flow] [--state live|draft|completed|inactive|archived] [--placement UUID]... [--segment UUID]... [--search TEXT] [--favorites] [--page N] [--page-size N]
 adapty cross-ab-tests get --app UUID TEST_ID
 ```
 
@@ -267,6 +267,22 @@ variant shows on each placement. `placements get` shows such a test as a `cross_
 `ab_test_id` is the `TEST_ID`.
 
 `placements list` and `placements get` show the placement `type` (`paywall`, `flow` or `onboarding`; `--json` has `null` for a placement without one, the table leaves it out).
+
+### Favorites
+
+Your own marks on flows, paywalls, placements and A/B tests, the same ones as the stars in the dashboard. Other members do
+not see them, and a mark does not change the item.
+
+```sh
+adapty favorites list --app UUID
+adapty favorites add TYPE OBJECT_ID --app UUID       # TYPE: flow, paywall, placement or ab_test
+adapty favorites remove TYPE OBJECT_ID --app UUID
+```
+
+`list` prints IDs only, and a deleted or archived item stays in it. For names, add `--favorites` to `flows list`,
+`paywalls list`, `placements list`, `ab-tests list` or `cross-ab-tests list`; those lists also show whether each item is a
+favorite (`is_favorite` in `--json`). `ab_test` is a regular or a crossplacement test. `add` and `remove` can be repeated:
+the second call changes nothing. Both need write access.
 
 ### Hypotheses
 
@@ -371,7 +387,7 @@ Apple ids and names the segment the way the dashboard does (see [Apple Search Ad
 ### Flows
 
 ```sh
-adapty flows list --app UUID [--page N] [--page-size N]
+adapty flows list --app UUID [--favorites] [--page N] [--page-size N]
 adapty flows get --app UUID FLOW_ID
 adapty flows create --app UUID --name "Name"
 adapty flows config get --app UUID FLOW_ID

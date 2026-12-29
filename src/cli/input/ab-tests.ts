@@ -6,6 +6,7 @@ import {
 import { usageError } from '../errors.js';
 import { glossary, P_VALUE_REASON_TEXTS, PREDICT_REASON_TEXTS, PROBABILITY_REASON_TEXTS } from '../views/ab-tests/reasons.js';
 
+import { favoritesFlag } from './favorites.js';
 import { pageParams, paginationFlags } from './pagination.js';
 import { uuidParser } from './uuid.js';
 
@@ -144,6 +145,7 @@ export const requiredPlacementFlag = (description: string) => ({
  */
 export const abTestListFlags = {
     ...paginationFlags,
+    ...favoritesFlag,
     placement: Flags.string({
         description: 'Only the tests of this placement (ID); repeat it for several placements',
         multiple: true,
@@ -167,6 +169,7 @@ export const abTestListFlags = {
 };
 
 type AbTestListFlags = Parameters<typeof pageParams>[0] & Pick<ListAbTestsParams, 'search' | 'state' | 'type'> & {
+    favorites?: boolean | undefined;
     placement?: string[] | undefined;
     segment?: string[] | undefined;
 };
@@ -174,6 +177,7 @@ type AbTestListFlags = Parameters<typeof pageParams>[0] & Pick<ListAbTestsParams
 /** The one place where the list flags meet sdk field names. */
 export const abTestListParams = (flags: AbTestListFlags): ListAbTestsParams => ({
     ...pageParams(flags),
+    favoritesOnly: flags.favorites,
     placementIds: flags.placement,
     search: flags.search,
     segmentIds: flags.segment,

@@ -1,9 +1,11 @@
 import { Command, Flags } from '@oclif/core';
 
 import { appIdFlag } from '../../cli/input/app.js';
+import { favoritesFlag } from '../../cli/input/favorites.js';
 import { createAuthenticatedClient } from '../../lib/client-from-config.js';
 import { paginationFlags, paginationParams } from '../../lib/flags.js';
 import { printList } from '../../lib/output.js';
+import { favoriteQuery } from '../../sdk/adapty/index.js';
 
 import type { PaywallSummaryDTO } from '../../lib/api-schemas.js';
 import type { PaginatedResponse } from '../../lib/flags.js';
@@ -27,6 +29,7 @@ export default class PaywallsList extends Command {
     static override flags = {
         ...appIdFlag,
         ...paginationFlags,
+        ...favoritesFlag,
         // The server owns the list of kinds and answers a wrong one with a 400 that names them
         kind: Flags.string({ description: 'Only paywalls of this kind: custom or legacy_builder' }),
     };
@@ -37,7 +40,7 @@ export default class PaywallsList extends Command {
 
         const result = await client.get<PaginatedResponse<PaywallSummaryDTO>>(
             `/apps/${flags.app}/paywalls`,
-            { ...paginationParams(flags), 'filter[kind]': flags.kind },
+            { ...paginationParams(flags), ...favoriteQuery(flags.favorites), 'filter[kind]': flags.kind },
         );
 
         printList(result.data, this.log.bind(this), result.meta.pagination);

@@ -168,6 +168,9 @@
       "fallbacks": {
         "description": "Download fallback files to bundle in your app"
       },
+      "favorites": {
+        "description": "Your favorite flows, paywalls, placements and A/B tests"
+      },
       "refund-saver": {
         "description": "Refund Saver: turn it on or off, the refund preferences, store readiness, profile settings, the refund requests and the metrics"
       },

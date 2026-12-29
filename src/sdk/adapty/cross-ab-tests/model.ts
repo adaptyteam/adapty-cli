@@ -49,7 +49,11 @@ type CrossAbTestBase = {
 };
 
 /** What list answers with: the variants have no content there. */
-export type CrossAbTestSummary = CrossAbTestBase & { variants: CrossAbTestVariantSummary[] };
+export type CrossAbTestSummary = CrossAbTestBase & {
+    /** Whether the owner of the token starred it. Only a list has it; an older server leaves it out. */
+    is_favorite?: boolean;
+    variants: CrossAbTestVariantSummary[];
+};
 
 export type CrossAbTestDetail = CrossAbTestBase & {
     goal: string;

@@ -21,6 +21,8 @@ export type AbTestPlacement = {
 
 export type AbTestSummary = {
     ab_test_id: string;
+    /** Whether the owner of the token starred it. Only a list has it; an older server leaves it out. */
+    is_favorite?: boolean;
     /** `[]` is "All users", `null` is no audience at all (a draft that has none planned). */
     segment_ids: null | string[];
     /** The order of the running audience in its placement, 0 is first. `null` for a draft. */
