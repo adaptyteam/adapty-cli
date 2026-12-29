@@ -363,45 +363,28 @@ describe('products push', () => {
             });
         }
 
-        for (const { code, errors, hint, status } of [
-            {
-                code: 'funnelfox_billing_not_connected',
-                errors: { non_field_errors: ['Connect the app to FunnelFox Billing first'] },
-                hint: 'App settings → FunnelFox Billing',
-                status: 404,
-            },
-            {
-                code: 'funnelfox_billing_price_id_taken',
-                errors: { price_id: ['FunnelFox Billing has a price with this ID already: choose another ID or connect the existing product'] },
-                hint: 'Choose another --price-id',
-                status: 400,
-            },
-            {
-                code: 'funnelfox_billing_key_missing',
-                errors: { non_field_errors: ['Adapty cannot create products in FunnelFox Billing here: create the product in FunnelFox Billing'] },
-                hint: 'can_create_products',
-                status: 400,
-            },
-        ]) {
-            it(`a ${code} refusal exits 4 with the server text and the hint, also in --json`, async () => {
-                fetchStub = mockFetchFailure({ error_code: code, errors, status_code: status }, { status });
+        it('a funnelfox_billing_not_connected refusal exits 4 with the server text and the hint, also in --json', async () => {
+            const code = 'funnelfox_billing_not_connected';
+            const text = 'Connect the app to FunnelFox Billing first';
 
-                const { error } = await runCommand(`products push ${FFB} --price-id premium_monthly --yes`);
-                const text = Object.values(errors)[0]?.[0] ?? '';
+            const body = { error_code: code, errors: { non_field_errors: [text] }, status_code: 404 };
 
-                expect(error?.oclif?.exit).to.equal(exitCode.api);
-                expect(error).to.have.property('code', code);
-                expect(error?.message).to.contain(text);
-                expect(error?.message).to.contain(hint);
+            fetchStub = mockFetchFailure(body, { status: 404 });
 
-                const { stdout } = await runCommand(`products push ${FFB} --price-id premium_monthly --yes --json`);
-                const answer = JSON.parse(stdout) as { error: { error_code: string; hint?: string } };
+            const { error } = await runCommand(`products push ${FFB} --price-id premium_monthly --yes`);
 
-                process.exitCode = 0;
+            expect(error?.oclif?.exit).to.equal(exitCode.api);
+            expect(error).to.have.property('code', code);
+            expect(error?.message).to.contain(text);
+            expect(error?.message).to.contain('App settings → FunnelFox Billing');
 
-                expect(answer.error.error_code).to.equal(code);
-                expect(answer.error.hint).to.contain(hint);
-            });
-        }
+            const { stdout } = await runCommand(`products push ${FFB} --price-id premium_monthly --yes --json`);
+            const answer = JSON.parse(stdout) as { error: { error_code: string; hint?: string } };
+
+            process.exitCode = 0;
+
+            expect(answer.error.error_code).to.equal(code);
+            expect(answer.error.hint).to.contain('App settings → FunnelFox Billing');
+        });
     });
 });

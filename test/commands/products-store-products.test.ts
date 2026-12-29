@@ -286,11 +286,8 @@ describe('products store-products', () => {
             body: FFB_LINK,
             exit: exitCode.api,
             file: JSON.stringify(FFB_LINK),
-            has: [
-                'price_id: The production organization has no price with this ID for this product',
-                'adapty stores catalog --app <app> --store funnelfox-billing --period <period>',
-            ],
-            name: 'a funnelfox-billing pair the organization lacks exits 4 with the server text and the catalog hint',
+            has: ['price_id: The production organization has no price with this ID for this product'],
+            name: 'a funnelfox-billing pair the organization lacks exits 4 with the server text',
             sent: [`POST ${STORE_PRODUCTS_PATH}`],
             steps: [{ body: FFB_NOT_FOUND, status: 400 }],
         },

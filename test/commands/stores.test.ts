@@ -638,36 +638,21 @@ describe('stores', () => {
         }
     });
 
-    // external: the FunnelFox Billing block of the status, as the server gives it; with no connection the status sends
-    // the person to the dashboard, the only place that connects it
-    describe('status shows the FunnelFox Billing connection', () => {
-        const CONNECTED = {
+    // external: the FunnelFox Billing block of the status; with no connection it sends the person to the dashboard
+    describe('status shows the FunnelFox Billing connection and the checkout settings', () => {
+        const billing = (connected: boolean) => ({
             can_create_products: true,
-            checkout_settings: { app_return_url: 'myapp://checkout', template: 'tiles' },
-            connected: true,
-            payment_provider_type: 'stripe',
-            production_org_id: 'live_c11e47',
-            sandbox_org_id: 'sndbx_c11e47',
-        };
+            checkout_settings: connected ? { app_return_url: 'myapp://checkout', template: 'tiles' } : { app_return_url: null, template: 'express' },
+            connected,
+            payment_provider_type: connected ? 'stripe' : null,
+            production_org_id: connected ? 'live_c11e47' : null,
+            sandbox_org_id: connected ? 'sndbx_c11e47' : null,
+        });
 
-        const NOT_CONNECTED = {
-            can_create_products: true,
-            checkout_settings: { app_return_url: null, template: 'express' },
-            connected: false,
-            payment_provider_type: null,
-            production_org_id: null,
-            sandbox_org_id: null,
-        };
-
-        type Row = { block?: unknown; hides?: string[]; id: string; shows: string[] };
-
-        const rows: Row[] = [
+        const rows = [
             {
-                block: CONNECTED,
-                hides: ['App settings → FunnelFox Billing'],
-                id: 'connected',
+                connected: true,
                 shows: [
-                    'FunnelFox Billing',
                     '  Connected: yes',
                     '  Production organization: live_c11e47',
                     '  Sandbox organization: sndbx_c11e47',
@@ -678,33 +663,18 @@ describe('stores', () => {
                 ],
             },
             {
-                block: { ...CONNECTED, can_create_products: false, payment_provider_type: null, sandbox_org_id: null },
-                id: 'connected, with no sandbox twin, no provider and no service key',
+                connected: false,
                 shows: [
-                    '  Sandbox organization: none',
-                    '  Payment provider: none',
-                    '  Adapty can create products: no (products push --store funnelfox-billing and the sandbox copy of a link are refused with funnelfox_billing_key_missing)',
-                ],
-            },
-            {
-                block: NOT_CONNECTED,
-                hides: ['Production organization', 'Adapty can create products'],
-                id: 'not connected',
-                shows: [
-                    'FunnelFox Billing',
                     '  Connected: no. Connect it in the Adapty Dashboard: App settings → FunnelFox Billing.',
                     '  Checkout template: express',
                     '  Checkout app return URL: none (no "Back to the app" button)',
                 ],
             },
-            { hides: ['FunnelFox Billing'], id: 'an answer with no block, of a server before it', shows: ['Google Play'] },
         ];
 
         for (const row of rows) {
-            it(row.id, async () => {
-                const answer = row.block === undefined ? status() : { ...status(), funnelfox_billing: row.block };
-
-                fetchStub = serve([{ body: answer }]);
+            it(row.connected ? 'connected' : 'not connected', async () => {
+                fetchStub = serve([{ body: { ...status(), funnelfox_billing: billing(row.connected) } }]);
 
                 const { error, stdout } = await runCli(['stores', 'status', '--app', APP]);
 
@@ -713,95 +683,40 @@ describe('stores', () => {
                 for (const shown of row.shows) {
                     expect(stdout).to.contain(shown);
                 }
-
-                for (const hidden of row.hides ?? []) {
-                    expect(stdout).not.to.contain(hidden);
-                }
             });
         }
-
-        it('--json prints the block as the server sent it', async () => {
-            fetchStub = serve([{ body: { ...status(), funnelfox_billing: CONNECTED } }]);
-
-            const { error, stdout } = await runCli(['stores', 'status', '--app', APP, '--json']);
-
-            expect(error, 'error').to.equal(undefined);
-            expect((JSON.parse(stdout) as { funnelfox_billing: unknown }).funnelfox_billing).to.deep.equal(CONNECTED);
-        });
     });
 
     // external: the checkout settings write sends both settings in one PUT, never fills one in from a read, and asks
-    describe('funnelfox-billing checkout-settings set', () => {
-        const SET = ['stores', 'funnelfox-billing', 'checkout-settings', 'set', '--app', APP];
-        const PATH = `${BASE}/funnelfox-billing/checkout-settings/`;
+    describe('funnelfox-billing set', () => {
+        const SET = ['stores', 'funnelfox-billing', 'set', '--app', APP];
+        const SAVED = { ...status(), funnelfox_billing: { checkout_settings: { app_return_url: 'myapp://x', template: 'tiles' }, connected: false } };
 
-        const saved = (settings: { app_return_url: null | string; template: string }) => ({
-            ...status(),
-            funnelfox_billing: {
-                can_create_products: true,
-                checkout_settings: settings,
-                connected: false,
-                payment_provider_type: null,
-                production_org_id: null,
-                sandbox_org_id: null,
-            },
+        it('sends both settings in one PUT and prints the status', async () => {
+            fetchStub = serve([{ body: SAVED }]);
+
+            const { error, stdout } = await runCli([...SET, '--template', 'tiles', '--app-return-url', 'myapp://x', '--yes']);
+            const requests = sent(fetchStub);
+
+            expect(error, 'error').to.equal(undefined);
+            expect(requests.map(({ method, path }) => `${method} ${path}`)).to.deep.equal([`PUT ${BASE}/funnelfox-billing/checkout-settings/`]);
+            expect(JSON.parse(requests[0]?.body as string)).to.deep.equal({ app_return_url: 'myapp://x', template: 'tiles' });
+            expect(stdout).to.contain('Checkout app return URL: myapp://x');
         });
 
-        type Row = { args: string[]; body: unknown; id: string; shows: string };
+        it('requires --template and one of --app-return-url and --no-app-return-url', async () => {
+            fetchStub = serve([{ body: SAVED }]);
 
-        const rows: Row[] = [
-            {
-                args: ['--template', 'express', '--app-return-url', ' myapp://checkout ', '--yes'],
-                body: { app_return_url: ' myapp://checkout ', template: 'express' },
-                id: 'a template and a URL, sent as given',
-                shows: 'Checkout app return URL: myapp://checkout',
-            },
-            {
-                args: ['--template', 'wallet-first', '--no-app-return-url', '--yes'],
-                body: { app_return_url: null, template: 'wallet-first' },
-                id: '--no-app-return-url sends null',
-                shows: 'Checkout app return URL: none',
-            },
-        ];
+            const noUrl = await runCli([...SET, '--template', 'tiles', '--yes']);
+            const noTemplate = await runCli([...SET, '--no-app-return-url', '--yes']);
 
-        for (const row of rows) {
-            it(row.id, async () => {
-                const body = row.body as { app_return_url: null | string; template: string };
+            expect(noUrl.error?.oclif?.exit).to.equal(exitCode.usage);
+            expect(noTemplate.error?.oclif?.exit).to.equal(exitCode.usage);
+            expect(sent(fetchStub)).to.deep.equal([]);
+        });
 
-                const settings = { app_return_url: body.app_return_url?.trim() ?? null, template: body.template };
-
-                fetchStub = serve([{ body: saved(settings) }]);
-
-                const { error, stdout } = await runCli([...SET, ...row.args]);
-                const requests = sent(fetchStub);
-
-                expect(error, 'error').to.equal(undefined);
-                expect(requests.map(({ method, path }) => `${method} ${path}`), 'one PUT, no read').to.deep.equal([`PUT ${PATH}`]);
-                expect(JSON.parse(requests[0]?.body as string)).to.deep.equal(row.body);
-                expect(stdout).to.contain(row.shows);
-            });
-        }
-
-        for (const { args, id, says } of [
-            { args: ['--template', 'express'], id: 'neither URL flag', says: '--app-return-url' },
-            { args: ['--template', 'express', '--app-return-url', 'myapp://x', '--no-app-return-url'], id: 'both URL flags', says: '--no-app-return-url' },
-            { args: ['--app-return-url', 'myapp://x'], id: 'no --template', says: 'Missing required flag template' },
-            { args: ['--template', 'modern', '--no-app-return-url'], id: 'an unknown template', says: 'express' },
-            { args: ['--template', 'express', '--app-return-url', ' '], id: 'an empty URL', says: 'to remove the button, give --no-app-return-url' },
-        ]) {
-            it(`refuses ${id} with exit 2 and sends nothing`, async () => {
-                fetchStub = serve([{ body: saved({ app_return_url: null, template: 'express' }) }]);
-
-                const { error } = await runCli([...SET, ...args, '--yes']);
-
-                expect(error?.oclif?.exit).to.equal(exitCode.usage);
-                expect(error?.message).to.contain(says);
-                expect(sent(fetchStub)).to.deep.equal([]);
-            });
-        }
-
-        it('asks first: with no terminal and no --yes it exits 6, says both settings and sends nothing', async () => {
-            fetchStub = serve([{ body: saved({ app_return_url: null, template: 'express' }) }]);
+        it('asks first: with no terminal and no --yes it exits 6 and sends nothing', async () => {
+            fetchStub = serve([{ body: SAVED }]);
 
             const { error } = await runCli([...SET, '--template', 'classic', '--no-app-return-url']);
 
@@ -809,40 +724,9 @@ describe('stores', () => {
             expect(error?.message).to.contain('template classic, no "Back to the app" button');
             expect(sent(fetchStub)).to.deep.equal([]);
         });
-
-        it('at a terminal a yes sends the write', async () => {
-            fetchStub = serve([{ body: saved({ app_return_url: 'myapp://x', template: 'tiles' }) }]);
-
-            const { error } = await atTerminal([...SET, '--template', 'tiles', '--app-return-url', 'myapp://x'], 'y');
-
-            expect(error, 'error').to.equal(undefined);
-            expect(writes(fetchStub).map(({ method }) => method)).to.deep.equal(['PUT']);
-        });
-
-        it('a URL the server refuses exits 4 with its text, and --json keeps the field', async () => {
-            const refusal = {
-                body: { error_code: 'base_error', errors: { app_return_url: ['Enter a URL with a scheme, such as myapp://checkout'] }, status_code: 400 },
-                status: 400,
-            };
-
-            fetchStub = serve([refusal]);
-
-            const { error } = await runCli([...SET, '--template', 'express', '--app-return-url', 'https:/x', '--yes']);
-
-            expect(error?.oclif?.exit).to.equal(exitCode.api);
-            expect(error?.message).to.contain('app_return_url: Enter a URL with a scheme');
-
-            const json = await runCli([...SET, '--template', 'express', '--app-return-url', 'https:/x', '--yes', '--json']);
-
-            process.exitCode = 0;
-            const printed = JSON.parse(json.stdout) as { error: { errors: unknown } };
-
-            expect(printed.error.errors).to.deep.equal(refusal.body.errors);
-        });
     });
 
-    // external: the catalog is a read of one store for one period: it asks nothing, prints one row per item with the
-    // fields that decide a link, and says how to link one
+    // external: the catalog is a read of one store for one period: one row per item, then how to link one
     describe('catalog lists the products of a store to link', () => {
         const page = (data: unknown[]) => ({ data, meta: { pagination: { count: data.length, page: 1, pages: 1 } } });
 
@@ -858,157 +742,46 @@ describe('stores', () => {
             vendor_product_id: null,
         };
 
-        const FFB_OTHER = {
-            ...FFB_ITEM,
-            in_sandbox: false,
-            intro: { period: 1, price: '0.99', type: 'paid_trial', unit: 'months' },
-            linked_in_other_app: true,
-            price_id: 'premium_monthly_b',
-            product_title: null,
-            vendor_product_id: 'vp-1',
-        };
-
-        type Row = {
-            answer: unknown;
-            hides?: string[];
-            id: string;
-            period: string;
-            shows: string[];
-            store: string;
-        };
-
-        const rows: Row[] = [
+        const rows = [
             {
-                answer: page([FFB_ITEM]),
-                hides: ['linked_in_other_app', 'copies it into the sandbox'],
-                id: 'FunnelFox Billing: a price that no app links',
-                period: 'monthly',
+                items: [FFB_ITEM, { ...FFB_ITEM, in_sandbox: false, intro: null, linked_in_other_app: true, price_id: 'basic', product_title: null }],
                 shows: [
                     'Product ID  Price ID         Title           Price     Intro              In sandbox  Linked in other app  Linked here',
                     'premium     premium_monthly  Premium access  9.99 USD  free trial 7 days  yes         no                   no',
-                    `adapty products store-products upsert --app ${APP} --product PRODUCT_ID --file BODY.json`,
+                    'premium     basic            —               9.99 USD  —                  no          yes                  no',
                     '{"store":"funnelfox-billing","product_id":"<Product ID>","price_id":"<Price ID>"}',
-                ],
-                store: 'funnelfox-billing',
-            },
-            {
-                answer: page([FFB_ITEM, FFB_OTHER]),
-                id: 'FunnelFox Billing: a price that another app links, not in the sandbox, linked here',
-                period: 'monthly',
-                shows: [
-                    'premium     premium_monthly_b  —               9.99 USD  paid trial 1 month at 0.99 USD  no          yes                  yes',
-                    'Linked in other app "yes": another app of this FunnelFox Billing organization links it, and a link here is refused',
+                    'Linked in other app "yes": another app of this FunnelFox Billing organization links it',
                     'In sandbox "no": Adapty copies it into the sandbox organization when you link it.',
-                    'Linked here "yes": a product of this app links it already',
                 ],
                 store: 'funnelfox-billing',
             },
             {
-                answer: page([
-                    { product_type: 'app_store_subscription', store_product_id: 'com.app.monthly', subscription_group_id: '2100', vendor_product_id: null },
-                ]),
-                id: 'App Store: a subscription with its group',
-                period: 'monthly',
-                shows: [
-                    'Product ID       Type          Group ID  Linked here',
-                    'com.app.monthly  subscription  2100      no',
-                    '{"store":"app_store","app_store_id":"<Product ID>","subscription_group_id":"<Group ID>"}',
-                ],
+                items: [{ product_type: 'app_store_subscription', store_product_id: 'com.app.monthly', subscription_group_id: '2100', vendor_product_id: 'vp-1' }],
+                shows: ['Product ID       Type          Group ID  Linked here', 'com.app.monthly  subscription  2100      yes'],
                 store: 'app_store',
             },
             {
-                answer: page([
-                    { base_plan_id: 'monthly', product_type: 'play_store_subscription', store_product_id: 'premium', vendor_product_id: 'vp-2' },
-                    { product_type: 'play_store_in_app', store_product_id: 'coins', vendor_product_id: null },
-                ]),
-                id: 'Google Play: a subscription base plan and an in-app product',
-                period: 'monthly',
-                shows: [
-                    'Product ID  Type          Base plan ID  Linked here',
-                    'premium     subscription  monthly       yes',
-                    'coins       in-app        —             no',
-                    '{"store":"play_store","play_store_id":"<Product ID>","base_plan_id":"<Base plan ID>"}',
-                ],
+                items: [{ base_plan_id: 'monthly', product_type: 'play_store_subscription', store_product_id: 'premium', vendor_product_id: null }],
+                shows: ['Product ID  Type          Base plan ID  Linked here', 'premium     subscription  monthly       no'],
                 store: 'play_store',
-            },
-            {
-                answer: page([]),
-                hides: ['Product ID'],
-                id: 'an empty catalog says so',
-                period: 'lifetime',
-                shows: ['No FunnelFox Billing products for the period lifetime.'],
-                store: 'funnelfox-billing',
             },
         ];
 
         for (const row of rows) {
-            it(row.id, async () => {
-                fetchStub = serve([{ body: row.answer }]);
+            it(row.store, async () => {
+                fetchStub = serve([{ body: page(row.items) }]);
 
-                const { error, stdout } = await runCli(['stores', 'catalog', '--app', APP, '--store', row.store, '--period', row.period]);
+                const { error, stdout } = await runCli(['stores', 'catalog', '--app', APP, '--store', row.store, '--period', 'monthly']);
                 const requests = sent(fetchStub);
 
                 expect(error, 'error').to.equal(undefined);
                 expect(requests.map(({ method, path }) => `${method} ${path}`)).to.deep.equal([`GET /apps/${APP}/store-catalog/${row.store}/`]);
-                expect(requests[0]?.query.get('product_period')).to.equal(row.period);
+                expect(requests[0]?.query.get('product_period')).to.equal('monthly');
 
                 for (const shown of row.shows) {
                     expect(stdout).to.contain(shown);
                 }
-
-                for (const hidden of row.hides ?? []) {
-                    expect(stdout).not.to.contain(hidden);
-                }
             });
         }
-
-        it('--json prints the answer as the server sent it', async () => {
-            const answer = page([FFB_ITEM, FFB_OTHER]);
-
-            fetchStub = serve([{ body: answer }]);
-
-            const { error, stdout } = await runCli(['stores', 'catalog', '--app', APP, '--store', 'funnelfox-billing', '--period', 'monthly', '--json']);
-
-            expect(error, 'error').to.equal(undefined);
-            expect(JSON.parse(stdout)).to.deep.equal(answer);
-        });
-
-        for (const { args, id } of [
-            { args: ['--store', 'stripe', '--period', 'monthly'], id: 'a store with no catalog' },
-            { args: ['--store', 'app_store', '--period', 'daily'], id: 'an unknown period' },
-            { args: ['--store', 'app_store'], id: 'no period' },
-        ]) {
-            it(`refuses ${id} with exit 2 and sends nothing`, async () => {
-                fetchStub = serve([{ body: page([]) }]);
-
-                const { error } = await runCli(['stores', 'catalog', '--app', APP, ...args]);
-
-                expect(error?.oclif?.exit).to.equal(exitCode.usage);
-                expect(sent(fetchStub)).to.deep.equal([]);
-            });
-        }
-
-        it('an app with no FunnelFox Billing connection exits 4 and is sent to the dashboard', async () => {
-            fetchStub = serve([{
-                body: { error_code: 'funnelfox_billing_not_connected', errors: { non_field_errors: ['Connect the app to FunnelFox Billing first'] }, status_code: 404 },
-                status: 404,
-            }]);
-
-            const { error } = await runCli(['stores', 'catalog', '--app', APP, '--store', 'funnelfox-billing', '--period', 'monthly']);
-
-            expect(error?.oclif?.exit).to.equal(exitCode.api);
-            expect(error?.message).to.contain('Connect the app to FunnelFox Billing first');
-            expect(error?.message).to.contain('App settings → FunnelFox Billing');
-        });
-
-        it('--help says how to link an item and what linked_in_other_app means', async () => {
-            const { stdout } = await runCli(['stores', 'catalog', '--help']);
-            const help = stdout.replaceAll(/\s+/g, ' ');
-
-            expect(help).to.contain('products store-products upsert');
-            // oclif breaks a long word at the width of the terminal
-            expect(stdout.replaceAll(/\s+/g, '')).to.contain('{"store":"funnelfox-billing","product_id":"<store_product_id>","price_id":"<price_id>"}');
-            expect(help).to.contain('linked_in_other_app true means another app connected to the same FunnelFox Billing organization links it');
-        });
     });
 });

@@ -1,17 +1,17 @@
 import { Flags } from '@oclif/core';
 
-import { checkoutTemplates } from '../../../../../sdk/adapty/index.js';
-import { validateCheckoutSettings } from '../../../../../sdk/adapty/stores/index.js';
-import { assertValid } from '../../../../../sdk/core/validation.js';
-import { AdaptyCommand } from '../../../../base/adapty/index.js';
-import { appIdFlag } from '../../../../input/app.js';
-import { confirmAction, yesFlag } from '../../../../input/confirm.js';
-import { parseHidingValues } from '../../../../input/secret.js';
-import { renderStatus } from '../../../../views/stores.js';
+import { checkoutTemplates } from '../../../../sdk/adapty/index.js';
+import { validateCheckoutSettings } from '../../../../sdk/adapty/stores/index.js';
+import { assertValid } from '../../../../sdk/core/validation.js';
+import { AdaptyCommand } from '../../../base/adapty/index.js';
+import { appIdFlag } from '../../../input/app.js';
+import { confirmAction, yesFlag } from '../../../input/confirm.js';
+import { parseHidingValues } from '../../../input/secret.js';
+import { renderStatus } from '../../../views/stores.js';
 
-import type { CheckoutSettingsInput, StoreConnectionStatus } from '../../../../../sdk/adapty/index.js';
+import type { CheckoutSettingsInput, StoreConnectionStatus } from '../../../../sdk/adapty/index.js';
 
-export default class StoresFunnelfoxBillingCheckoutSettingsSet extends AdaptyCommand {
+export default class StoresFunnelfoxBillingSet extends AdaptyCommand {
     static override summary = 'Set the FunnelFox Billing web checkout settings of an app: the template and the app return URL';
 
     static override description = [
@@ -30,8 +30,8 @@ export default class StoresFunnelfoxBillingCheckoutSettingsSet extends AdaptyCom
     ].join('\n\n');
 
     static override examples = [
-        '<%= config.bin %> stores funnelfox-billing checkout-settings set --app UUID --template express --app-return-url myapp://checkout',
-        '<%= config.bin %> stores funnelfox-billing checkout-settings set --app UUID --template tiles --no-app-return-url --yes',
+        '<%= config.bin %> stores funnelfox-billing set --app UUID --template express --app-return-url myapp://checkout',
+        '<%= config.bin %> stores funnelfox-billing set --app UUID --template tiles --no-app-return-url --yes',
     ];
 
     static override flags = {
@@ -49,7 +49,7 @@ export default class StoresFunnelfoxBillingCheckoutSettingsSet extends AdaptyCom
     };
 
     async run(): Promise<StoreConnectionStatus> {
-        const { flags } = await parseHidingValues(() => this.parse(StoresFunnelfoxBillingCheckoutSettingsSet));
+        const { flags } = await parseHidingValues(() => this.parse(StoresFunnelfoxBillingSet));
         const input: CheckoutSettingsInput = { appReturnUrl: flags['app-return-url'] ?? null, template: flags.template };
 
         assertValid(validateCheckoutSettings(input));

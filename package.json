@@ -181,10 +181,7 @@
         "description": "App Store settings: Apple App ID, In-App Purchase key, App Store Connect API key, shared secret, promotional offers key; the key check and the test notification"
       },
       "stores:funnelfox-billing": {
-      "description": "FunnelFox Billing: the web checkout settings of an app (connecting is dashboard-only)"
-    },
-    "stores:funnelfox-billing:checkout-settings": {
-      "description": "The web checkout template and the app return URL of the \"Back to the app\" button"
+      "description": "FunnelFox Billing: the web checkout template and app return URL of an app (connecting is dashboard-only)"
     },
     "stores:play-store": {
         "description": "Google Play: the service account key, the Pub/Sub topic, the key check and the test notification"
