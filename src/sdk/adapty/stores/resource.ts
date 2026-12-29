@@ -1,8 +1,10 @@
 import { assertValid } from '../../core/validation.js';
 
+import { checkoutSettingsBody, validateCheckoutSettings } from './checkout-settings.js';
 import { appStoreSettingsBody, googleKeyBody, validateAppStoreSettings, validateGoogleKey } from './write.js';
 
 import type { CatalogPeriod, StoreCatalog } from './catalog.js';
+import type { CheckoutSettingsInput } from './checkout-settings.js';
 import type {
     AppStoreTestNotification,
     AppStoreWriteAnswer,
@@ -49,6 +51,21 @@ export const stores = (http: Http) => {
                     `${appStore(appId)}/test-notification/result`,
                     { requested_at: input.requestedAt, test_notification_token: input.token },
                 ),
+        },
+
+        funnelfoxBilling: {
+            /**
+             * Writes both values of the web checkout settings; answers the status with them. Calls no store, and works
+             * for an app that is not connected too. The CDN keeps the production checkout up to a minute.
+             */
+            setCheckoutSettings: async (appId: string, input: CheckoutSettingsInput) => {
+                assertValid(validateCheckoutSettings(input));
+
+                return http.put<StoreConnectionStatus>(
+                    `${base(appId)}/funnelfox-billing/checkout-settings`,
+                    checkoutSettingsBody(input),
+                );
+            },
         },
 
         playStore: {

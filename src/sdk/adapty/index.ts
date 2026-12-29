@@ -73,7 +73,7 @@ export { offerPushStores, offerTypes } from './product-offers/index.js';
 export { decideSave, isFailed, isPending, isSynced, storePrices, storesWritten } from './product-prices/index.js';
 export { productPeriods, productStores, pushStores } from './products/index.js';
 export { appStorePreferences, customPreferences, playStorePreferences, refundStores } from './refund-saver/index.js';
-export { catalogPeriods } from './stores/index.js';
+export { catalogPeriods, checkoutTemplates } from './stores/index.js';
 export { developerErrorParser } from './errors.js';
 export { sentiments } from './feedback/index.js';
 export { predictReasons, probabilityReasons, pValueReasons, validateMetricsInput } from './metrics.js';
@@ -360,7 +360,10 @@ export type {
     CatalogItem,
     CatalogPeriod,
     CatalogPrice,
+    CheckoutSettingsInput,
+    CheckoutTemplate,
     FunnelfoxBillingCatalogItem,
+    FunnelfoxBillingCheckoutSettings,
     FunnelfoxBillingConnection,
     GoogleKeyInput,
     PlayStoreCatalogItem,

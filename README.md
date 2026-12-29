@@ -732,6 +732,7 @@ are UTC days.
 ```sh
 adapty stores status --app UUID
 adapty stores catalog --app UUID --store app_store|play_store|funnelfox-billing --period monthly
+adapty stores funnelfox-billing checkout-settings set --app UUID --template express|wallet-first|tiles|classic --app-return-url URL|--no-app-return-url [--yes]
 adapty stores app-store set --app UUID [--apple-app-id ID] [--in-app-purchase-key-file PATH|- --in-app-purchase-issuer-id ID --in-app-purchase-key-id ID] [--shared-secret-file PATH|-] [--promotional-offers-key-file PATH|- --promotional-offers-key-id ID] [--app-store-connect-key-file PATH|- --app-store-connect-issuer-id ID --app-store-connect-key-id ID] [--replace] [--yes]
 adapty stores app-store check --app UUID
 adapty stores app-store test-notification --app UUID
@@ -763,7 +764,10 @@ dashboard only, App settings → FunnelFox Billing. `catalog` lists the products
 product to link, read from the store at each call: App Store and Google Play products, or FunnelFox Billing prices
 with their price, intro, whether the sandbox organization has them (`in_sandbox`) and whether another app of the
 organization links them (`linked_in_other_app`: do not link those, the server refuses it). Link an item with
-`products store-products upsert`.
+`products store-products upsert`. `status` shows the web checkout settings too (`checkout_settings`: the template
+and the app return URL of the "Back to the app" button); `funnelfox-billing checkout-settings set` writes both in one
+request, so it takes `--template` and either `--app-return-url` or `--no-app-return-url` (no button), and never fills
+one in from the stored settings. A change reaches the production checkout up to a minute later.
 
 The writes ask first; with `--json`, a pipe or the key on stdin (also at a terminal) they need `--yes` (exit 6 without
 it). The CLI reads nothing before a write: when the write would replace a stored key, Adapty refuses it (409) and

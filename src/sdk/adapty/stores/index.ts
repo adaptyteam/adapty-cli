@@ -1,4 +1,5 @@
 export { catalogPeriods } from './catalog.js';
+export { checkoutTemplates, validateCheckoutSettings } from './checkout-settings.js';
 export { stores } from './resource.js';
 export { validateAppStoreSettings, validateGoogleKey } from './write.js';
 export type {
@@ -11,10 +12,12 @@ export type {
     PlayStoreCatalogItem,
     StoreCatalog,
 } from './catalog.js';
+export type { CheckoutSettingsInput, CheckoutTemplate } from './checkout-settings.js';
 export type {
     AppStoreConnection,
     AppStoreTestNotification,
     AppStoreWriteAnswer,
+    FunnelfoxBillingCheckoutSettings,
     FunnelfoxBillingConnection,
     PlayStoreConnection,
     PlayStoreTestNotification,

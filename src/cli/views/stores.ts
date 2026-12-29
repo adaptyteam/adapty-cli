@@ -74,10 +74,20 @@ const playStoreLines = (store: PlayStoreConnection): string[] => {
     ];
 };
 
-/** Connecting is dashboard-only: with no connection, the lines say where to connect and nothing else. */
+/** The web checkout settings belong to the app, so they are shown with no connection too. */
+const checkoutLines = (billing: FunnelfoxBillingConnection): string[] => [
+    `  Checkout template: ${billing.checkout_settings.template}`,
+    `  Checkout app return URL: ${billing.checkout_settings.app_return_url ?? 'none (no "Back to the app" button)'}`,
+];
+
+/** Connecting is dashboard-only: with no connection, the lines say where to connect, then the checkout settings. */
 const funnelfoxBillingLines = (billing: FunnelfoxBillingConnection): string[] => {
     if (!billing.connected) {
-        return ['FunnelFox Billing', '  Connected: no. Connect it in the Adapty Dashboard: App settings → FunnelFox Billing.'];
+        return [
+            'FunnelFox Billing',
+            '  Connected: no. Connect it in the Adapty Dashboard: App settings → FunnelFox Billing.',
+            ...checkoutLines(billing),
+        ];
     }
 
     return [
@@ -89,6 +99,7 @@ const funnelfoxBillingLines = (billing: FunnelfoxBillingConnection): string[] =>
         `  Adapty can create products: ${billing.can_create_products
             ? 'yes'
             : 'no (products push --store funnelfox-billing and the sandbox copy of a link are refused with funnelfox_billing_key_missing)'}`,
+        ...checkoutLines(billing),
     ];
 };
 

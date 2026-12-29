@@ -74,8 +74,9 @@ function cells(line) {
         .map(cell => cell.trim());
 }
 
-const REFERENCE_CODE = new RegExp(`\`((?:${TOPIC_PATTERN})(?:\\s+[a-z][a-z-]*){1,2}(?:\\s+[^\`]*)?)\``);
-const REFERENCE_COMMAND = new RegExp(`^(?:${TOPIC_PATTERN})(?:\\s+[a-z][a-z-]*){1,2}`);
+// Up to three words after the topic: `stores funnelfox-billing checkout-settings set`
+const REFERENCE_CODE = new RegExp(`\`((?:${TOPIC_PATTERN})(?:\\s+[a-z][a-z-]*){1,3}(?:\\s+[^\`]*)?)\``);
+const REFERENCE_COMMAND = new RegExp(`^(?:${TOPIC_PATTERN})(?:\\s+[a-z][a-z-]*){1,3}`);
 
 function commandReference(cell) {
     const code = cell.match(REFERENCE_CODE)?.[1];
@@ -90,7 +91,14 @@ function commandReference(cell) {
         return null;
     }
 
-    return { code, id: commandText.replaceAll(' ', ':') };
+    // The longest run of words that is a command; a shorter command can be followed by a word of the text
+    const words = commandText.split(/\s+/);
+
+    while (words.length > 2 && !commands.has(words.join(':'))) {
+        words.pop();
+    }
+
+    return { code, id: words.join(':') };
 }
 
 function resolveFlag(command, writtenName) {
@@ -194,7 +202,7 @@ for (const id of commands.keys()) {
 }
 
 function checkExamples(file, line, lineNumber, topics = TOPICS) {
-    const pattern = new RegExp(`\\badapty\\s+(?:${topics.join('|')})(?:\\s+[a-z][a-z-]*){1,2}`, 'g');
+    const pattern = new RegExp(`\\badapty\\s+(?:${topics.join('|')})(?:\\s+[a-z][a-z-]*){1,3}`, 'g');
 
     for (const match of line.matchAll(pattern)) {
         const words = match[0].replace(/^adapty\s+/, '').split(/\s+/);

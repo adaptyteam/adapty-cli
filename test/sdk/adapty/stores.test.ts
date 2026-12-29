@@ -1,7 +1,9 @@
 import { expect } from 'chai';
 
 import { createAdapty } from '../../../src/sdk/adapty/index.js';
+import { ValidationError } from '../../../src/sdk/core/errors.js';
 import { createFakeClock, createScriptedFetch } from '../../../src/sdk/core/testing.js';
+import { rejection } from '../../helpers/rejection.js';
 
 type Script = Parameters<typeof createScriptedFetch>[0];
 
@@ -48,5 +50,23 @@ describe('adapty.stores', () => {
         await stores.catalog('a1', 'app_store', 'lifetime');
 
         expect(calls).to.have.lengthOf(2);
+    });
+
+    it('writes both checkout settings in one PUT, sent once, a null URL as null', async () => {
+        const { calls, stores } = setup([{ body: {}, status: 502 }]);
+
+        await rejection(stores.funnelfoxBilling.setCheckoutSettings('a1', { appReturnUrl: null, template: 'tiles' }));
+
+        expect(calls.map(call => `${call.method} ${call.url}`)).to.deep.equal([`PUT ${BASE}/apps/a1/stores/funnelfox-billing/checkout-settings/`]);
+        expect(JSON.parse(calls[0]?.body ?? '')).to.deep.equal({ app_return_url: null, template: 'tiles' });
+    });
+
+    it('refuses an empty app return URL before any request', async () => {
+        const { calls, stores } = setup([]);
+
+        const error = await rejection(stores.funnelfoxBilling.setCheckoutSettings('a1', { appReturnUrl: ' ', template: 'express' }));
+
+        expect(error).to.be.instanceOf(ValidationError);
+        expect(calls).to.have.lengthOf(0);
     });
 });

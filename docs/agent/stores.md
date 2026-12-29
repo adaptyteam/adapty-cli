@@ -10,8 +10,9 @@ is a set mark and its IDs.
 
 | Command | Flags | Notes |
 |---|---|---|
-| `stores status` | `--app` | For each store: the bundle ID, the IDs of each key and whether it is set, the valid mark of the shared secret and the Google key, and the notification state with its URL: `app_store.notifications.url` is the App Store server notification URL (set it as both the Production Server URL and the Sandbox Server URL of App Store Server Notifications, Version 2, in App Store Connect), `play_store.notifications.url` the Google Play push URL. `funnelfox_billing`: `connected`, `production_org_id`, `sandbox_org_id`, `payment_provider_type` and `can_create_products` (see "FunnelFox Billing" below). It gives no next step: the setup order is in the agent skill. Start here. |
+| `stores status` | `--app` | For each store: the bundle ID, the IDs of each key and whether it is set, the valid mark of the shared secret and the Google key, and the notification state with its URL: `app_store.notifications.url` is the App Store server notification URL (set it as both the Production Server URL and the Sandbox Server URL of App Store Server Notifications, Version 2, in App Store Connect), `play_store.notifications.url` the Google Play push URL. `funnelfox_billing`: `connected`, `production_org_id`, `sandbox_org_id`, `payment_provider_type`, `can_create_products` and `checkout_settings` (`template`, `app_return_url`; see "FunnelFox Billing" below). It gives no next step: the setup order is in the agent skill. Start here. |
 | `stores catalog` | `--app`, `--store` (`app_store` / `play_store` / `funnelfox-billing`), `--period` (`weekly`, `monthly`, `two_months`, `trimonthly`, `semiannual`, `annual`, `lifetime`, `nonsubscriptions`, `uncategorised`, `consumable`) | The products of the store to link to an Adapty product, as the dashboard product form lists them, all in one page, read from the store at each call; writes nothing. List with the period of the product you link: the App Store and Google Play give their in-app products for `lifetime`, `nonsubscriptions`, `uncategorised` and `consumable` and their subscriptions for the other periods; FunnelFox Billing gives the prices of the production organization that renew by the period (`lifetime`: paid once), one item for each product of a price. Each item has `product_type`, `store_product_id` and `vendor_product_id` (the store product of this app that links it already, a deleted product too, or null), plus `subscription_group_id` (App Store subscription), `base_plan_id` (Google Play subscription) or, for FunnelFox Billing, `price_id`, `product_title`, `price` (`amount`, `currency`), `intro`, `in_sandbox` and `linked_in_other_app`. |
+| `stores funnelfox-billing checkout-settings set` | `--app`, `--template` (`express` / `wallet-first` / `tiles` / `classic`), and exactly one of `--app-return-url <url>` and `--no-app-return-url`; `--yes` | Writes both web checkout settings of the app in one request; the server takes no write of one alone, so both are required, and the CLI never fills one in from the stored settings (read them with `stores status`, `funnelfox_billing.checkout_settings`). `--template` is the checkout layout (Primer only; Stripe and Adyen look the same whatever it is); `--app-return-url` is the URL scheme (`myapp://checkout`) or universal link of the app that the "Back to the app" button opens, `--no-app-return-url` removes the button. Works for an app not connected to FunnelFox Billing too. Answers the status. The production checkout shows a change up to a minute later (CDN). |
 | `stores app-store set` | `--app`; at least one of `--apple-app-id`, `--in-app-purchase-key-file` (with `--in-app-purchase-issuer-id` and `--in-app-purchase-key-id`), `--shared-secret-file`, `--promotional-offers-key-file` (with `--promotional-offers-key-id`), `--app-store-connect-key-file` (with `--app-store-connect-issuer-id` and `--app-store-connect-key-id`); `--replace`, `--yes` | Writes only the given settings, in one request. With no `--promotional-offers-key-file`, Adapty also saves the In-App Purchase key as the promotional offers key when the app has none or one with the same key ID; another promotional offers key is kept. Adapty checks the In-App Purchase key with Apple (it needs the Apple bundle ID of the app) and the format of the shared secret and the promotional offers key; when a check fails, nothing is saved. The App Store Connect API key is saved as the dashboard saves it, with no check with Apple. Answers the status and `written`: each place that the write saved or kept. |
 | `stores app-store check` | `--app` | Checks the stored App Store keys: one row each for the In-App Purchase key, the shared secret and the promotional offers key. The App Store Connect API key has no check. Writes nothing. |
 | `stores app-store test-notification` | `--app` | Asks Apple to send a test App Store server notification. Answers `pending` with `test_notification_token` and `requested_at`, or `not_received` at once with the `cause`. Needs the In-App Purchase key. |
@@ -29,6 +30,7 @@ test request and a test result exit 0 whatever the result: read `result` or `sta
 ```sh
 adapty stores status --app APP_UUID --json
 adapty stores catalog --app APP_UUID --store funnelfox-billing --period monthly --json
+adapty stores funnelfox-billing checkout-settings set --app APP_UUID --template express --app-return-url myapp://checkout --yes
 adapty stores app-store set --app APP_UUID --in-app-purchase-key-file AuthKey_ABC123DEFG.p8 --in-app-purchase-issuer-id ISSUER_UUID --in-app-purchase-key-id ABC123DEFG --yes
 adapty stores app-store set --app APP_UUID --app-store-connect-key-file AuthKey_XYZ987WVUT.p8 --app-store-connect-issuer-id ISSUER_UUID --app-store-connect-key-id XYZ987WVUT --yes
 adapty stores app-store test-notification --app APP_UUID --json
@@ -65,6 +67,16 @@ a FunnelFox Billing item:
 To create a new price instead, use `adapty products push --store funnelfox-billing --store-product-id <product>
 --price-id <new price ID>` (see the products push section of the agent skill reference).
 
+`funnelfox_billing.checkout_settings` of the status holds the web checkout settings of the app: `template` (`express`
+by default, `wallet-first`, `tiles` or `classic`; it applies to a checkout on Primer only) and `app_return_url` (the URL
+scheme or universal link that the "Back to the app" button opens, or null: no button). They are there for every app,
+connected or not (the defaults when never saved). `stores funnelfox-billing checkout-settings set` writes both in one
+request: give `--template` and either `--app-return-url` or `--no-app-return-url`. To change one setting, read the
+other from `stores status` and pass it as it is. The server refuses a URL with no `<scheme>://`, with one of the
+schemes `about`, `blob`, `data`, `file`, `ftp`, `http`, `javascript`, `vbscript`, `ws`, `wss`, with control characters
+or longer than 2048 characters (400 `base_error` on `app_return_url`), and saves nothing then; an empty URL exits 2
+before any request (use `--no-app-return-url`).
+
 ## One In-App Purchase key for both places
 
 The server decides where the In-App Purchase key goes. A write with `--in-app-purchase-key-file` and no
@@ -97,7 +109,8 @@ from stdin. Never print the content of a key file, and never pass it in an argum
 
 ## Confirmation and replace
 
-`app-store set`, `play-store set` and `play-store create-topic` ask before the write. With `--json`, a pipe or the key
+`app-store set`, `play-store set`, `play-store create-topic` and `funnelfox-billing checkout-settings set` ask before
+the write. With `--json`, a pipe or the key
 on stdin (also at a terminal: stdin is used up by the key) nobody can answer: they ask nothing, send nothing and exit
 6 unless `--yes` is given.
 

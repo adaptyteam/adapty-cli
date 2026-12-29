@@ -84,7 +84,8 @@ src/
     refund-saver/    # get, on, off, update, readiness, requests, metrics, profile (get, update).
                      # Implementation in src/cli/commands/refund-saver
     stores/          # status (with the notification URLs and the FunnelFox Billing connection), catalog (the products
-                     # of a store to link, read only; views/store-catalog.ts), app-store (set, check, test-notification, test-result),
+                     # of a store to link, read only; views/store-catalog.ts), funnelfox-billing checkout-settings set (both
+                     # settings in one PUT, both flags required, asks), app-store (set, check, test-notification, test-result),
                      # play-store (set, create-topic, check, test-notification, test-result) — the store connection of an app;
                      # a key comes only from a file or stdin (cli/input/secret.ts), the writes ask, and on the 409 of a
                      # write over a stored key ask again with the server text (cli/input/stores.ts; --replace with no

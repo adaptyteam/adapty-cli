@@ -643,6 +643,7 @@ describe('stores', () => {
     describe('status shows the FunnelFox Billing connection', () => {
         const CONNECTED = {
             can_create_products: true,
+            checkout_settings: { app_return_url: 'myapp://checkout', template: 'tiles' },
             connected: true,
             payment_provider_type: 'stripe',
             production_org_id: 'live_c11e47',
@@ -651,6 +652,7 @@ describe('stores', () => {
 
         const NOT_CONNECTED = {
             can_create_products: true,
+            checkout_settings: { app_return_url: null, template: 'express' },
             connected: false,
             payment_provider_type: null,
             production_org_id: null,
@@ -671,6 +673,8 @@ describe('stores', () => {
                     '  Sandbox organization: sndbx_c11e47',
                     '  Payment provider: stripe',
                     '  Adapty can create products: yes',
+                    '  Checkout template: tiles',
+                    '  Checkout app return URL: myapp://checkout',
                 ],
             },
             {
@@ -686,7 +690,12 @@ describe('stores', () => {
                 block: NOT_CONNECTED,
                 hides: ['Production organization', 'Adapty can create products'],
                 id: 'not connected',
-                shows: ['FunnelFox Billing', '  Connected: no. Connect it in the Adapty Dashboard: App settings → FunnelFox Billing.'],
+                shows: [
+                    'FunnelFox Billing',
+                    '  Connected: no. Connect it in the Adapty Dashboard: App settings → FunnelFox Billing.',
+                    '  Checkout template: express',
+                    '  Checkout app return URL: none (no "Back to the app" button)',
+                ],
             },
             { hides: ['FunnelFox Billing'], id: 'an answer with no block, of a server before it', shows: ['Google Play'] },
         ];
@@ -718,6 +727,117 @@ describe('stores', () => {
 
             expect(error, 'error').to.equal(undefined);
             expect((JSON.parse(stdout) as { funnelfox_billing: unknown }).funnelfox_billing).to.deep.equal(CONNECTED);
+        });
+    });
+
+    // external: the checkout settings write sends both settings in one PUT, never fills one in from a read, and asks
+    describe('funnelfox-billing checkout-settings set', () => {
+        const SET = ['stores', 'funnelfox-billing', 'checkout-settings', 'set', '--app', APP];
+        const PATH = `${BASE}/funnelfox-billing/checkout-settings/`;
+
+        const saved = (settings: { app_return_url: null | string; template: string }) => ({
+            ...status(),
+            funnelfox_billing: {
+                can_create_products: true,
+                checkout_settings: settings,
+                connected: false,
+                payment_provider_type: null,
+                production_org_id: null,
+                sandbox_org_id: null,
+            },
+        });
+
+        type Row = { args: string[]; body: unknown; id: string; shows: string };
+
+        const rows: Row[] = [
+            {
+                args: ['--template', 'express', '--app-return-url', ' myapp://checkout ', '--yes'],
+                body: { app_return_url: ' myapp://checkout ', template: 'express' },
+                id: 'a template and a URL, sent as given',
+                shows: 'Checkout app return URL: myapp://checkout',
+            },
+            {
+                args: ['--template', 'wallet-first', '--no-app-return-url', '--yes'],
+                body: { app_return_url: null, template: 'wallet-first' },
+                id: '--no-app-return-url sends null',
+                shows: 'Checkout app return URL: none',
+            },
+        ];
+
+        for (const row of rows) {
+            it(row.id, async () => {
+                const body = row.body as { app_return_url: null | string; template: string };
+
+                const settings = { app_return_url: body.app_return_url?.trim() ?? null, template: body.template };
+
+                fetchStub = serve([{ body: saved(settings) }]);
+
+                const { error, stdout } = await runCli([...SET, ...row.args]);
+                const requests = sent(fetchStub);
+
+                expect(error, 'error').to.equal(undefined);
+                expect(requests.map(({ method, path }) => `${method} ${path}`), 'one PUT, no read').to.deep.equal([`PUT ${PATH}`]);
+                expect(JSON.parse(requests[0]?.body as string)).to.deep.equal(row.body);
+                expect(stdout).to.contain(row.shows);
+            });
+        }
+
+        for (const { args, id, says } of [
+            { args: ['--template', 'express'], id: 'neither URL flag', says: '--app-return-url' },
+            { args: ['--template', 'express', '--app-return-url', 'myapp://x', '--no-app-return-url'], id: 'both URL flags', says: '--no-app-return-url' },
+            { args: ['--app-return-url', 'myapp://x'], id: 'no --template', says: 'Missing required flag template' },
+            { args: ['--template', 'modern', '--no-app-return-url'], id: 'an unknown template', says: 'express' },
+            { args: ['--template', 'express', '--app-return-url', ' '], id: 'an empty URL', says: 'to remove the button, give --no-app-return-url' },
+        ]) {
+            it(`refuses ${id} with exit 2 and sends nothing`, async () => {
+                fetchStub = serve([{ body: saved({ app_return_url: null, template: 'express' }) }]);
+
+                const { error } = await runCli([...SET, ...args, '--yes']);
+
+                expect(error?.oclif?.exit).to.equal(exitCode.usage);
+                expect(error?.message).to.contain(says);
+                expect(sent(fetchStub)).to.deep.equal([]);
+            });
+        }
+
+        it('asks first: with no terminal and no --yes it exits 6, says both settings and sends nothing', async () => {
+            fetchStub = serve([{ body: saved({ app_return_url: null, template: 'express' }) }]);
+
+            const { error } = await runCli([...SET, '--template', 'classic', '--no-app-return-url']);
+
+            expect(error?.oclif?.exit).to.equal(exitCode.confirmRequired);
+            expect(error?.message).to.contain('template classic, no "Back to the app" button');
+            expect(sent(fetchStub)).to.deep.equal([]);
+        });
+
+        it('at a terminal a yes sends the write', async () => {
+            fetchStub = serve([{ body: saved({ app_return_url: 'myapp://x', template: 'tiles' }) }]);
+
+            const { error } = await atTerminal([...SET, '--template', 'tiles', '--app-return-url', 'myapp://x'], 'y');
+
+            expect(error, 'error').to.equal(undefined);
+            expect(writes(fetchStub).map(({ method }) => method)).to.deep.equal(['PUT']);
+        });
+
+        it('a URL the server refuses exits 4 with its text, and --json keeps the field', async () => {
+            const refusal = {
+                body: { error_code: 'base_error', errors: { app_return_url: ['Enter a URL with a scheme, such as myapp://checkout'] }, status_code: 400 },
+                status: 400,
+            };
+
+            fetchStub = serve([refusal]);
+
+            const { error } = await runCli([...SET, '--template', 'express', '--app-return-url', 'https:/x', '--yes']);
+
+            expect(error?.oclif?.exit).to.equal(exitCode.api);
+            expect(error?.message).to.contain('app_return_url: Enter a URL with a scheme');
+
+            const json = await runCli([...SET, '--template', 'express', '--app-return-url', 'https:/x', '--yes', '--json']);
+
+            process.exitCode = 0;
+            const printed = JSON.parse(json.stdout) as { error: { errors: unknown } };
+
+            expect(printed.error.errors).to.deep.equal(refusal.body.errors);
         });
     });
 

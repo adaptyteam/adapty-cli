@@ -1189,8 +1189,9 @@ The full agent guide is `docs/agent/stores.md` in the adapty-cli repository.
 
 | Command                                     | Required flags / notes                                                  |
 |---------------------------------------------|-------------------------------------------------------------------------|
-| `stores status`                             | `--app`; each key set or not with its IDs, the valid marks and the notification state with the App Store server notification URL (`app_store.notifications.url`) and the Google Play push URL (`play_store.notifications.url`); the FunnelFox Billing connection (`funnelfox_billing`: `connected`, the organization IDs, `payment_provider_type`, `can_create_products`); start here |
+| `stores status`                             | `--app`; each key set or not with its IDs, the valid marks and the notification state with the App Store server notification URL (`app_store.notifications.url`) and the Google Play push URL (`play_store.notifications.url`); the FunnelFox Billing connection (`funnelfox_billing`: `connected`, the organization IDs, `payment_provider_type`, `can_create_products`, `checkout_settings`); start here |
 | `stores catalog`                            | `--app`, `--store` (`app_store` / `play_store` / `funnelfox-billing`), `--period` (the period of the product to link: `weekly` … `annual`, `lifetime`, `nonsubscriptions`, `uncategorised`, `consumable`); the products of the store to link, one page, read only; FunnelFox Billing items have `store_product_id`, `price_id`, `product_title`, `price`, `intro`, `in_sandbox`, `linked_in_other_app` and `vendor_product_id` |
+| `stores funnelfox-billing checkout-settings set` | `--app`, `--template` (`express` / `wallet-first` / `tiles` / `classic`), exactly one of `--app-return-url <url>` and `--no-app-return-url`; `--yes`; writes both web checkout settings in one request (both required; the CLI never fills one in from the stored ones: read them in `stores status`, `funnelfox_billing.checkout_settings`); works for an app not connected too; a change reaches the production checkout up to a minute later |
 | `stores app-store set`                      | `--app`; at least one of `--apple-app-id`, `--in-app-purchase-key-file` (with `--in-app-purchase-issuer-id`, `--in-app-purchase-key-id`), `--shared-secret-file`, `--promotional-offers-key-file` (with `--promotional-offers-key-id`), `--app-store-connect-key-file` (with `--app-store-connect-issuer-id`, `--app-store-connect-key-id`); `--replace`, `--yes`; with no separate key, Adapty also saves the In-App Purchase key as the promotional offers key when the app has none or one with the same key ID; `written` of the answer names each place saved or kept |
 | `stores app-store check`                    | `--app`; a result for each App Store key that has a check (none for the App Store Connect API key); writes nothing |
 | `stores app-store test-notification`        | `--app`; answers `pending` with `test_notification_token` and `requested_at`, or `not_received` with the `cause` |
@@ -1217,12 +1218,16 @@ adapty stores play-store set --app APP_UUID --service-account-key-file service-a
   apps, and the server refuses it (`funnelfox_billing_price_linked_in_other_app`). `in_sandbox: false` is fine: Adapty
   copies it into the sandbox organization on the link. To create a new price, use `products push --store
   funnelfox-billing --price-id <new ID>`.
+- **Checkout settings**: `checkout-settings set` sends `--template` and the app return URL together (`--app-return-url`
+  or `--no-app-return-url`, which removes the "Back to the app" button). To change one, read the other from
+  `stores status` and pass it unchanged. A URL needs `<scheme>://` and not `http`, `javascript` and the like (400
+  `base_error` on `app_return_url`). The template applies to a Primer checkout only.
 
 - **Keys come from files**: a key comes only from its file or from stdin (`-`), never from a flag value; a key given
   as a flag value is refused with exit 2 and the error does not print it. An extra argument of a `stores` command,
   also one before the flags, is refused with exit 2 and is not printed. Pass each key file by path and never print
   its content.
-- **Confirmation**: the three writes ask first; with `--json`, a pipe or the key on stdin (also at a terminal) they
+- **Confirmation**: the writes ask first; with `--json`, a pipe or the key on stdin (also at a terminal) they
   exit 6 without `--yes`.
 - **Replace**: the CLI reads nothing before a write. The server refuses a write over a stored key (409
   `store_key_already_set`) and names the stored key; in a terminal the CLI asks a second time with that text, also

@@ -47,6 +47,13 @@ export type PlayStoreConnection = {
 };
 
 /**
+ * `app_return_url`: the URL scheme or universal link that the "Back to the app" button of the checkout opens, or null
+ * (no button). `template`: `express` (the default), `wallet-first`, `tiles` or `classic`; it applies to a checkout on
+ * Primer only.
+ */
+export type FunnelfoxBillingCheckoutSettings = { app_return_url: null | string; template: string };
+
+/**
  * The FunnelFox Billing connection of the app, from what Adapty keeps, with no call to FunnelFox Billing. `connected`:
  * the app has a production organization; the organization IDs are null without one (`sandbox_org_id` also when the
  * production organization has no sandbox twin). `payment_provider_type`: `primer`, `stripe` or `adyen`, the provider
@@ -56,6 +63,8 @@ export type PlayStoreConnection = {
  */
 export type FunnelfoxBillingConnection = {
     can_create_products: boolean;
+    /** The web checkout settings of the app, kept for an app not connected too (the defaults when never saved). */
+    checkout_settings: FunnelfoxBillingCheckoutSettings;
     connected: boolean;
     payment_provider_type: null | string;
     production_org_id: null | string;
