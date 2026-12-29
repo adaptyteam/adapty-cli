@@ -30,7 +30,9 @@ export default class RetentionMessagingMessagesUpdate extends AdaptyCommand {
         'Give field flags and/or --file with the change: name, title, body, alt_text; localizations ([{locale, title, body, '
         + 'bullet_texts: {BULLET_ID: text}}], a new locale needs all of them); bullet_points ([{bullet_id, text, alt_text, '
         + 'image_path}]; a new bullet point has no bullet_id and needs image_path, text and texts: {LOCALE: text} for every '
-        + 'localization); products ([{store_id, association}]: a left-out association stays, null removes it). Removal is only '
+        + 'localization); products ([{store_id, association: {type, store_id, product_store_id}}]: a left-out association stays, '
+        + 'null removes it; product_store_id is only for promo_offer and names the product that owns the offer, and when you '
+        + 'leave it out with the same offer store_id, the saved one stays). Removal is only '
         + 'explicit: remove_localizations, remove_bullet_points, remove_products, remove_image or --remove-image.',
         LOCALE_RULE,
         'A conflict (one object both changed and removed, a field both as a flag and in the file, a text for a removed locale) '

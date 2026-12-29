@@ -25,7 +25,7 @@ export type BulletChange = {
 };
 
 export type ProductChange = {
-    association?: null | { store_id: string; type: string } | undefined;
+    association?: null | { product_store_id?: null | string | undefined; store_id: string; type: string } | undefined;
     store_id: string;
 };
 
@@ -86,7 +86,7 @@ const object = (fields: Readonly<Record<string, Rule>>, required: readonly strin
 
 const association = (value: unknown, where: string): Issue[] => (value === null
     ? []
-    : object({ store_id: text, type: text }, ['store_id', 'type'])(value, where));
+    : object({ product_store_id: nullableText, store_id: text, type: text }, ['store_id', 'type'])(value, where));
 
 const CHANGE = object({
     alt_text: nullableText,

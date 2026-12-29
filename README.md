@@ -965,6 +965,11 @@ access; Apple shows a message after the access, the URL and its own approval. `r
 server, `configure` warns that it replaces it: with no terminal it exits 6 also with `--yes`, unless `--replace-other-url` is given. `messages list` and `messages get`
 ask Apple for review results as the dashboard does, so they can start to show an approved message.
 
+`promo-offers suggest` lists the offers of the product and of the other products in its subscription group, with the product
+of each offer. A promo offer association is `{"type": "promo_offer", "store_id": "OFFER_CODE", "product_store_id": "..."}`:
+`product_store_id` is the App Store product ID of the product that owns the offer. It is optional: a new association without
+it is an offer of the product itself, and an update with the same offer keeps the saved one.
+
 `create` takes the message as a JSON file; a bullet point names its icon by `image_path`, relative to the file. `update`
 takes field flags and a change file with only what changes (`localizations` by `locale`, `bullet_points` by `bullet_id`,
 `products` by `store_id`, and `remove_localizations`, `remove_bullet_points`, `remove_products`, `remove_image`), reads the

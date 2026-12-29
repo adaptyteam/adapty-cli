@@ -33,7 +33,14 @@ export type RetentionSetupStatus = {
 
 export type RealtimeUrl = { url: string };
 
-export type RetentionAssociation = { id: string; store_id: string; title: string; type: string };
+export type RetentionAssociation = {
+    id: string;
+    product_store_id?: null | string;
+    product_title?: null | string;
+    store_id: string;
+    title: string;
+    type: string;
+};
 
 export type RetentionMessageProduct = {
     association: null | RetentionAssociation;
@@ -128,7 +135,17 @@ export type ProductSuggestions = {
     data: { disabled_reason: null | string; id: string; period: string; store_id: string; title: string }[];
 };
 
-export type PromoOfferSuggestions = { data: { offer_id: string; offer_title: string; store_id: string }[] };
+export type PromoOfferSuggestions = {
+    data: {
+        offer_id: string;
+        offer_title: string;
+        product_id: string;
+        product_period: string;
+        product_store_id: null | string;
+        product_title: string;
+        store_id: string;
+    }[];
+};
 
 export type PlanSwitchSuggestions = {
     data: { period: string; plan_id: string; plan_title: string; store_id: string }[];
