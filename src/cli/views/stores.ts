@@ -2,6 +2,7 @@ import type {
     AppStoreConnection,
     AppStoreTestNotification,
     AppStoreWriteAnswer,
+    FunnelfoxBillingConnection,
     PlayStoreConnection,
     PlayStoreTestNotification,
     StoreCheck,
@@ -73,8 +74,31 @@ const playStoreLines = (store: PlayStoreConnection): string[] => {
     ];
 };
 
-export const renderStatus = (status: StoreConnectionStatus): string =>
-    [...appStoreLines(status.app_store), '', ...playStoreLines(status.play_store)].join('\n');
+/** Connecting is dashboard-only: with no connection, the lines say where to connect and nothing else. */
+const funnelfoxBillingLines = (billing: FunnelfoxBillingConnection): string[] => {
+    if (!billing.connected) {
+        return ['FunnelFox Billing', '  Connected: no. Connect it in the Adapty Dashboard: App settings → FunnelFox Billing.'];
+    }
+
+    return [
+        'FunnelFox Billing',
+        '  Connected: yes',
+        `  Production organization: ${billing.production_org_id ?? 'none'}`,
+        `  Sandbox organization: ${billing.sandbox_org_id ?? 'none'}`,
+        `  Payment provider: ${billing.payment_provider_type ?? 'none'}`,
+        `  Adapty can create products: ${billing.can_create_products
+            ? 'yes'
+            : 'no (products push --store funnelfox-billing and the sandbox copy of a link are refused with funnelfox_billing_key_missing)'}`,
+    ];
+};
+
+/** A server that does not know FunnelFox Billing yet sends no block, and the view shows none. */
+export const renderStatus = (status: StoreConnectionStatus): string => [
+    ...appStoreLines(status.app_store),
+    '',
+    ...playStoreLines(status.play_store),
+    ...(status.funnelfox_billing === undefined ? [] : ['', ...funnelfoxBillingLines(status.funnelfox_billing)]),
+].join('\n');
 
 const capitalized = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 

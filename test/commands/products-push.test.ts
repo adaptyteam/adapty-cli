@@ -286,4 +286,122 @@ describe('products push', () => {
 
         expect(JSON.parse(stdout)).to.deep.equal(PRODUCT);
     });
+
+    describe('FunnelFox Billing', () => {
+        const FFB = `${BASE} --store funnelfox-billing --store-product-id premium`;
+
+        const PUSHED = {
+            ...PRODUCT,
+            vendor_products: {
+                'funnelfox-billing': { base_plan_id: 'premium_monthly', id: 'v3', product_id: 'premium', store_status: 'approved' },
+            },
+        };
+
+        it('pushes the product and the price, and prints the status', async () => {
+            fetchStub = mockFetch([PUSHED]);
+
+            const { stdout } = await runCommand(`products push ${FFB} --price-id premium_monthly --yes`);
+
+            assertFetch({ callIndex: 0, method: 'POST', path: PATH('funnelfox-billing'), stub: fetchStub });
+            expect(sentBody(fetchStub)).to.deep.equal({ price_id: 'premium_monthly', store_product_id: 'premium' });
+            expect(stdout).to.contain('Pushed to funnelfox-billing. Store status: approved');
+        });
+
+        it('asks first and names the price, both organizations and the replaced link', async () => {
+            fetchStub = mockFetch([PUSHED]);
+
+            const { error } = await runCommand(`products push ${FFB} --price-id premium_monthly`);
+
+            expect(error?.oclif?.exit).to.equal(exitCode.confirmRequired);
+            expect(error?.message).to.contain('creates the price "premium_monthly" of the FunnelFox Billing product "premium"');
+            expect(error?.message).to.contain('production organization, then in the sandbox one');
+            expect(error?.message).to.contain('in place of its funnelfox-billing store product');
+            expect(error?.message).not.to.contain('Family Sharing');
+            expect(fetchStub.callCount).to.equal(0);
+        });
+
+        it('refuses a push without --price-id, before any request', async () => {
+            fetchStub = mockFetch([PUSHED]);
+
+            const { error } = await runCommand(`products push ${FFB} --yes`);
+
+            expect(error?.oclif?.exit).to.equal(exitCode.usage);
+            expect(error?.message).to.contain('--price-id: is required for a FunnelFox Billing push');
+            expect(fetchStub.callCount).to.equal(0);
+        });
+
+        for (const { flags, names } of [
+            { flags: '--price-id p --android-base-plan-id m', names: '--android-base-plan-id: is a Google Play field: it does not go with FunnelFox Billing' },
+            { flags: '--price-id p --group-id 1', names: '--group-id: is an App Store field: it does not go with FunnelFox Billing' },
+            { flags: '--price-id p --family-sharable', names: '--family-sharable: is an App Store field: it does not go with FunnelFox Billing' },
+            { flags: '--price-id p --screenshot /nope/x.png', names: '--screenshot: is an App Store field: it does not go with FunnelFox Billing' },
+        ]) {
+            it(`refuses ${flags.split(' ')[2]} for FunnelFox Billing, before any request`, async () => {
+                fetchStub = mockFetch([PUSHED]);
+
+                const { error } = await runCommand(`products push ${FFB} ${flags} --yes`);
+
+                expect(error?.oclif?.exit).to.equal(exitCode.usage);
+                expect(error?.message).to.contain(names);
+                expect(error?.message).not.to.contain('cannot be read');
+                expect(fetchStub.callCount).to.equal(0);
+            });
+        }
+
+        for (const { store, words } of [
+            { store: 'play_store --android-base-plan-id m', words: 'Google Play' },
+            { store: 'app_store --screenshot /nope/x.png', words: 'the App Store' },
+        ]) {
+            it(`refuses --price-id for ${words}, before any request`, async () => {
+                fetchStub = mockFetch([PRODUCT]);
+
+                const { error } = await runCommand(`products push ${BASE} --store ${store} --store-product-id p --price-id x --yes`);
+
+                expect(error?.oclif?.exit).to.equal(exitCode.usage);
+                expect(error?.message).to.contain(`--price-id: is a FunnelFox Billing field: it does not go with ${words}`);
+                expect(fetchStub.callCount).to.equal(0);
+            });
+        }
+
+        for (const { code, errors, hint, status } of [
+            {
+                code: 'funnelfox_billing_not_connected',
+                errors: { non_field_errors: ['Connect the app to FunnelFox Billing first'] },
+                hint: 'App settings → FunnelFox Billing',
+                status: 404,
+            },
+            {
+                code: 'funnelfox_billing_price_id_taken',
+                errors: { price_id: ['FunnelFox Billing has a price with this ID already: choose another ID or connect the existing product'] },
+                hint: 'Choose another --price-id',
+                status: 400,
+            },
+            {
+                code: 'funnelfox_billing_key_missing',
+                errors: { non_field_errors: ['Adapty cannot create products in FunnelFox Billing here: create the product in FunnelFox Billing'] },
+                hint: 'can_create_products',
+                status: 400,
+            },
+        ]) {
+            it(`a ${code} refusal exits 4 with the server text and the hint, also in --json`, async () => {
+                fetchStub = mockFetchFailure({ error_code: code, errors, status_code: status }, { status });
+
+                const { error } = await runCommand(`products push ${FFB} --price-id premium_monthly --yes`);
+                const text = Object.values(errors)[0]?.[0] ?? '';
+
+                expect(error?.oclif?.exit).to.equal(exitCode.api);
+                expect(error).to.have.property('code', code);
+                expect(error?.message).to.contain(text);
+                expect(error?.message).to.contain(hint);
+
+                const { stdout } = await runCommand(`products push ${FFB} --price-id premium_monthly --yes --json`);
+                const answer = JSON.parse(stdout) as { error: { error_code: string; hint?: string } };
+
+                process.exitCode = 0;
+
+                expect(answer.error.error_code).to.equal(code);
+                expect(answer.error.hint).to.contain(hint);
+            });
+        }
+    });
 });

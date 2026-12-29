@@ -63,7 +63,31 @@ describe('product-groups', () => {
         expect(JSON.parse(stdout)).to.deep.equal(GROUPS);
     });
 
-    it('list refuses a store that is not app_store or play_store', async () => {
+    it('list --store funnelfox-billing calls GET with the store and prints the products of the organization', async () => {
+        fetchStub = mockFetch([{ data: [{ group_id: 'premium', group_name: 'Premium access' }], meta: GROUPS.meta }]);
+
+        const { stdout } = await runCommand(`product-groups list --app ${TEST_APP_ID} --store funnelfox-billing`);
+
+        assertFetch({ callIndex: 0, method: 'GET', path: `/apps/${TEST_APP_ID}/product-groups/`, query: { store: 'funnelfox-billing' }, stub: fetchStub });
+        expect(stdout).to.contain('Group ID: premium');
+        expect(stdout).to.contain('Group Name: Premium access');
+    });
+
+    it('list --store funnelfox-billing of an app with no connection exits 4 and points to the dashboard', async () => {
+        fetchStub = mockFetchSteps([{
+            body: { error_code: 'funnelfox_billing_not_connected', errors: { non_field_errors: ['Connect the app to FunnelFox Billing first'] }, status_code: 404 },
+            status: 404,
+        }]);
+
+        const { error } = await runCommand(`product-groups list --app ${TEST_APP_ID} --store funnelfox-billing`);
+
+        expect(error?.oclif?.exit).to.equal(exitCode.api);
+        expect(error).to.have.property('code', 'funnelfox_billing_not_connected');
+        expect(error?.message).to.contain('Connect the app to FunnelFox Billing first');
+        expect(error?.message).to.contain('App settings → FunnelFox Billing');
+    });
+
+    it('list refuses a store that is not app_store, play_store or funnelfox-billing', async () => {
         fetchStub = mockFetch([GROUPS]);
 
         const { error } = await runCommand(`product-groups list --app ${TEST_APP_ID} --store stripe`);
@@ -110,6 +134,17 @@ describe('product-groups', () => {
 
         expect(error?.oclif?.exit).to.equal(exitCode.usage);
         expect(error?.message).to.contain('--name: must be at most 64 characters');
+        expect(fetchStub.callCount).to.equal(0);
+    });
+
+    it('create on FunnelFox Billing exits 2 before any request and says where its products come from', async () => {
+        fetchStub = mockFetch([{ group_name: 'Premium' }]);
+
+        const { error } = await runCommand(`product-groups create --app ${TEST_APP_ID} --store funnelfox-billing --name Premium`);
+
+        expect(error?.oclif?.exit).to.equal(exitCode.usage);
+        expect(error?.message).to.contain('--store: FunnelFox Billing has no groups to create');
+        expect(error?.message).to.contain('products push --store funnelfox-billing');
         expect(fetchStub.callCount).to.equal(0);
     });
 

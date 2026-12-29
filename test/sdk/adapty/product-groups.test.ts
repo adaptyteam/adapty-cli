@@ -59,4 +59,22 @@ describe('adapty.productGroups', () => {
             expect(calls).to.have.lengthOf(0);
         });
     }
+
+    it('lists the products of the FunnelFox Billing organization as groups', async () => {
+        const { calls, groups } = setup([{ body: page(['Premium access']) }]);
+
+        await groups.list('a1', 'funnelfox-billing');
+
+        expect(calls[0]?.url).to.equal(`${BASE}/apps/a1/product-groups/?store=funnelfox-billing`);
+    });
+
+    it('refuses a FunnelFox Billing group before any request, on the store', async () => {
+        const { calls, groups } = setup([]);
+
+        const error = await rejection(groups.create('a1', { name: 'Pro', store: 'funnelfox-billing' }));
+
+        expect(error).to.be.instanceOf(ValidationError);
+        expect((error as ValidationError).issues.map(issue => issue.path)).to.deep.equal(['store']);
+        expect(calls).to.have.lengthOf(0);
+    });
 });

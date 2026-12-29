@@ -169,6 +169,15 @@ describe('adapty.products', () => {
         });
     });
 
+    it('pushes to FunnelFox Billing with the product and the price ID, and nothing of the other stores', async () => {
+        const { calls, products } = setup([{ body: stored() }]);
+
+        await products.push('a1', 'p1', { priceId: 'premium_monthly', store: 'funnelfox-billing', storeProductId: 'premium' });
+
+        expect(`${calls[0]?.method} ${calls[0]?.url}`).to.equal(`POST ${BASE}/apps/a1/products/p1/push/funnelfox-billing/`);
+        expect(body(calls[0])).to.deep.equal({ price_id: 'premium_monthly', store_product_id: 'premium' });
+    });
+
     it('pushes to the App Store with Family Sharing on only when asked', async () => {
         const { calls, products } = setup([{ body: stored() }, { body: stored() }]);
         const input = { screenshot: 'data:image/png;base64,AAAA', store: 'app_store', storeProductId: 'premium' } as const;
@@ -191,6 +200,23 @@ describe('adapty.products', () => {
         { input: { screenshot: 'data:image/png;base64,AA', store: 'play_store', storeProductId: 'x' }, name: 'a screenshot on Google Play' },
         { input: { familySharable: true, store: 'play_store', storeProductId: 'x' }, name: 'Family Sharing on Google Play' },
         { input: { familySharable: false, store: 'play_store', storeProductId: 'x' }, name: 'Family Sharing off on Google Play' },
+        { input: { store: 'funnelfox-billing', storeProductId: 'premium' }, name: 'no price ID on FunnelFox Billing' },
+        { input: { priceId: ' ', store: 'funnelfox-billing', storeProductId: 'premium' }, name: 'a blank price ID on FunnelFox Billing' },
+        {
+            input: { androidBasePlanId: 'm', priceId: 'p', store: 'funnelfox-billing', storeProductId: 'x' },
+            name: 'a base plan on FunnelFox Billing',
+        },
+        { input: { groupId: '1', priceId: 'p', store: 'funnelfox-billing', storeProductId: 'x' }, name: 'a group on FunnelFox Billing' },
+        {
+            input: { priceId: 'p', screenshot: 'data:image/png;base64,AA', store: 'funnelfox-billing', storeProductId: 'x' },
+            name: 'a screenshot on FunnelFox Billing',
+        },
+        { input: { familySharable: true, priceId: 'p', store: 'funnelfox-billing', storeProductId: 'x' }, name: 'Family Sharing on FunnelFox Billing' },
+        { input: { androidBasePlanId: 'm', priceId: 'p', store: 'play_store', storeProductId: 'x' }, name: 'a price ID on Google Play' },
+        {
+            input: { priceId: 'p', screenshot: 'data:image/png;base64,AA', store: 'app_store', storeProductId: 'x' },
+            name: 'a price ID on the App Store',
+        },
     ] as const;
 
     for (const { input, name } of badPushes) {

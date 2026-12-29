@@ -7,10 +7,10 @@ import type { CreateProductGroupInput } from './create.js';
 import type { CreatedProductGroup, ProductGroup } from './model.js';
 import type { Http } from '../../core/http/index.js';
 import type { PageParams, Paginated } from '../pagination.js';
-import type { ProductStore } from '../products/index.js';
+import type { PushStore } from '../products/index.js';
 
 export const productGroups = (http: Http) => {
-    const list = (appId: string, store: ProductStore, params?: PageParams) =>
+    const list = (appId: string, store: PushStore, params?: PageParams) =>
         http.get<Paginated<ProductGroup>>(`/apps/${appId}/product-groups`, {
             query: { ...pageQuery(params), store },
         });

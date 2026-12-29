@@ -92,9 +92,15 @@ Store Connect, for example, submit the first subscription with an app version or
 activate the base plan.
 
 `products store-products` is the store products of an existing product, as the dashboard reads and writes them.
-`list` prints each store product with its `vendor_product_id`; an item is a valid upsert body. `upsert --file` sends one
-store product with `store` (for example `{"store":"app_store","app_store_id":"com.example.pro"}`) as it is: a store
+`list` prints each store product with its `vendor_product_id`; an item is a valid upsert body, except an old FunnelFox
+Billing store product listed with `price_id` null, which the server refuses until the price ID is put in. `upsert
+--file` sends one store product with `store` (for example `{"store":"app_store","app_store_id":"com.example.pro"}` or
+`{"store":"funnelfox-billing","product_id":"premium","price_id":"premium_monthly"}`) as it is: a store
 with no store product gets it, and a store product with other IDs is replaced, with its plans.
+For an app connected to FunnelFox Billing, a FunnelFox Billing pair that is new or changed is checked in the production
+organization and copied into the sandbox organization before it is linked; a refusal (for example
+`funnelfox_billing_price_linked_in_other_app`: another app of the organization links the price) links nothing, and on
+`products create` it creates nothing. `adapty stores catalog` lists the pairs to link.
 An upsert with the same IDs rewrites the stored store product: it clears store_status, the App Store subscription_group_id and the Google Play fallback product.
 `delete` takes the `vendor_product_id` and answers `{id, deleted: true}`; the product in the store stays. `upsert` and `delete` ask first (`--yes`; exit 6 without a terminal).
 
@@ -103,7 +109,8 @@ An upsert with the same IDs rewrites the stored store product: it clears store_s
 ```sh
 adapty products push PRODUCT_ID --app UUID --store play_store --store-product-id ID --android-base-plan-id ID
 adapty products push PRODUCT_ID --app UUID --store app_store --store-product-id ID --group-id ID --screenshot review.png [--family-sharable]
-adapty product-groups list --app UUID --store app_store|play_store [--page N] [--page-size N]
+adapty products push PRODUCT_ID --app UUID --store funnelfox-billing --store-product-id ID --price-id ID
+adapty product-groups list --app UUID --store app_store|play_store|funnelfox-billing [--page N] [--page-size N]
 adapty product-groups create --app UUID --store app_store --name "Premium"
 adapty product-prices list --app UUID --product UUID [--csv]
 adapty product-prices set --app UUID --product UUID --file prices.csv [--dry-run] [--wait] [--apply-to-existing-subscribers]
@@ -120,6 +127,13 @@ push went through.
 stays off unless `--family-sharable` is given; Apple does not let you turn it off later, and consumables do not have it
 (400 `family_sharing_not_available`). `product-groups create` is for the App Store; Google Play subscriptions are made
 in the Google Play Console and `list --store play_store` shows them.
+`--store funnelfox-billing` needs the app connected to FunnelFox Billing in the dashboard (App settings → FunnelFox
+Billing) and `--price-id`, the ID of the new price; `--store-product-id` is the FunnelFox Billing product, an existing
+one (`product-groups list --store funnelfox-billing`) or a new one. The push creates the price at the USD price of the
+product in the production organization and then in the sandbox one, and links it in place of the product's FunnelFox
+Billing store product; when the sandbox step fails, nothing is linked and the price stays in production: link it with
+`products store-products upsert`. A flag of another store is refused before anything is sent (exit 2): `--price-id`
+with the App Store or Google Play, the App Store and Google Play flags with FunnelFox Billing.
 `product-prices list --csv` prints the columns of the dashboard price download, and `set --file` takes that CSV back.
 `set` previews first (the store rounding), saves the rounded prices and asks before the save. A preview with errors saves
 nothing and exits 4 (row errors such as `invalid_region_code`, `invalid_price` or `missing_currency`; a refused save has the code
@@ -717,6 +731,7 @@ are UTC days.
 
 ```sh
 adapty stores status --app UUID
+adapty stores catalog --app UUID --store app_store|play_store|funnelfox-billing --period monthly
 adapty stores app-store set --app UUID [--apple-app-id ID] [--in-app-purchase-key-file PATH|- --in-app-purchase-issuer-id ID --in-app-purchase-key-id ID] [--shared-secret-file PATH|-] [--promotional-offers-key-file PATH|- --promotional-offers-key-id ID] [--app-store-connect-key-file PATH|- --app-store-connect-issuer-id ID --app-store-connect-key-id ID] [--replace] [--yes]
 adapty stores app-store check --app UUID
 adapty stores app-store test-notification --app UUID
@@ -742,11 +757,19 @@ creates the Pub/Sub topic and the Adapty push subscription; the answer names the
 whether it is created. When it is not created, the key stays saved: give the service account the Pub/Sub rights, then
 run `play-store create-topic`.
 
+`status` also shows the FunnelFox Billing connection: whether the app is connected, its production and sandbox
+organizations, the payment provider and whether Adapty can create products there. The connection is made in the
+dashboard only, App settings → FunnelFox Billing. `catalog` lists the products of a store for the period of the
+product to link, read from the store at each call: App Store and Google Play products, or FunnelFox Billing prices
+with their price, intro, whether the sandbox organization has them (`in_sandbox`) and whether another app of the
+organization links them (`linked_in_other_app`: do not link those, the server refuses it). Link an item with
+`products store-products upsert`.
+
 The writes ask first; with `--json`, a pipe or the key on stdin (also at a terminal) they need `--yes` (exit 6 without
 it). The CLI reads nothing before a write: when the write would replace a stored key, Adapty refuses it (409) and
 names the stored key. In a terminal the CLI then asks a second time with that text, also with `--yes`, and on a yes
 sends the write again as a replace; with no terminal it exits 6 unless `--replace --yes` was given. A replaced key
-cannot be restored. Every command but `status` needs edit rights.
+cannot be restored. Every command but `status` and `catalog` needs edit rights.
 
 ### Migrations
 

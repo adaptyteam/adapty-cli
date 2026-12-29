@@ -104,7 +104,9 @@ read nothing first. The app,
 the product and the store come only from required flags. `price-points.ts` is the read of the App Store price points for the
 rows of that push: its body goes out as given too, and its rows go into the push file unchanged (`product-prices set` also requires `--app` and `--product`,
 `products push` also requires `--app` and `--store`), so no value has two sources; the command adds no text of its own
-to a failure row of the answer.
+to a failure row of the answer. `products/push.ts` is the push of a product into a store (`pushStores`: the App
+Store, Google Play and FunnelFox Billing): each store-specific field belongs to one store (`FIELD_STORES`), and a field
+of another store is refused before the question, as the server would ignore it; FunnelFox Billing requires the price ID.
 
 `hypotheses/` is the apps shape. Every write is sent as idempotent, so it is retried like a read: a create is keyed by
 its client-minted `hypothesis_id` (`withHypothesisIds` mints the missing ones, and the caller keeps them), and a
@@ -147,9 +149,10 @@ command mints a UUID v4 when none is given and prints it to stderr before the se
 first answer. No write is retried. The ledger lists page by cursor
 (`cursorPageFlags` in `cli/input/pagination.ts`), one page for each call.
 
-`stores/` is the apps shape: `model.ts` (the status, the write answer with the server's `written`, the check and the
-test answers; no answer holds a key), `write.ts` (the input, the rules and the body of each key write) and
-`resource.ts`. A key travels with its IDs in one write. No write, check or test request is retried: each calls Apple
+`stores/` is the apps shape: `model.ts` (the status with the FunnelFox Billing connection, missing from the answer of an
+older server; the write answer with the server's `written`, the check and the test answers; no answer holds a key),
+`catalog.ts` (the store catalog: the products of a store to link, told apart by `product_type`, read and printed as
+the server sends them), `write.ts` (the input, the rules and the body of each key write) and `resource.ts`. A key travels with its IDs in one write. No write, check or test request is retried: each calls Apple
 or Google. The server decides what a write fills and whether it replaces a stored key; the CLI reads nothing before a
 write. It reads each key from a file or stdin (`cli/input/secret.ts`), never from a flag value, and its errors never
 print what was given; on the 409 `store_key_already_set` of a write it asks a second yes with the server text, then

@@ -24,6 +24,14 @@ const STRIPE = { price_id: 'price_1', product_id: 'prod_1', store: 'stripe', ven
 const LINK = { app_store_id: 'com.app.pro', store: 'app_store' };
 const SAVED = { ...LINK, store_status: null, subscription_group_id: null, vendor_product_id: 'v-9' };
 
+const FFB_LINK = { price_id: 'premium_monthly', product_id: 'premium', store: 'funnelfox-billing' };
+
+const FFB_NOT_FOUND = {
+    error_code: 'funnelfox_billing_catalog_product_not_found',
+    errors: { price_id: ['The production organization has no price with this ID for this product'] },
+    status_code: 400,
+};
+
 const DUPLICATE = {
     error_code: 'duplicate_vendor_product_store_id',
     errors: { store_product_id: ['This store product com.app.pro already belongs to another Adapty product'] },
@@ -262,6 +270,31 @@ describe('products store-products', () => {
             steps: [{ body: DUPLICATE, status: 400 }],
         },
         {
+            args: '--file FILE',
+            exit: exitCode.confirmRequired,
+            file: JSON.stringify(FFB_LINK),
+            has: [
+                'Link the funnelfox-billing store product',
+                'Adapty checks the pair in the production organization and copies it into the sandbox organization when it is not there.',
+            ],
+            name: 'a funnelfox-billing body: the question says the pair is checked and copied into the sandbox',
+            sent: [],
+            steps: [ok({ ...FFB_LINK, vendor_product_id: 'v-4' })],
+        },
+        {
+            args: '--file FILE --yes',
+            body: FFB_LINK,
+            exit: exitCode.api,
+            file: JSON.stringify(FFB_LINK),
+            has: [
+                'price_id: The production organization has no price with this ID for this product',
+                'adapty stores catalog --app <app> --store funnelfox-billing --period <period>',
+            ],
+            name: 'a funnelfox-billing pair the organization lacks exits 4 with the server text and the catalog hint',
+            sent: [`POST ${STORE_PRODUCTS_PATH}`],
+            steps: [{ body: FFB_NOT_FOUND, status: 400 }],
+        },
+        {
             args: '--file FILE --yes',
             exit: exitCode.usage,
             file: JSON.stringify([LINK]),
@@ -294,6 +327,9 @@ describe('products store-products', () => {
         for (const text of [
             'An upsert with the same IDs rewrites the stored store product: it clears store_status, the App Store subscription_group_id and the Google Play fallback product.',
             'duplicate_vendor_product_store_id: find the product that has it with `products list`',
+            'except an old funnelfox-billing store product listed with price_id null: the server refuses it',
+            'no product of another app of the organization may link it (400 funnelfox_billing_price_linked_in_other_app)',
+            'A refusal links nothing',
         ]) {
             expect(help).to.contain(text);
         }

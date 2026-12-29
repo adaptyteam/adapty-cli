@@ -94,7 +94,7 @@
         "description": "Manage product offers"
       },
       "product-groups": {
-        "description": "List the App Store subscription groups or Google Play subscriptions of an app, and create App Store groups"
+        "description": "List the App Store subscription groups, Google Play subscriptions or FunnelFox Billing products of an app, and create App Store groups"
       },
       "product-prices": {
         "description": "Read, preview and save the prices of a product by country"
@@ -175,7 +175,7 @@
         "description": "The Refund Saver settings of one profile: its custom preference and its consent"
       },
       "stores": {
-        "description": "The store connection of an app: the status with the notification URLs, the App Store and Google Play keys, the key checks and the test notifications"
+        "description": "The store connection of an app: the status with the notification URLs and the FunnelFox Billing connection, the store catalog to link from, the App Store and Google Play keys, the key checks and the test notifications"
       },
       "stores:app-store": {
         "description": "App Store settings: Apple App ID, In-App Purchase key, App Store Connect API key, shared secret, promotional offers key; the key check and the test notification"
