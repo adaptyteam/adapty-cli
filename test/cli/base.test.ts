@@ -254,6 +254,32 @@ describe('cli base commands', () => {
         }
     });
 
+    it('names the coding agent from AI_AGENT in the User-Agent of a request', async () => {
+        await createFileSessionStore(config.configDir).save({ token: 'stored-token' });
+
+        const before = process.env.AI_AGENT;
+
+        const stub = sinon.stub(globalThis, 'fetch').resolves(
+            new Response('{}', { headers: { 'content-type': 'application/json' }, status: 200 }),
+        );
+
+        process.env.AI_AGENT = 'claude-code';
+
+        try {
+            await captureOutput(async () => MeProbe.run([], config));
+
+            expect(requestHeaders(stub, 0).get('user-agent')).to.match(/ agent\/claude-code$/);
+        } finally {
+            stub.restore();
+
+            if (before === undefined) {
+                delete process.env.AI_AGENT;
+            } else {
+                process.env.AI_AGENT = before;
+            }
+        }
+    });
+
     it('calls a run interactive only when a terminal is there and nothing is parsing the output', async () => {
         await withTty(true, async () => {
             const { result: watched } = await captureOutput<{ interactive: boolean }>(

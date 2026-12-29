@@ -1664,6 +1664,12 @@ the flags and the size ceiling.
 The API URLs are independent: pointing `ADAPTY_API_URL` at a staging host leaves `adapty asa` and
 `adapty attribution` on their own defaults, and the other way round.
 
+When a coding agent runs the CLI, its name goes at the end of the `User-Agent` of each request to the Adapty APIs (for
+example, `agent/codex`). The name is the value of `AI_AGENT`, sent as it is, when it has only Latin letters, digits and
+`. _ @ -` and is not too long. When `AI_AGENT` is not set, is only a flag (`1`, `true`) or is not a valid name, the CLI
+looks for the variables that known agents set, such as `CODEX_CI`, and sends the name of the agent, never the value of
+the variable. To send no name, set `AI_AGENT=0`.
+
 ## Claude Code Skill
 
 Install the Adapty CLI skill for Claude Code:
