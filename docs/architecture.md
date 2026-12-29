@@ -290,7 +290,9 @@ text or JSON.
   region; `openSession(config)` warns only when it is set and differs from the US default, and a host
   that comes from the region prints no warning.
 - `base/adapty/build.ts` — `build(session, context)` assembles the SDK with cancellation,
-  User-Agent and retry warnings. Both authenticated commands and auth commands use it.
+  User-Agent and retry warnings. Both authenticated commands and auth commands use it. The User-Agent
+  of every client comes from `buildUserAgent` in `lib/client-from-config.ts`, which adds the name of the
+  coding agent.
 - `base/adapty/adapty-command.ts` — resolves an Adapty session and lazily builds its SDK. "Needs
   authorization" is expressed in what a command extends, not re-checked inside `run()` bodies.
 - `base/adapty/migration-command.ts` — `AdaptyCommand` plus `this.currentMigration`. "Works on the
@@ -337,6 +339,8 @@ text or JSON.
   the date parser and the day-range flag factory that takes the time-zone text (`input/period.ts`), and
   the split of `dimension=value[,value]` (`input/filter.ts`); each product's adapter decides what an
   empty or padded value means.
+- `context/coding-agent.ts` — which coding agent runs the CLI, from the environment. The first match in
+  the table wins, so a fork stands before the agent whose variables it also sets.
 - `context/migration/` — CLI-owned migration selection in `context.json` beside credentials.
   `model.ts` defines and validates the record and token fingerprint; `store.ts` owns file I/O and
   storage errors; `resolve.ts` chooses an ID by source priority. `current.ts` binds those three
@@ -502,6 +506,8 @@ object to stderr. Both halves, the streaming and the error, are plain functions 
 | Attribution base URL environment variable | `cli/base/attribution/openSession.ts` |
 | Apple Search Ads base URL environment variable (new stack) | `cli/base/asa/openSession.ts`, and its legacy copy in `lib/asa-client.ts` |
 | `ADAPTY_MIGRATION`, or anything about the saved selection | `cli/context/migration/current.ts` |
+| User-Agent of every client | `lib/client-from-config.ts` |
+| `AI_AGENT` and the variables that name a coding agent | `cli/context/coding-agent.ts` |
 | oclif hook (`command_not_found`, `init`) | `cli/hooks/<event>.ts` + `oclif.hooks` in `package.json` |
 
 Shared input modules group declarations, private parsers and SDK parameter mapping by concern
