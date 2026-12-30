@@ -11,7 +11,10 @@ export default class StoresStatus extends AdaptyCommand {
     static override description = 'For the App Store and Google Play, as the dashboard shows them: the bundle ID, the IDs '
         + 'of each key and whether it is set, the valid mark of the shared secret and the Google key, and the notification '
         + 'state (for Google Play the topic to paste into Play Console and whether Adapty created it). No answer holds a '
-        + 'key. Needs view rights.';
+        + 'key. For FunnelFox Billing: whether the app is connected, its production and sandbox organizations, the payment '
+        + 'provider, and whether Adapty can create products there (without it, a push and the sandbox copy of a link are '
+        + 'refused with funnelfox_billing_key_missing). The connection is made in the dashboard only: App settings → '
+        + 'FunnelFox Billing. Needs view rights.';
 
     static override examples = ['<%= config.bin %> stores status --app UUID', '<%= config.bin %> stores status --app UUID --json'];
 

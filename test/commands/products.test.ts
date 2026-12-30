@@ -6,6 +6,7 @@ import {
     assertFetch,
     EMPTY_LIST_RESPONSE,
     mockFetch,
+    mockFetchFailure,
     restoreFetch,
     TEST_APP_ID,
     TEST_RESOURCE_ID,
@@ -87,6 +88,32 @@ describe('products', () => {
             path: `/apps/${TEST_APP_ID}/products/`,
             stub: fetchStub,
         });
+    });
+
+    it('create with a FunnelFox Billing pair another app links exits 4 with the server text and the hint; one request', async () => {
+        process.env.ADAPTY_TOKEN = 'test-token';
+
+        fetchStub = mockFetchFailure({
+            error_code: 'funnelfox_billing_price_linked_in_other_app',
+            errors: { price_id: ['Another app connected to this FunnelFox Billing organization uses this price: choose another price ID'] },
+            status_code: 400,
+        }, { status: 400 });
+
+        const { error } = await runCommand(`${CREATE} --period monthly --funnelfox-billing-product-id premium --funnelfox-billing-price-id premium_monthly`);
+
+        expect(error?.oclif?.exit).to.equal(exitCode.api);
+        expect(error).to.have.property('code', 'funnelfox_billing_price_linked_in_other_app');
+        expect(error?.message).to.contain('price_id: Another app connected to this FunnelFox Billing organization uses this price');
+        expect(error?.message).to.contain('shows with linked_in_other_app false');
+        expect(fetchStub.callCount).to.equal(1);
+    });
+
+    it('create --help says how FunnelFox Billing IDs are checked and that a refusal creates nothing', async () => {
+        const { stdout } = await runCommand('products create --help');
+        const help = stdout.replaceAll(/\s+/g, ' ');
+
+        expect(help).to.contain('A refusal creates nothing, neither the product nor any store binding, and its errors name price_id.');
+        expect(help).to.contain('funnelfox_billing_catalog_product_not_found');
     });
 
     const badCreates = [

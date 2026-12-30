@@ -10,7 +10,8 @@ export default class ProductsStoreProductsList extends AdaptyCommand {
 
     static override description = 'Each item is a store product as the dashboard shows it: store, vendor_product_id '
         + '(the ID that `store-products delete` takes) and the fields of its store, such as store_status and the App '
-        + 'Store subscription_group_id. An item is a valid `store-products upsert` body as it is.';
+        + 'Store subscription_group_id. An item is a valid `store-products upsert` body as it is, except an old '
+        + 'funnelfox-billing store product with price_id null, which the server refuses until the price ID is put in.';
 
     static override examples = [
         '<%= config.bin %> products store-products list --app UUID --product UUID',

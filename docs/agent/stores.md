@@ -9,7 +9,9 @@ notification. Every command takes `--app` (the app UUID from `adapty apps list`)
 
 | Command | Flags | Notes |
 |---|---|---|
-| `stores status` | `--app` | For each store: the bundle ID, the IDs of each key and whether it is set, the valid mark of the shared secret and the Google key, and the notification state with its URL: `app_store.notifications.url` is the App Store server notification URL (set it as both the Production Server URL and the Sandbox Server URL of App Store Server Notifications, Version 2, in App Store Connect), `play_store.notifications.url` the Google Play push URL. It gives no next step: the setup order is in the agent skill. Start here. |
+| `stores status` | `--app` | For each store: the bundle ID, the IDs of each key and whether it is set, the valid mark of the shared secret and the Google key, and the notification state with its URL: `app_store.notifications.url` is the App Store server notification URL (set it as both the Production Server URL and the Sandbox Server URL of App Store Server Notifications, Version 2, in App Store Connect), `play_store.notifications.url` the Google Play push URL. `funnelfox_billing`: the FunnelFox Billing connection and the web checkout settings (see "FunnelFox Billing" below). It gives no next step: the setup order is in the agent skill. Start here. |
+| `stores catalog` | `--app`, `--store` (`app_store` / `play_store` / `funnelfox-billing`), `--period` (the period of the product to link) | The products of the store to link, read from the store, all in one page; writes nothing. Link an item with `products store-products upsert`. |
+| `stores funnelfox-billing set` | `--app`, `--template` (`express` / `wallet-first` / `tiles` / `classic`), `--app-return-url <url>` or `--no-app-return-url`; `--yes` | Writes the web checkout template and the "Back to the app" URL in one request: both are required, and the CLI never fills one in from the stored settings. |
 | `stores app-store set` | `--app`; at least one of `--apple-app-id`, `--in-app-purchase-key-file` (with `--in-app-purchase-issuer-id` and `--in-app-purchase-key-id`), `--shared-secret-file`, `--promotional-offers-key-file` (with `--promotional-offers-key-id`), `--app-store-connect-key-file` (with `--app-store-connect-issuer-id` and `--app-store-connect-key-id`); `--replace`, `--yes` | Writes only the given settings, in one request. With no `--promotional-offers-key-file`, Adapty also saves the In-App Purchase key as the promotional offers key when the app has none or one with the same key ID; another promotional offers key is kept. Adapty checks the In-App Purchase key with Apple (it needs the Apple bundle ID of the app) and the format of the shared secret and the promotional offers key; when a check fails, nothing is saved. The App Store Connect API key is saved as the dashboard saves it, with no check with Apple. Answers the status and `written`: each place that the write saved or kept. |
 | `stores app-store check` | `--app` | Checks the stored App Store keys: one row each for the In-App Purchase key, the shared secret and the promotional offers key. The App Store Connect API key has no check. Writes nothing. |
 | `stores app-store test-notification` | `--app` | Asks Apple to send a test App Store server notification. Answers `pending` with `test_notification_token` and `requested_at`, or `not_received` at once with the `cause`. Needs the In-App Purchase key. |
@@ -33,6 +35,19 @@ adapty stores app-store test-result --app APP_UUID --token TOKEN --requested-at 
 adapty stores play-store set --app APP_UUID --service-account-key-file service-account.json --yes
 adapty stores play-store test-notification --app APP_UUID --json
 ```
+
+## FunnelFox Billing
+
+`funnelfox_billing` of `stores status`: `connected`, the production and sandbox organization IDs,
+`payment_provider_type`, `can_create_products` (false: a push and the sandbox copy of a link are refused with
+`funnelfox_billing_key_missing`) and `checkout_settings` (`template`, `app_return_url`). The connection is made in the
+Adapty Dashboard only (App settings → FunnelFox Billing): when `connected` is false, send the user there; never try to
+connect it with the CLI.
+
+In `stores catalog --store funnelfox-billing`, never link an item with `linked_in_other_app: true`: another app of the
+same organization links it, and the server refuses it. `in_sandbox: false` is fine: Adapty copies it into the sandbox
+on the link. To change one checkout setting with `stores funnelfox-billing set`, pass the other as `stores status`
+shows it.
 
 ## One In-App Purchase key for both places
 
@@ -66,7 +81,7 @@ from stdin. Never print the content of a key file, and never pass it in an argum
 
 ## Confirmation and replace
 
-`app-store set`, `play-store set` and `play-store create-topic` ask before the write. With `--json`, a pipe or the key
+`app-store set`, `play-store set`, `play-store create-topic` and `funnelfox-billing set` ask before the write. With `--json`, a pipe or the key
 on stdin (also at a terminal: stdin is used up by the key) nobody can answer: they ask nothing, send nothing and exit
 6 unless `--yes` is given.
 
@@ -103,6 +118,6 @@ Bad input exits 2 before anything is sent. A server refusal exits 4 with its err
 
 ## Edit rights
 
-Every command but `status` needs edit rights in the company that owns the app, also the checks and the test
-notifications, as they call Apple or Google with the stored keys. `status` needs view rights. An account that can
+Every command but `status` and `catalog` needs edit rights in the company that owns the app, also the checks and the
+test notifications, as they call Apple or Google with the stored keys. `status` and `catalog` need view rights. An account that can
 view the app but not change it gets 403 `edit_rights_required` (exit 3), and nothing changes.

@@ -11,6 +11,11 @@ const HINTS: Readonly<Record<string, string>> = {
     flow_config_conflict: 'Somebody changed the flow after your read, and nothing was written. Read the flow again and retry with '
         + 'the updated_at of that read.',
     flow_publishing: 'Wait until the publish ends.',
+    funnelfox_billing_key_missing: 'Create the product in FunnelFox Billing, in production and sandbox, then link it with '
+        + '`adapty products store-products upsert`.',
+    funnelfox_billing_not_connected: 'Connect the app in the Adapty Dashboard: App settings → FunnelFox Billing.',
+    funnelfox_billing_price_linked_in_other_app: 'Pick a price that `adapty stores catalog` shows with linked_in_other_app '
+        + 'false, or push a new one.',
     hypothesis_duplicate: 'Run `adapty hypotheses get --app <app> <id>` to see the open one, or pass --force to create another.',
     hypothesis_link_failed: 'Run `adapty hypotheses by-ab-test --app <app> <ab_test_id>` to see what the test already judges, '
         + 'or pick a test on the placement of the hypothesis with `adapty ab-tests list --app <app>`.',

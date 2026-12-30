@@ -92,7 +92,8 @@ Store Connect, for example, submit the first subscription with an app version or
 activate the base plan.
 
 `products store-products` is the store products of an existing product, as the dashboard reads and writes them.
-`list` prints each store product with its `vendor_product_id`; an item is a valid upsert body. `upsert --file` sends one
+`list` prints each store product with its `vendor_product_id`; an item is a valid upsert body (except an old FunnelFox
+Billing one with `price_id` null, which the server refuses). `upsert --file` sends one
 store product with `store` (for example `{"store":"app_store","app_store_id":"com.example.pro"}`) as it is: a store
 with no store product gets it, and a store product with other IDs is replaced, with its plans.
 An upsert with the same IDs rewrites the stored store product: it clears store_status, the App Store subscription_group_id and the Google Play fallback product.
@@ -103,7 +104,8 @@ An upsert with the same IDs rewrites the stored store product: it clears store_s
 ```sh
 adapty products push PRODUCT_ID --app UUID --store play_store --store-product-id ID --android-base-plan-id ID
 adapty products push PRODUCT_ID --app UUID --store app_store --store-product-id ID --group-id ID --screenshot review.png [--family-sharable]
-adapty product-groups list --app UUID --store app_store|play_store [--page N] [--page-size N]
+adapty products push PRODUCT_ID --app UUID --store funnelfox-billing --store-product-id ID --price-id ID
+adapty product-groups list --app UUID --store app_store|play_store|funnelfox-billing [--page N] [--page-size N]
 adapty product-groups create --app UUID --store app_store --name "Premium"
 adapty product-prices list --app UUID --product UUID [--csv]
 adapty product-prices set --app UUID --product UUID --file prices.csv [--dry-run] [--wait] [--apply-to-existing-subscribers]
@@ -730,6 +732,8 @@ are UTC days.
 
 ```sh
 adapty stores status --app UUID
+adapty stores catalog --app UUID --store app_store|play_store|funnelfox-billing --period monthly
+adapty stores funnelfox-billing set --app UUID --template express|wallet-first|tiles|classic --app-return-url URL|--no-app-return-url [--yes]
 adapty stores app-store set --app UUID [--apple-app-id ID] [--in-app-purchase-key-file PATH|- --in-app-purchase-issuer-id ID --in-app-purchase-key-id ID] [--shared-secret-file PATH|-] [--promotional-offers-key-file PATH|- --promotional-offers-key-id ID] [--app-store-connect-key-file PATH|- --app-store-connect-issuer-id ID --app-store-connect-key-id ID] [--replace] [--yes]
 adapty stores app-store check --app UUID
 adapty stores app-store test-notification --app UUID
@@ -755,11 +759,15 @@ creates the Pub/Sub topic and the Adapty push subscription; the answer names the
 whether it is created. When it is not created, the key stays saved: give the service account the Pub/Sub rights, then
 run `play-store create-topic`.
 
+`status` also shows the FunnelFox Billing connection and the web checkout settings; the connection is made in the
+dashboard only (App settings → FunnelFox Billing). `catalog` lists the products of a store to link with `products
+store-products upsert`. `funnelfox-billing set` writes the checkout template and the app return URL together.
+
 The writes ask first; with `--json`, a pipe or the key on stdin (also at a terminal) they need `--yes` (exit 6 without
 it). The CLI reads nothing before a write: when the write would replace a stored key, Adapty refuses it (409) and
 names the stored key. In a terminal the CLI then asks a second time with that text, also with `--yes`, and on a yes
 sends the write again as a replace; with no terminal it exits 6 unless `--replace --yes` was given. A replaced key
-cannot be restored. Every command but `status` needs edit rights.
+cannot be restored. Every command but `status` and `catalog` needs edit rights.
 
 ### Migrations
 

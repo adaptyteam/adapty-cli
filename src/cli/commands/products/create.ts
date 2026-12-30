@@ -13,10 +13,19 @@ import type { CreateProductInput, Product } from '../../../sdk/adapty/index.js';
 export default class ProductsCreate extends AdaptyCommand {
     static override summary = 'Create a product';
 
-    static override description
-        = 'A product with no store binding is created in Adapty only and gets its store product from `products push`. '
-            + 'A store binding means the product already exists in that store; `products store-products` lists, links, '
-            + 'replaces and removes one later. A lifetime or consumable product takes --android-product-id with no base plan.';
+    static override description = [
+        'A product with no store binding is created in Adapty only and gets its store product from `products push`. '
+        + 'A store binding means the product already exists in that store; `products store-products` lists, links, '
+        + 'replaces and removes one later. A lifetime or consumable product takes --android-product-id with no base plan.',
+        'FunnelFox Billing IDs of an app connected to FunnelFox Billing are checked as `products store-products upsert` '
+        + 'checks them: the production organization must have the price of the product (funnelfox_billing_catalog_product_not_found), '
+        + 'no product of another app of the organization may link it (funnelfox_billing_price_linked_in_other_app), and '
+        + 'Adapty copies it into the sandbox organization when that lacks it (funnelfox_billing_sandbox_price_conflict, '
+        + 'funnelfox_billing_key_missing, funnelfox_billing_refused; FunnelFox Billing busy or not answering: '
+        + 'funnelfox_billing_busy, funnelfox_billing_unavailable, funnelfox_billing_access_denied). A refusal creates '
+        + 'nothing, neither the product nor any store binding, and its errors name price_id. `stores catalog --store '
+        + 'funnelfox-billing` lists the pairs.',
+    ].join('\n\n');
 
     static override examples = [
         '<%= config.bin %> products create --app UUID --title "Monthly" --access-level-id UUID --period monthly --price-usd 9.99',

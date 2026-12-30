@@ -3,6 +3,13 @@
 export const productStores = ['app_store', 'play_store'] as const;
 export type ProductStore = (typeof productStores)[number];
 
+/**
+ * The stores `products push` creates a product in: the two app stores and FunnelFox Billing. `product-groups list` and
+ * the store catalog read the same three.
+ */
+export const pushStores = [...productStores, 'funnelfox-billing'] as const;
+export type PushStore = (typeof pushStores)[number];
+
 export const productPeriods = [
     'weekly',
     'monthly',

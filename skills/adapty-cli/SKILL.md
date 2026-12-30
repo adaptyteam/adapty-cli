@@ -82,7 +82,7 @@ Execution order (each step uses output from previous):
 1. `adapty auth login` (if not already authenticated, check with `adapty auth whoami`)
    EU account: `adapty auth login --region eu` or `ADAPTY_REGION=eu`; after a damaged login file, run `adapty auth login --region us` or `--region eu` with the region of the account (with no region, the login stops at the damaged file too); if you do not know it, ask the user. A script with `ADAPTY_TOKEN` also sets `ADAPTY_REGION`: without it the command takes the region of the saved login, which can belong to another account.
 2. `adapty apps create --title "..." --platform ... --apple-bundle-id/--google-bundle-id ...` → save output: `id` (use as `--app`), `sdk_key` (use in SDK), plus the default access level `id` and `sdk_id` printed after creation
-3. For each product: `adapty products create --app <APP_ID> --title "..." --period ... --access-level-id <DEFAULT_AL_ID> --ios-product-id/--android-product-id ... [--android-base-plan-id ...]` → save product IDs. Android subscriptions (not `lifetime` or `consumable`) require `--android-base-plan-id`. Web products bind Stripe/Paddle/FunnelFox Billing instead: `--stripe-product-id`+`--stripe-price-id`, `--paddle-product-id`+`--paddle-price-id` or `--funnelfox-billing-product-id`+`--funnelfox-billing-price-id` (each pair required together).
+3. For each product: `adapty products create --app <APP_ID> --title "..." --period ... --access-level-id <DEFAULT_AL_ID> --ios-product-id/--android-product-id ... [--android-base-plan-id ...]` → save product IDs. Android subscriptions (not `lifetime` or `consumable`) require `--android-base-plan-id`. Web products bind Stripe/Paddle/FunnelFox Billing instead: `--stripe-product-id`+`--stripe-price-id`, `--paddle-product-id`+`--paddle-price-id` or `--funnelfox-billing-product-id`+`--funnelfox-billing-price-id` (each pair required together); take a FunnelFox Billing pair from `adapty stores catalog --store funnelfox-billing --period <period>` (never one with `linked_in_other_app: true`).
 4. `adapty paywalls create --app <APP_ID> --title "..." --products '[{"product_id":"<ID1>"},{"product_id":"<ID2>"}]'` → save paywall ID
 5. For each placement: `adapty placements create --app <APP_ID> --title "..." --developer-id ... --audiences '[{"content_type":"paywall","segment_ids":[],"paywall_id":"<PAYWALL_ID>","priority":0}]'`
    - `--paywall-id <PAYWALL_ID>` is still accepted as legacy shorthand but emits a stderr deprecation warning. Prefer `--audiences` for the canonical default-audience shape.
@@ -238,8 +238,8 @@ section of `references/cli-commands.md`. `adapty stores status` shows which sett
 from its file or from stdin (`-`), never from a flag value: pass each key file by path and never print or read out
 its content. The writes ask first (`--yes` when nobody can answer, exit 6 without it). A write over a stored key needs
 a separate yes to the replacement: the server refuses it and names the stored key; with no terminal the CLI exits 6
-with that text; show it to the user, get a yes, then re-run with `--replace --yes`. Every command but `status` needs
-edit rights.
+with that text; show it to the user, get a yes, then re-run with `--replace --yes`. Every command but `status` and
+`catalog` needs edit rights. FunnelFox Billing is connected in the dashboard only (App settings → FunnelFox Billing).
 
 ---
 

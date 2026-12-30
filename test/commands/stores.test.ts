@@ -637,4 +637,151 @@ describe('stores', () => {
             });
         }
     });
+
+    // external: the FunnelFox Billing block of the status; with no connection it sends the person to the dashboard
+    describe('status shows the FunnelFox Billing connection and the checkout settings', () => {
+        const billing = (connected: boolean) => ({
+            can_create_products: true,
+            checkout_settings: connected ? { app_return_url: 'myapp://checkout', template: 'tiles' } : { app_return_url: null, template: 'express' },
+            connected,
+            payment_provider_type: connected ? 'stripe' : null,
+            production_org_id: connected ? 'live_c11e47' : null,
+            sandbox_org_id: connected ? 'sndbx_c11e47' : null,
+        });
+
+        const rows = [
+            {
+                connected: true,
+                shows: [
+                    '  Connected: yes',
+                    '  Production organization: live_c11e47',
+                    '  Sandbox organization: sndbx_c11e47',
+                    '  Payment provider: stripe',
+                    '  Adapty can create products: yes',
+                    '  Checkout template: tiles',
+                    '  Checkout app return URL: myapp://checkout',
+                ],
+            },
+            {
+                connected: false,
+                shows: [
+                    '  Connected: no. Connect it in the Adapty Dashboard: App settings → FunnelFox Billing.',
+                    '  Checkout template: express',
+                    '  Checkout app return URL: none (no "Back to the app" button)',
+                ],
+            },
+        ];
+
+        for (const row of rows) {
+            it(row.connected ? 'connected' : 'not connected', async () => {
+                fetchStub = serve([{ body: { ...status(), funnelfox_billing: billing(row.connected) } }]);
+
+                const { error, stdout } = await runCli(['stores', 'status', '--app', APP]);
+
+                expect(error, 'error').to.equal(undefined);
+
+                for (const shown of row.shows) {
+                    expect(stdout).to.contain(shown);
+                }
+            });
+        }
+    });
+
+    // external: the checkout settings write sends both settings in one PUT, never fills one in from a read, and asks
+    describe('funnelfox-billing set', () => {
+        const SET = ['stores', 'funnelfox-billing', 'set', '--app', APP];
+        const SAVED = { ...status(), funnelfox_billing: { checkout_settings: { app_return_url: 'myapp://x', template: 'tiles' }, connected: false } };
+
+        it('sends both settings in one PUT and prints the status', async () => {
+            fetchStub = serve([{ body: SAVED }]);
+
+            const { error, stdout } = await runCli([...SET, '--template', 'tiles', '--app-return-url', 'myapp://x', '--yes']);
+            const requests = sent(fetchStub);
+
+            expect(error, 'error').to.equal(undefined);
+            expect(requests.map(({ method, path }) => `${method} ${path}`)).to.deep.equal([`PUT ${BASE}/funnelfox-billing/checkout-settings/`]);
+            expect(JSON.parse(requests[0]?.body as string)).to.deep.equal({ app_return_url: 'myapp://x', template: 'tiles' });
+            expect(stdout).to.contain('Checkout app return URL: myapp://x');
+        });
+
+        it('requires --template and one of --app-return-url and --no-app-return-url', async () => {
+            fetchStub = serve([{ body: SAVED }]);
+
+            const noUrl = await runCli([...SET, '--template', 'tiles', '--yes']);
+            const noTemplate = await runCli([...SET, '--no-app-return-url', '--yes']);
+
+            expect(noUrl.error?.oclif?.exit).to.equal(exitCode.usage);
+            expect(noTemplate.error?.oclif?.exit).to.equal(exitCode.usage);
+            expect(sent(fetchStub)).to.deep.equal([]);
+        });
+
+        it('asks first: with no terminal and no --yes it exits 6 and sends nothing', async () => {
+            fetchStub = serve([{ body: SAVED }]);
+
+            const { error } = await runCli([...SET, '--template', 'classic', '--no-app-return-url']);
+
+            expect(error?.oclif?.exit).to.equal(exitCode.confirmRequired);
+            expect(error?.message).to.contain('template classic, no "Back to the app" button');
+            expect(sent(fetchStub)).to.deep.equal([]);
+        });
+    });
+
+    // external: the catalog is a read of one store for one period: one row per item, then how to link one
+    describe('catalog lists the products of a store to link', () => {
+        const page = (data: unknown[]) => ({ data, meta: { pagination: { count: data.length, page: 1, pages: 1 } } });
+
+        const FFB_ITEM = {
+            in_sandbox: true,
+            intro: { period: 7, price: null, type: 'free_trial', unit: 'days' },
+            linked_in_other_app: false,
+            price: { amount: '9.99', currency: 'USD' },
+            price_id: 'premium_monthly',
+            product_title: 'Premium access',
+            product_type: 'funnelfox_billing',
+            store_product_id: 'premium',
+            vendor_product_id: null,
+        };
+
+        const rows = [
+            {
+                items: [FFB_ITEM, { ...FFB_ITEM, in_sandbox: false, intro: null, linked_in_other_app: true, price_id: 'basic', product_title: null }],
+                shows: [
+                    'Product ID  Price ID         Title           Price     Intro              In sandbox  Linked in other app  Linked here',
+                    'premium     premium_monthly  Premium access  9.99 USD  free trial 7 days  yes         no                   no',
+                    'premium     basic            —               9.99 USD  —                  no          yes                  no',
+                    '{"store":"funnelfox-billing","product_id":"<Product ID>","price_id":"<Price ID>"}',
+                    'Linked in other app "yes": another app of this FunnelFox Billing organization links it',
+                    'In sandbox "no": Adapty copies it into the sandbox organization when you link it.',
+                ],
+                store: 'funnelfox-billing',
+            },
+            {
+                items: [{ product_type: 'app_store_subscription', store_product_id: 'com.app.monthly', subscription_group_id: '2100', vendor_product_id: 'vp-1' }],
+                shows: ['Product ID       Type          Group ID  Linked here', 'com.app.monthly  subscription  2100      yes'],
+                store: 'app_store',
+            },
+            {
+                items: [{ base_plan_id: 'monthly', product_type: 'play_store_subscription', store_product_id: 'premium', vendor_product_id: null }],
+                shows: ['Product ID  Type          Base plan ID  Linked here', 'premium     subscription  monthly       no'],
+                store: 'play_store',
+            },
+        ];
+
+        for (const row of rows) {
+            it(row.store, async () => {
+                fetchStub = serve([{ body: page(row.items) }]);
+
+                const { error, stdout } = await runCli(['stores', 'catalog', '--app', APP, '--store', row.store, '--period', 'monthly']);
+                const requests = sent(fetchStub);
+
+                expect(error, 'error').to.equal(undefined);
+                expect(requests.map(({ method, path }) => `${method} ${path}`)).to.deep.equal([`GET /apps/${APP}/store-catalog/${row.store}/`]);
+                expect(requests[0]?.query.get('product_period')).to.equal('monthly');
+
+                for (const shown of row.shows) {
+                    expect(stdout).to.contain(shown);
+                }
+            });
+        }
+    });
 });

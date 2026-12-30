@@ -46,7 +46,37 @@ export type PlayStoreConnection = {
     service_account_key: { client_email: null | string; key_id: null | string; set: boolean; valid: boolean | null };
 };
 
-export type StoreConnectionStatus = { app_store: AppStoreConnection; play_store: PlayStoreConnection };
+/**
+ * `app_return_url`: the URL scheme or universal link that the "Back to the app" button of the checkout opens, or null
+ * (no button). `template`: `express` (the default), `wallet-first`, `tiles` or `classic`; it applies to a checkout on
+ * Primer only.
+ */
+export type FunnelfoxBillingCheckoutSettings = { app_return_url: null | string; template: string };
+
+/**
+ * The FunnelFox Billing connection of the app, from what Adapty keeps, with no call to FunnelFox Billing. `connected`:
+ * the app has a production organization; the organization IDs are null without one (`sandbox_org_id` also when the
+ * production organization has no sandbox twin). `payment_provider_type`: `primer`, `stripe` or `adyen`, the provider
+ * of the web checkout in production, or null. `can_create_products`: Adapty has the FunnelFox Billing service key; with
+ * false, a push and the sandbox copy of a link are refused with `funnelfox_billing_key_missing`. The connection is made
+ * in the dashboard only (App settings → FunnelFox Billing).
+ */
+export type FunnelfoxBillingConnection = {
+    can_create_products: boolean;
+    /** The web checkout settings of the app, kept for an app not connected too (the defaults when never saved). */
+    checkout_settings: FunnelfoxBillingCheckoutSettings;
+    connected: boolean;
+    payment_provider_type: null | string;
+    production_org_id: null | string;
+    sandbox_org_id: null | string;
+};
+
+/** `funnelfox_billing` is missing from the answer of a server that does not know it yet. */
+export type StoreConnectionStatus = {
+    app_store: AppStoreConnection;
+    funnelfox_billing?: FunnelfoxBillingConnection | undefined;
+    play_store: PlayStoreConnection;
+};
 
 /**
  * One place that an App Store settings write filled or kept, as the server names it. `key_id` is null for the Apple
