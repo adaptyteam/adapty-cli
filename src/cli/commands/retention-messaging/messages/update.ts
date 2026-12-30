@@ -18,10 +18,12 @@ import { ASK_THE_USER, LIVE_TEST_LOCK, LOCALE_RULE, renderWritten } from '../../
 
 import type { MessageChange, RetentionMessageAnswer } from '../../../../sdk/adapty/retention-messaging/index.js';
 
-const effectOf = (messageId: string): string => `Update retention message ${messageId}. Each update, also a change of the `
-    + 'name only, sends the message to Apple review. An inactive message starts to show again after Apple approves it. If '
-    + 'someone edits this message in the dashboard at the same time, a change made between the read and the write of this '
-    + 'update can be lost.';
+const EFFECT = 'Only a changed text, bullet point, image or alt text goes to Apple review, and the last approved version '
+    + 'shows until Apple approves it. The name, the products and a removed language change at once. An inactive message '
+    + 'stays inactive.';
+
+const effectOf = (messageId: string): string => `Update retention message ${messageId}. ${EFFECT} If someone edits this `
+    + 'message in the dashboard at the same time, a change made between the read and the write of this update can be lost.';
 
 export default class RetentionMessagingMessagesUpdate extends AdaptyCommand {
     static override summary = 'Change a retention message; what you do not name stays';
@@ -37,9 +39,8 @@ export default class RetentionMessagingMessagesUpdate extends AdaptyCommand {
         + 'is refused before anything is sent. Then it asks (--yes; exit 6 when nobody can answer), reads the message, merges '
         + 'the change and sends the full message once. An object to remove or change that the message does not have is refused '
         + 'after the read, with nothing sent. If the answer is lost, the result is unknown: read the message, do not repeat.',
-        'Each update, also of the name only, sends the message to Apple review, and an inactive message starts to show again '
-        + 'after Apple approves it. If someone edits the message in the dashboard at the same time, a change made between the '
-        + 'read and the write of this update can be lost.',
+        `${EFFECT} If someone edits the message in the dashboard at the same time, a change made between the read and the write `
+        + 'of this update can be lost.',
         LIVE_TEST_LOCK,
     ].join('\n\n');
 

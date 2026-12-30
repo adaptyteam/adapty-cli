@@ -477,9 +477,10 @@ command exits 1 when `valid` is false.
 - **`warnings`** (`severity` `warning`) never change `valid`. First the transformer's warnings, for a rejected config
   as for an accepted one (for a rejected config, those on the parts it read before it stopped), then the values the
   Flow Builder schema does not allow (`schema_*` codes). Each entry has `message` and, when the transformer reports
-  them, `code` and `path`. Two codes are about element props the Builder schema does not declare:
-  - `dropped_unknown_prop`: a prop the element does not have and that draws nothing, often a typo (the message names
-    a close known prop when there is one). The published config leaves it out.
+  them, `code` and `path`. These codes are about element props the Builder schema does not declare:
+  - `schema_unknown_key`: a key the schema does not have, often a typo (the message names a close known prop when there
+    is one, and says whether the published config leaves the key out). A few props that the schema accepts but this
+    element does not draw, such as `customId` on a stack, get `dropped_unknown_prop`.
   - `deprecated_prop_still_drawn`: a prop the schema does not declare that the device still draws for now. The Flow
     Builder keeps it in the flow as it is, so removing the key may change the published look: ask the user before you
     remove it.
