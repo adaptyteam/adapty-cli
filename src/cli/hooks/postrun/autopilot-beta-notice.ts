@@ -61,7 +61,8 @@ const buildNotice = (colored: boolean): string => {
 
 /** Runs after a command has succeeded, never after an error or `--help`. Always writes to stderr. */
 const hook: Hook<'postrun'> = async function ({ Command }) {
-    if (!isCoveredCommand(Command.id) || isOptedOut(process.env[OPT_OUT_ENV_VAR])) {
+    // With --json oclif prints the error, sets the exit code and still runs this hook
+    if (process.exitCode || !isCoveredCommand(Command.id) || isOptedOut(process.env[OPT_OUT_ENV_VAR])) {
         return;
     }
 

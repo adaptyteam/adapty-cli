@@ -252,7 +252,7 @@ describe('retention-messaging messages update', () => {
 
         expect(error?.oclif?.exit, 'exit').to.equal(exitCode.confirmRequired);
 
-        for (const text of ['sends the message to Apple review', 'starts to show again after Apple approves it', 'can be lost', 'Show this text to the user']) {
+        for (const text of ['image or alt text goes to Apple review', 'An inactive message stays inactive', 'can be lost', 'Show this text to the user']) {
             expect(error?.message, text).to.contain(text);
         }
 

@@ -9,7 +9,7 @@ export default class AbTestsMetricsTotal extends AdaptyCommand {
     static override args = { ...abTestIdArg };
     static override description = 'Show the numbers of each arm of an A/B test over its whole life: weight, revenue, P2BB, the range, '
         + 'and the p-value of a flow test. Read the leader here before a stop, never in a period of `get`. Before the first '
-        + 'views, metrics is []. '
+        + 'views, each arm has zeros and probability_reason no_views; metrics is [] only in the first minutes of a new test. '
         + `${metricsNumbersHelp.notComputed}${metricsNumbersHelp.range}${metricsNumbersHelp.pValue}`;
 
     static override examples = [

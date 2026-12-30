@@ -28,6 +28,7 @@ describe('asa autopilot beta notice', () => {
     });
 
     beforeEach(() => {
+        process.exitCode = undefined;
         process.env.ADAPTY_TOKEN = 'dev_live_test';
         Reflect.deleteProperty(process.env, OPT_OUT_ENV_VAR);
     });
@@ -74,8 +75,12 @@ describe('asa autopilot beta notice', () => {
 
     it('is silent when the command fails', async () => {
         fetchStub = mockFetchFailure({ detail: 'nope' }, { status: 500 });
-        const { stderr } = await runCommand('asa whoami');
-        expect(stderr).to.not.contain(NOTICE_HEAD);
+
+        for (const command of ['asa whoami', 'asa whoami --json']) {
+            process.exitCode = undefined;
+            const { stderr } = await runCommand(command);
+            expect(stderr, command).to.not.contain(NOTICE_HEAD);
+        }
     });
 
     it('is silent for the autopilot commands', async () => {

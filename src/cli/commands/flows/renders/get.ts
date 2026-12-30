@@ -80,7 +80,7 @@ export default class FlowsRendersGet extends AdaptyCommand {
         const missing: Missed[] = [];
 
         if (dir !== undefined && finished) {
-            const captured = PLATFORMS.filter(platform => result.platforms[platform].image_url);
+            const captured = PLATFORMS.filter(platform => result.platforms[platform]?.image_url);
 
             const downloads = await Promise.all(captured.map(platform =>
                 renders.image(flags.app, args.flow_id, args.render_id, platform).then(

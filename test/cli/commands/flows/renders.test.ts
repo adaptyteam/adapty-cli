@@ -94,6 +94,24 @@ describe('flows renders', () => {
         }
     });
 
+    it('saves the image of a render with one platform', async () => {
+        const dir = await mkdtemp(join(tmpdir(), 'adapty-renders-'));
+        const ios = { error: null, image_url: '/image', sdk_version: '4.6.1', status: 'captured', warnings: [] };
+
+        routeFetch([
+            { answers: [{ body: { id: 'signed', platforms: { ios }, status: 'completed' } }], method: 'GET', path: /signed\/$/ },
+            { answers: [{ contentType: 'image/webp', raw: 'webp-bytes' }], method: 'GET', path: /image\/ios\/$/ },
+        ]);
+
+        try {
+            await runCommand(`${get} --output-dir ${dir} --json`);
+
+            expect(await readFile(join(dir, 'ios.webp'), 'utf8')).to.equal('webp-bytes');
+        } finally {
+            await rm(dir, { force: true, recursive: true });
+        }
+    });
+
     it('passes through a 503 that ordered nothing without the uncertainty note', async () => {
         routeFetch([
             { answers: [{ body: { config: { screens: [{ id: 's' }] }, updated_at: 10 } }], method: 'GET', path: /config\/$/ },

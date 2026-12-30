@@ -22,13 +22,13 @@ type State = 'cancelled' | 'completed' | 'failed' | 'queued' | 'running';
 export type RenderOrder = { id: string; position: number | null; status: State };
 export type RenderResult = {
     id: string;
-    platforms: Record<RenderPlatform, {
+    platforms: Partial<Record<RenderPlatform, {
         error: Notice | null;
         image_url: string | null;
         sdk_version: string | null;
         status: 'captured' | 'missing' | 'pending' | 'technical';
         warnings: Notice[];
-    }>;
+    }>>;
     status: State;
 };
 

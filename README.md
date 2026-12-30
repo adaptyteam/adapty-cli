@@ -440,10 +440,11 @@ and `warnings` and exits 1 when `valid` is false. `issues` holds only the errors
 exactly when `valid` is true. `warnings` never change `valid`. They hold the transformer's warnings (for a rejected
 config, those on the parts it read before it stopped) and then the values the Flow Builder schema does not allow
 (`schema_*` codes). Each entry has `severity`, `message` and, when the transformer reports them, `code` and `path`.
-Two warning codes are about element props the Builder schema does not declare:
+These warning codes are about element props the Builder schema does not declare:
 
-- `dropped_unknown_prop`: a prop the element does not have and that draws nothing, often a typo (the message names a
-  close known prop when there is one). The published config leaves it out.
+- `schema_unknown_key`: a key the schema does not have, often a typo (the message names a close known prop when there is
+  one, and says whether the published config leaves the key out). A few props that the schema accepts but this element
+  does not draw, such as `customId` on a stack, get `dropped_unknown_prop`.
 - `deprecated_prop_still_drawn`: a prop the schema does not declare that the device still draws for now. The Flow
   Builder keeps it in the flow as it is, so removing the key may change the published look.
 
