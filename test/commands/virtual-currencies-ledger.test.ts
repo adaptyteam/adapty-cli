@@ -134,6 +134,106 @@ describe('virtual-currencies reads', () => {
         }
     });
 
+    // external: the text that a person reads: one sentence for each rule, the type and slot of a scheduled credit
+    describe('the human view of the reads', () => {
+        const SUBSCRIPTION = '990e8400-e29b-41d4-a716-446655440011';
+        const PACK = '990e8400-e29b-41d4-a716-446655440012';
+
+        const currencyWith = (mappings: unknown[]) => ({
+            code: 'gems',
+            created_at: '2026-11-01T10:00:00.000Z',
+            description: null,
+            mappings,
+            name: 'Gems',
+            products_count: mappings.length,
+            updated_at: 7,
+            virtual_currency_id: CURRENCY,
+        });
+
+        const scheduleOnly = {
+            credit_on_trial_start: null,
+            credit_per_cycle: null,
+            expiring: null,
+            product_id: SUBSCRIPTION,
+            product_type: 'subscription',
+            rules: [{ credit_schedule: { amount: 20, expires: null, interval: 'week' }, id: 'r1', stopped: false, trigger: 'schedule' }],
+        };
+
+        const scheduledCredit = {
+            ...ledgerPage(false).data[0],
+            is_top_up: false,
+            items: [{ amount: 20, balance_after: 40, currency_code: 'gems', expires_at: '2027-02-05T10:00:00.000Z' }],
+            scheduled_at: '2027-01-08T10:00:00.000Z',
+            slot_index: 1,
+            transaction_type: 'scheduled_credit',
+        };
+
+        const rows: { absent: string[]; args: string[]; body: unknown; id: string; texts: string[] }[] = [
+            {
+                absent: ['undefined', 'null coins'],
+                args: ['get', CURRENCY],
+                body: currencyWith([scheduleOnly]),
+                id: 'a schedule-only mapping with null old fields: its rule sentence',
+                texts: [`${SUBSCRIPTION}  subscription  Scheduled credit: 20 coins every week`],
+            },
+            {
+                absent: ['undefined', 'once'],
+                args: ['get', CURRENCY],
+                body: currencyWith([
+                    {
+                        ...scheduleOnly,
+                        credit_per_cycle: 500,
+                        expiring: true,
+                        rules: [
+                            { amount: 500, expires: { type: 'period_end' }, id: 'r0', trigger: 'purchase_or_renewal' },
+                            { credit_schedule: { amount: 100, expires: { type: 'intervals', value: 4 }, interval: 'month' },
+                                id: 'r1', stopped: true, trigger: 'schedule' },
+                            { amount: 50, id: 'r2', trigger: 'free_period_start' },
+                        ],
+                    },
+                    {
+                        credit_per_purchase: 300,
+                        product_id: PACK,
+                        product_type: 'one-time',
+                        rules: [{ amount: 300, expires: { type: 'duration', value: 'P12M' }, id: 'r3', trigger: 'purchase' }],
+                    },
+                ]),
+                id: 'each trigger and expiry type: one sentence for each rule',
+                texts: [
+                    '500 coins at each payment, expire at the end of the paid period',
+                    'Scheduled credit: 100 coins every month, expire after 4 months (stopped)',
+                    '50 coins at the start of each free period',
+                    `${PACK}  one-time      300 coins for each purchase, expire after 12 months`,
+                ],
+            },
+            {
+                absent: ['undefined'],
+                args: ['profiles', 'transactions', 'list', '--profile', PROFILE],
+                body: { ...ledgerPage(false), data: [scheduledCredit] },
+                id: 'a scheduled credit row: its type and slot',
+                texts: ['top_up     scheduled_credit, slot 1  +20 gems (balance 40)'],
+            },
+        ];
+
+        for (const row of rows) {
+            it(row.id, async () => {
+                fetchStub = serve([{ body: row.body }]);
+
+                const { error, stdout } = await runCli(['virtual-currencies', ...row.args, '--app', APP]);
+
+                expect(error, 'error').to.equal(undefined);
+
+                for (const text of row.texts) {
+                    expect(stdout, `has: ${text}`).to.contain(text);
+                }
+
+                for (const text of row.absent) {
+                    expect(stdout, `has no: ${text}`).not.to.contain(text);
+                }
+            });
+        }
+    });
+
     // external: a profile by exactly one of the two; both or neither is exit 2 before any request
     describe('the profile address of profiles balances get', () => {
         const rows: { args: string[]; id: string; query?: Record<string, string> }[] = [

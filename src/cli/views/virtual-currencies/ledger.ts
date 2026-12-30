@@ -16,9 +16,17 @@ const itemsOf = (row: LedgerRow): string => row.items
     .map(item => `${item.amount > 0 ? '+' : ''}${item.amount} ${item.currency_code} (balance ${item.balance_after})`)
     .join(', ');
 
+/** The type of a row; a scheduled credit also names its slot of the grid and the top-up of a product change. */
+const typeOf = (row: LedgerRow): string => [
+    row.transaction_type,
+    ...(row.slot_index === null || row.slot_index === undefined ? [] : [`slot ${row.slot_index}`]),
+    ...(row.is_top_up === true ? ['top-up'] : []),
+].join(', ');
+
 const ledgerRow = (row: LedgerRow): string[] => [
     row.created_at,
-    row.operation ?? row.transaction_type,
+    row.operation ?? '',
+    typeOf(row),
     itemsOf(row),
     row.is_sandbox ? 'sandbox' : '',
     row.profile_id,
@@ -56,7 +64,7 @@ export const nextPageCommand = (command: readonly string[], argv: readonly strin
 export const renderLedgerPage = (page: LedgerPage, next: (cursor: string) => string): string => {
     const table = page.data.length === 0
         ? 'No transactions.'
-        : leftTable([['Created', 'Operation', 'Coins', 'Sandbox', 'Profile ID'], ...page.data.map(row => ledgerRow(row))]);
+        : leftTable([['Created', 'Operation', 'Type', 'Coins', 'Sandbox', 'Profile ID'], ...page.data.map(row => ledgerRow(row))]);
 
     const { has_more: more, next_cursor: cursor } = page.meta.pagination;
 
@@ -64,7 +72,8 @@ export const renderLedgerPage = (page: LedgerPage, next: (cursor: string) => str
 };
 
 const expiringOf = (balance: Balance): string => {
-    const amounts = balance.expiry.expiring.map(entry => `${entry.amount} at ${entry.expires_at}`);
+    const amounts = balance.expiry.expiring.map(entry =>
+        `${entry.amount} at ${entry.expires_at}${entry.source_class ? ` (${entry.source_class})` : ''}`);
 
     return [...amounts, ...(balance.expiry.expiring_later > 0 ? [`${balance.expiry.expiring_later} later`] : [])].join(', ');
 };

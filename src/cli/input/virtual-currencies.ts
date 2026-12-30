@@ -17,9 +17,12 @@ export const currencyIdArg = {
     }),
 };
 
-const MAPPINGS_FILE = 'Path to a JSON array of full mapping items, or - for stdin. One-time: {product_id, product_type: '
-    + '"one-time", credit_per_purchase}; subscription: {product_id, product_type: "subscription", credit_per_cycle, '
-    + 'expiring, credit_on_trial_start} (null: no coins on a trial)';
+const MAPPINGS_FILE = 'Path to a JSON array of full mapping items, or - for stdin. Each item: {product_id, product_type, '
+    + 'rules}, a rule {id, trigger, amount, expires} or {id, trigger: "schedule", credit_schedule: {interval, amount, '
+    + 'expires}, stopped}; keep the id of a rule from the read to change it, no id is a new rule, and a stored rule left '
+    + 'out is deleted. Old items still work: one-time {product_id, product_type: "one-time", credit_per_purchase}; '
+    + 'subscription {product_id, product_type: "subscription", credit_per_cycle, expiring, credit_on_trial_start} (null: '
+    + 'no coins on a trial)';
 
 /** The mappings of an upsert. */
 export const mappingsFileFlag = { file: Flags.string({ description: MAPPINGS_FILE, required: true }) };
