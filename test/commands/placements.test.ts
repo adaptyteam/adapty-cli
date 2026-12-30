@@ -6,11 +6,13 @@ import {
     assertFetch,
     mockFetch,
     mockFetchFailure,
+    requestOf,
     restoreFetch,
     TEST_APP_ID,
     TEST_RESOURCE_ID,
 } from '../helpers/mock-fetch.js';
 import { removalFailures } from '../helpers/removal.js';
+import { useStreams } from '../helpers/retention-messaging.js';
 
 import type sinon from 'sinon';
 
@@ -481,6 +483,132 @@ describe('placements', () => {
 
             expect(error?.message).to.contain('Allowed values: paywall, flow, onboarding');
             expect(queryOf(0).get('filter[placement_type]')).to.equal('foo');
+        });
+    });
+
+    describe('list --hidden', () => {
+        const queryOf = (index: number): URLSearchParams =>
+            new URL(fetchStub.getCall(index).args[0] as string).searchParams;
+
+        it('sends filter[is_hidden] true or false only when the flag is given, and shows is_hidden', async () => {
+            process.env.ADAPTY_TOKEN = 'test-token';
+
+            fetchStub = mockFetch([{
+                data: [{ ...PLACEMENT_RESPONSE, is_hidden: true }],
+                meta: { pagination: { count: 1, page: 1, pages: 1 } },
+            }]);
+
+            const hidden = await runCommand(`placements list --app ${TEST_APP_ID} --hidden`);
+
+            await runCommand(`placements list --app ${TEST_APP_ID} --no-hidden`);
+            await runCommand(`placements list --app ${TEST_APP_ID}`);
+
+            expect(hidden.stdout).to.contain('Is Hidden: true');
+            expect([0, 1, 2].map(index => queryOf(index).get('filter[is_hidden]'))).to.deep.equal(['true', 'false', null]);
+        });
+    });
+
+    describe('hide and unhide', () => {
+        const HIDDEN = { ...PLACEMENT_RESPONSE, is_hidden: true };
+        const SHOWN = { ...PLACEMENT_RESPONSE, is_hidden: false };
+        const PATH = `/apps/${TEST_APP_ID}/placements/${TEST_RESOURCE_ID}/visibility/`;
+        const EFFECT = 'a new A/B test on it is refused';
+        let restoreStreams: (() => void) | undefined;
+
+        beforeEach(() => {
+            process.env.ADAPTY_TOKEN = 'test-token';
+            restoreStreams = useStreams({ terminal: false });
+        });
+
+        afterEach(() => {
+            restoreStreams?.();
+            process.exitCode = undefined;
+        });
+
+        it('hide --yes sends one PUT with is_hidden true and prints the effect and the placement', async () => {
+            fetchStub = mockFetch([HIDDEN]);
+
+            const { error, stdout } = await runCommand(`placements hide ${TEST_RESOURCE_ID} --app ${TEST_APP_ID} --yes`);
+
+            expect(error).to.equal(undefined);
+            expect(fetchStub.callCount).to.equal(1);
+            assertFetch({ body: { is_hidden: true }, callIndex: 0, method: 'PUT', path: PATH, stub: fetchStub });
+
+            expect(stdout.split('\n')[0]).to.equal(
+                'Hid placement "Default". The app still gets it; a new A/B test on it is refused until `adapty placements unhide`.',
+            );
+
+            expect(stdout).to.contain('Is Hidden: true');
+        });
+
+        it('hide --json --yes prints the placement of the server', async () => {
+            fetchStub = mockFetch([HIDDEN]);
+
+            const { stdout } = await runCommand(`placements hide ${TEST_RESOURCE_ID} --app ${TEST_APP_ID} --json --yes`);
+
+            expect(JSON.parse(stdout)).to.deep.equal(HIDDEN);
+        });
+
+        it('hide --json with no --yes sends nothing and exits 6 with the effect', async () => {
+            fetchStub = mockFetch([HIDDEN]);
+
+            const { stdout } = await runCommand(`placements hide ${TEST_RESOURCE_ID} --app ${TEST_APP_ID} --json`);
+            const { error } = JSON.parse(stdout) as { error: { code: string; message: string } };
+
+            expect(process.exitCode).to.equal(exitCode.confirmRequired);
+            expect(error.code).to.equal('confirm_required');
+            expect(error.message).to.contain(EFFECT);
+            expect(fetchStub.callCount).to.equal(0);
+        });
+
+        it('hide at a terminal asks, and "n" sends nothing', async () => {
+            fetchStub = mockFetch([HIDDEN]);
+            restoreStreams?.();
+            restoreStreams = useStreams({ terminal: true, typed: 'n' });
+
+            const { error, stderr } = await runCommand(`placements hide ${TEST_RESOURCE_ID} --app ${TEST_APP_ID}`);
+
+            expect(error?.oclif?.exit).to.equal(1);
+            expect(error?.message).to.equal('Cancelled, nothing was sent.');
+            expect(stderr).to.contain(EFFECT);
+            expect(stderr).to.contain('Apply? [y/N]');
+            expect(fetchStub.callCount).to.equal(0);
+        });
+
+        it('hide refuses an id that is not a UUID before any request', async () => {
+            fetchStub = mockFetch([HIDDEN]);
+
+            const { error } = await runCommand(`placements hide not-a-uuid --app ${TEST_APP_ID} --yes`);
+
+            expect(error?.oclif?.exit).to.equal(exitCode.usage);
+            expect(error?.message).to.contain('Invalid placement ID format');
+            expect(fetchStub.callCount).to.equal(0);
+        });
+
+        it('unhide does not ask: one PUT with is_hidden false, in --json and in text mode', async () => {
+            fetchStub = mockFetch([SHOWN]);
+
+            const json = await runCommand(`placements unhide ${TEST_RESOURCE_ID} --app ${TEST_APP_ID} --json`);
+            const text = await runCommand(`placements unhide ${TEST_RESOURCE_ID} --app ${TEST_APP_ID}`);
+
+            expect(JSON.parse(json.stdout)).to.deep.equal(SHOWN);
+            expect(text.error).to.equal(undefined);
+            expect(text.stdout.split('\n')[0]).to.equal('Placement "Default" is shown again.');
+            expect(text.stdout).to.contain('Is Hidden: false');
+            expect(fetchStub.callCount).to.equal(2);
+            assertFetch({ body: { is_hidden: false }, callIndex: 0, method: 'PUT', path: PATH, stub: fetchStub });
+            expect(requestOf(fetchStub, 1).method).to.equal('PUT');
+        });
+
+        it('shows the refusal of the server for a placement that does not exist', async () => {
+            fetchStub = mockFetchFailure(
+                { error_code: 'not_found', errors: { non_field_errors: ['Placement does not exist.'] }, status_code: 404 },
+                { status: 404 },
+            );
+
+            const { error } = await runCommand(`placements unhide ${TEST_RESOURCE_ID} --app ${TEST_APP_ID}`);
+
+            expect(error?.message).to.contain('Placement does not exist.');
         });
     });
 
