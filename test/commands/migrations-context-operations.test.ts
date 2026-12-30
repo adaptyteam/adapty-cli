@@ -8,6 +8,7 @@ import * as sinon from 'sinon';
 
 import { createMigrationContext } from '../../src/cli/context/migration/model.js';
 import { createMigrationContextStore } from '../../src/cli/context/migration/store.js';
+import { instantPauses } from '../helpers/instant-pauses.js';
 import { assertFetch, mockFetch, mockFetchFailure } from '../helpers/mock-fetch.js';
 
 import type { MigrationContextStore } from '../../src/cli/context/migration/store.js';
@@ -30,6 +31,7 @@ const commands = [
 ];
 
 describe('migration operations with saved context', () => {
+    const pauses = instantPauses();
     let store: MigrationContextStore;
 
     beforeEach(async () => {
@@ -111,6 +113,7 @@ describe('migration operations with saved context', () => {
         expect(error).to.equal(undefined);
         expect(JSON.parse(stdout)).to.deep.equal(ENVELOPE);
         expect(fetch.callCount).to.equal(2);
+        expect(pauses(), 'the wait between the reads').to.deep.equal([5000]);
 
         for (const callIndex of [0, 1]) {
             assertFetch({ callIndex, method: 'GET', path: '/migrations/mig_saved', stub: fetch });

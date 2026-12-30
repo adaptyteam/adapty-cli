@@ -7,6 +7,7 @@ import { expect } from 'chai';
 
 import { resolveToken } from '../../../src/lib/auth.js';
 import { createFileSessionStore } from '../../../src/sdk/core/session.js';
+import { instantPauses } from '../../helpers/instant-pauses.js';
 import { assertFetch, mockFetch, restoreFetch } from '../../helpers/mock-fetch.js';
 
 import type sinon from 'sinon';
@@ -30,6 +31,7 @@ const tokenBody = {
 };
 
 describe('auth login', () => {
+    const pauses = instantPauses();
     let fetchStub: sinon.SinonStub;
 
     beforeEach(() => {
@@ -51,6 +53,7 @@ describe('auth login', () => {
     it('calls POST /auth/device then POST /auth/token', async () => {
         await runCommand('auth login');
         expect(fetchStub.callCount).to.equal(2);
+        expect(pauses(), 'the wait before the first poll').to.deep.equal([5000]);
         assertFetch({ body: { client_id: 'adapty-cli' }, callIndex: 0, method: 'POST', path: '/auth/device/', stub: fetchStub });
 
         assertFetch({

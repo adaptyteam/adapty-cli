@@ -4,6 +4,7 @@ import { runCommand } from '@oclif/test';
 import { expect } from 'chai';
 import * as sinon from 'sinon';
 
+import { instantPauses } from '../../helpers/instant-pauses.js';
 import { mockFetch } from '../../helpers/mock-fetch.js';
 import { allOn, EU_HOST, sessionPath, urlsOf, US_HOST, writeSession, writeTruncatedSession } from '../../helpers/region.js';
 
@@ -35,6 +36,8 @@ const readSession = async (): Promise<unknown> => JSON.parse(await readFile(awai
  * saved session is what every later command reads; an agent drives the login and reads its output.
  */
 describe('auth login, region', () => {
+    instantPauses();
+
     let fetchStub: sinon.SinonStub;
 
     beforeEach(() => {

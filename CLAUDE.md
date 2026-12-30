@@ -7,7 +7,7 @@ CLI for Adapty Developer API. Built with oclif (v4) + TypeScript (ESM).
 ```sh
 pnpm install
 pnpm build          # tsc → dist/
-pnpm test           # mocha + eslint
+pnpm test           # tsc (types) + mocha + eslint; `pnpm test:unit` runs mocha alone
 pnpm lint           # eslint only
 ./bin/run.js        # run locally without install
 ```

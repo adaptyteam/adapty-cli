@@ -10,6 +10,7 @@ import * as sinon from 'sinon';
 
 import FlowsVersionsList from '../../src/cli/commands/flows/versions/list.js';
 import { exitCode } from '../../src/cli/errors.js';
+import { instantPauses } from '../helpers/instant-pauses.js';
 import { mockFetch, mockFetchSteps, requestOf, restoreFetch, TEST_APP_ID } from '../helpers/mock-fetch.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -640,6 +641,8 @@ describe('flows versions', () => {
     });
 
     describe('flows metrics of a never-published flow', () => {
+        instantPauses();
+
         const tree = { data: { purchases: 0, revenue: 0, title: null, trials: 0, views: 0 } };
         const get = `flows metrics get ${FLOW} ${APP} --date-type purchase_date --based-on placement`;
         const neverPublished = { body: { id: FLOW, name: 'Onboarding', published_flow_version_id: null } };
