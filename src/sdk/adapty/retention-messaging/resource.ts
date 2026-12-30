@@ -109,7 +109,9 @@ export const retentionMessaging = (http: Http) => {
             }),
 
             promoOffers: (appId: string, productId: string, params: SuggestParams) =>
-                http.get<PromoOfferSuggestions>(`${base(appId)}/products/${productId}/promo-offers/suggest`, { query: suggestQuery(params) }),
+                http.get<PromoOfferSuggestions>(`${base(appId)}/products/${productId}/promo-offers/suggest`, {
+                    query: { ...suggestQuery(params), scope: 'subscription_group' },
+                }),
 
             planSwitches: (appId: string, productId: string, params: SuggestParams) =>
                 http.get<PlanSwitchSuggestions>(`${base(appId)}/products/${productId}/plan-switches/suggest`, { query: suggestQuery(params) }),

@@ -28,7 +28,8 @@ export default class RetentionMessagingMessagesCreate extends AdaptyCommand {
 
     static override description = [
         'The file holds the message: name, type (default, promo or realtime), title, body, alt_text, header_position, products '
-        + '([{store_id, association: {type: promo_offer|plan_switch, store_id}}]), bullet_points ([{image_path, alt_text, text}], '
+        + '([{store_id, association: {type: promo_offer|plan_switch, store_id, product_store_id}}]; product_store_id is optional and only '
+        + 'for promo_offer: the product that owns the offer, when it is another product of the subscription group), bullet_points ([{image_path, alt_text, text}], '
         + 'default and realtime messages only) and localizations ([{locale, title, body, bullet_points: [{text}]}]). image_path is the path '
         + 'of the PNG icon, relative to the folder of the file; image_index is not allowed. --image is the message image, of a default or a '
         + 'realtime message.',

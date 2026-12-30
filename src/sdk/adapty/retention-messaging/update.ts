@@ -181,7 +181,14 @@ const mergeProducts = (message: RetentionMessage, change: MessageChange): Record
     const saved = message.products.filter(product => !removed.has(product.store_id)).map((product) => {
         const edit = edits.get(product.store_id);
         const { association } = product;
-        const stored = association === null ? null : { store_id: association.store_id, type: association.type };
+
+        const stored = association === null
+            ? null
+            : {
+                    ...(typeof association.product_store_id === 'string' ? { product_store_id: association.product_store_id } : {}),
+                    store_id: association.store_id,
+                    type: association.type,
+                };
 
         return { store_id: product.store_id, association: edit?.association === undefined ? stored : edit.association };
     });

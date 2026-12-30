@@ -65,6 +65,18 @@ describe('retention-messaging messages update', () => {
         const twoLocales = defaultMessage({ localizations: (defaultMessage().localizations as unknown[]).slice(0, 2) });
         const twoBody = defaultBody({ localizations: (defaultBody().localizations as unknown[]).slice(0, 2) });
 
+        const withAssociation = (association: object) => {
+            const [product] = promoMessage().products as object[];
+
+            return { ...promoMessage(), products: [{ ...product, association }] };
+        };
+
+        const savedAnnual = { id: 'o2', product_store_id: 'yearly.pro', product_title: 'Yearly Pro', store_id: 'promo.half', title: 'Half price', type: 'promo_offer' };
+
+        const savedAnnualBody = promoBody({
+            products: [{ association: { product_store_id: 'yearly.pro', store_id: 'promo.half', type: 'promo_offer' }, store_id: 'annual' }],
+        });
+
         type Row = { change?: object; expected: object; extra?: string[]; id: string; message: object };
 
         const rows: Row[] = [
@@ -92,6 +104,25 @@ describe('retention-messaging messages update', () => {
                 expected: promoBody({ products: [{ association: { store_id: 'promo.third', type: 'promo_offer' }, store_id: 'annual' }] }),
                 id: 'a given association replaces it',
                 message: promoMessage(),
+            },
+            { change: { name: 'Winter' }, expected: savedAnnualBody, id: 'the saved product of the offer is sent back', message: withAssociation(savedAnnual) },
+            {
+                change: { products: [{ store_id: 'annual' }] },
+                expected: savedAnnualBody,
+                id: 'a product edit with no association keeps the saved product of the offer',
+                message: withAssociation(savedAnnual),
+            },
+            {
+                change: { products: [{ association: { product_store_id: 'monthly', store_id: 'promo.half', type: 'promo_offer' }, store_id: 'annual' }] },
+                expected: promoBody({ products: [{ association: { product_store_id: 'monthly', store_id: 'promo.half', type: 'promo_offer' }, store_id: 'annual' }] }),
+                id: 'a given product of the offer replaces the saved one',
+                message: withAssociation(savedAnnual),
+            },
+            {
+                change: { name: 'Winter' },
+                expected: promoBody({ products: [{ association: { store_id: 'monthly', type: 'plan_switch' }, store_id: 'annual' }] }),
+                id: 'a plan switch is sent with no product of an offer',
+                message: withAssociation({ id: 'm', product_store_id: null, product_title: null, store_id: 'monthly', title: 'Monthly', type: 'plan_switch' }),
             },
             {
                 change: { remove_localizations: ['fr-FR'] },

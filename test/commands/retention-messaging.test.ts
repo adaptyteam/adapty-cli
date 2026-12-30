@@ -86,7 +86,7 @@ describe('retention-messaging', () => {
                 args: ['promo-offers', 'suggest', PRODUCT, '--search', 'half'],
                 method: 'GET',
                 path: `${BASE}/products/${PRODUCT}/promo-offers/suggest/`,
-                query: { search: 'half' },
+                query: { scope: 'subscription_group', search: 'half' },
             },
             { args: ['plan-switches', 'suggest', PRODUCT], method: 'GET', path: `${BASE}/products/${PRODUCT}/plan-switches/suggest/` },
         ];
@@ -107,6 +107,46 @@ describe('retention-messaging', () => {
                 if (row.method === 'POST') {
                     expect(JSON.parse(String(requests[0]?.body)), 'body').to.deep.equal({ mode: 'sandbox' });
                 }
+            });
+        }
+    });
+
+    // external: an offer can belong to another product of the group, so the list says whose each offer is
+    describe('promo-offers suggest names the product of each offer', () => {
+        const offer = (title: string, productTitle: string, productStoreId: string) => ({
+            offer_id: title,
+            offer_title: title,
+            product_id: PRODUCT,
+            product_period: 'P1Y',
+            product_store_id: productStoreId,
+            product_title: productTitle,
+            store_id: 'half',
+        });
+
+        const answer = { data: [offer('Weekly half', 'Weekly', 'weekly.pro'), offer('Annual half', 'Annual', 'annual.pro')] };
+
+        const rows: { check: (stdout: string) => void; extra: string[]; id: string }[] = [
+            {
+                check(stdout) {
+                    const blocks = stdout.split('---');
+
+                    expect(blocks[0]).to.contain('Product Store ID: weekly.pro').and.to.contain('Product Title: Weekly');
+                    expect(blocks[1]).to.contain('Product Store ID: annual.pro').and.to.contain('Product Title: Annual');
+                },
+                extra: [],
+                id: 'text',
+            },
+            { check: stdout => expect(JSON.parse(stdout)).to.deep.equal(answer), extra: ['--json'], id: '--json is the API answer' },
+        ];
+
+        for (const row of rows) {
+            it(row.id, async () => {
+                fetchStub = serve([{ body: answer }]);
+
+                const { error, stdout } = await runCli(['retention-messaging', 'promo-offers', 'suggest', PRODUCT, '--app', APP, ...row.extra]);
+
+                expect(error, 'error').to.equal(undefined);
+                row.check(stdout);
             });
         }
     });

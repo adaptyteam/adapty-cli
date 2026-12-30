@@ -9,7 +9,7 @@ export default class RetentionMessagingMessagesGet extends AdaptyCommand {
     static override summary = 'Show one retention message';
 
     static override description = 'The en-US texts, the image, the bullet points with their icons, the products with their '
-        + 'associations, each localization with its review status, the audiences that serve the message and its Draft and Live '
+        + 'associations (a promo offer also names the product that owns it), each localization with its review status, the audiences that serve the message and its Draft and Live '
         + 'A/B tests. The read asks Apple for review results and saves them, '
         + 'as the dashboard does: it can start to show a message that Apple has approved to subscribers.';
 
