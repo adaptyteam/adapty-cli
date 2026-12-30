@@ -179,10 +179,10 @@ the product.
 ### Paywalls
 
 ```sh
-adapty paywalls list --app UUID [--kind custom|legacy_builder] [--page N] [--page-size N]
+adapty paywalls list --app UUID [--kind custom|legacy_builder] [--label LABEL] [--page N] [--page-size N]
 adapty paywalls get --app UUID PAYWALL_ID
-adapty paywalls create --app UUID --title "Name" --products JSON [--remote-configs JSON] [--use-paywall-builder-v4] [--screenshot-id ID|null] [--builder-screenshot-id ID|null] [--web-purchase-url URL|null]
-adapty paywalls update --app UUID PAYWALL_ID (--file PATH|- | --title "Name" --products JSON --remote-configs JSON (--use-paywall-builder-v4 | --no-use-paywall-builder-v4) --screenshot-id ID|null --builder-screenshot-id ID|null --web-purchase-url URL|null)
+adapty paywalls create --app UUID --title "Name" --products JSON [--remote-configs JSON] [--use-paywall-builder-v4] [--screenshot-id ID|null] [--builder-screenshot-id ID|null] [--web-purchase-url URL|null] [--label LABEL|null]
+adapty paywalls update --app UUID PAYWALL_ID (--file PATH|- | --title "Name" --products JSON --remote-configs JSON (--use-paywall-builder-v4 | --no-use-paywall-builder-v4) --screenshot-id ID|null --builder-screenshot-id ID|null --web-purchase-url URL|null [--label LABEL|null] | --label LABEL|null)
 adapty paywalls archive --app UUID PAYWALL_ID [--yes]
 adapty paywalls restore --app UUID PAYWALL_ID
 ```
@@ -203,6 +203,15 @@ no builder version. `--kind` lists only the paywalls of one kind; the server che
 with the valid ones. `update` ignores `kind` in `--file`, and it sets the older builder flag to false, so a
 paywall with only the older builder flag shows `kind: custom` after an update. `paywalls placements` gives the
 placements that use a paywall now, and `paywalls metrics get` its traffic in a period.
+
+A paywall or a flow has one label or none (`label`; `null` when it has none). A label groups copies of one item, for
+example the variants of an A/B test or the copies for different audiences. It has only Latin letters, digits, `.`, `-`
+and `_`, with no spaces; the server checks the length and stores it in lowercase. Flows and paywalls have separate labels
+in each app. `list --label` gives only the items with that label, in any case, archived ones too, and combines with
+`--kind`. On `update`, `--label null` removes the label and an update without `--label` keeps it; `paywalls update` with
+only `--label` changes only the label. `flows duplicate` keeps the label. The CLI sends a label as given: a write
+with a bad label gets the server error that says why, and a list with a bad label finds nothing. An empty `--label` on
+a list is refused (exit 2).
 
 `paywalls archive` moves a paywall to the archive. The server refuses a paywall that a live placement, a live, draft
 or completed A/B test or an active flow uses. The CLI shows the server message; `--json` gives the A/B tests and
@@ -371,9 +380,10 @@ Apple ids and names the segment the way the dashboard does (see [Apple Search Ad
 ### Flows
 
 ```sh
-adapty flows list --app UUID [--page N] [--page-size N]
+adapty flows list --app UUID [--label LABEL] [--page N] [--page-size N]
 adapty flows get --app UUID FLOW_ID
-adapty flows create --app UUID --name "Name"
+adapty flows create --app UUID --name "Name" [--label LABEL]
+adapty flows update --app UUID FLOW_ID [--name "Name"] [--label LABEL|null]
 adapty flows config get --app UUID FLOW_ID
 adapty flows config update --app UUID FLOW_ID (--file PATH|- | (--config JSON | --config-file PATH|-) --remote-configs JSON) [--expected-updated-at MS]
 adapty flows config validate --app UUID FLOW_ID (--config JSON | --config-file PATH|-)
@@ -384,6 +394,9 @@ adapty flows renders capacity FLOW_ID --app UUID
 adapty flows renders create FLOW_ID --app UUID --screen SCREEN_ID [--config-file PATH|-] [--locale fr]
 adapty flows renders get FLOW_ID RENDER_ID --app UUID [--wait] [--timeout 1m] [--output-dir DIR]
 ```
+
+`flows update` renames a flow, sets its label or removes it (`--label null`): give `--name`, `--label` or both; a flag
+that is not given keeps its value. The labels of flows work as those of paywalls (see [Paywalls](#paywalls)).
 
 `flows archive` moves a flow to the archive. The server refuses a flow that a live, draft or completed A/B test uses.
 The CLI shows the server message; `--json` gives those tests in `error.data.ab_tests`, as the server sends them. In a terminal it prints the effect and asks `Apply? [y/N]`; with `--json`, a pipe or no terminal it exits 6 (`confirm_required`) and changes nothing unless `--yes` is given. `flows restore` brings
