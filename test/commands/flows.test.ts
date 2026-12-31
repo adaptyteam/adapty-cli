@@ -32,6 +32,7 @@ describe('flows', () => {
     afterEach(() => {
         restoreFetch(fetchStub);
         delete process.env.ADAPTY_TOKEN;
+        delete process.env.ADAPTY_APP_URL;
     });
 
     it('list calls GET /apps/{app}/flows', async () => {
@@ -113,50 +114,62 @@ describe('flows', () => {
         }
     });
 
-    it('publish enriches a 400 with builder + skill links pointing at the flow', async () => {
-        process.env.ADAPTY_TOKEN = 'test-token';
+    // Admission: external behavior. The Builder UI link is on the dashboard of ADAPTY_APP_URL, the production one
+    // when it is not set or empty, with no error about the variable.
+    for (const row of [
+        { appUrl: undefined, id: 'no ADAPTY_APP_URL', origin: 'https://app.adapty.io' },
+        { appUrl: 'http://localhost:3000', id: 'ADAPTY_APP_URL a local dashboard', origin: 'http://localhost:3000' },
+        { appUrl: '', id: 'ADAPTY_APP_URL empty', origin: 'https://app.adapty.io' },
+    ]) {
+        it(`publish enriches a 400 with builder + skill links pointing at the flow (${row.id})`, async () => {
+            process.env.ADAPTY_TOKEN = 'test-token';
 
-        fetchStub = sinon.stub(globalThis, 'fetch').callsFake((url, init) => {
-            const method = (init as undefined | { method?: string })?.method ?? 'GET';
-            const read = (url instanceof Request ? url.url : url.toString()).includes('/config/') ? CONFIG_RESPONSE : FLOW_RESPONSE;
-
-            if (method === 'POST') {
-                return Promise.resolve(new Response(
-                    JSON.stringify({
-                        error_code: 'validation_error',
-                        errors: { non_field_errors: ['Flow has no current version.'] },
-                    }),
-                    { headers: { 'Content-Type': 'application/json' }, status: 400 },
-                ));
+            if (row.appUrl !== undefined) {
+                process.env.ADAPTY_APP_URL = row.appUrl;
             }
 
-            return Promise.resolve(new Response(
-                JSON.stringify(read),
-                { headers: { 'Content-Type': 'application/json' }, status: 200 },
-            ));
+            fetchStub = sinon.stub(globalThis, 'fetch').callsFake((url, init) => {
+                const method = (init as undefined | { method?: string })?.method ?? 'GET';
+                const read = (url instanceof Request ? url.url : url.toString()).includes('/config/') ? CONFIG_RESPONSE : FLOW_RESPONSE;
+
+                if (method === 'POST') {
+                    return Promise.resolve(new Response(
+                        JSON.stringify({
+                            error_code: 'validation_error',
+                            errors: { non_field_errors: ['Flow has no current version.'] },
+                        }),
+                        { headers: { 'Content-Type': 'application/json' }, status: 400 },
+                    ));
+                }
+
+                return Promise.resolve(new Response(
+                    JSON.stringify(read),
+                    { headers: { 'Content-Type': 'application/json' }, status: 200 },
+                ));
+            });
+
+            const { error } = await runCommand(`flows publish ${TEST_RESOURCE_ID} --app ${TEST_APP_ID} --yes`);
+            const exit = (error as undefined | { oclif?: { exit?: number } })?.oclif?.exit;
+
+            if (exit === 0 || exit === undefined) {
+                throw new Error(`Expected a non-zero exit, got ${exit}`);
+            }
+
+            const message = (error as undefined | { message?: string })?.message ?? '';
+
+            if (!message.includes('Flow has no current version.')) {
+                throw new Error(`Missing server reason: ${message}`);
+            }
+
+            // The same two link lines as the draft-flow refusal of `placements create`
+            const links = `  • Builder UI: ${row.origin}/flows/${TEST_RESOURCE_ID}/builder\n`
+                + '  • Adapty flows agent skill: https://adapty.io/docs/flow-generator-skill';
+
+            if (!message.includes(links)) {
+                throw new Error(`Missing the fix links: ${message}`);
+            }
         });
-
-        const { error } = await runCommand(`flows publish ${TEST_RESOURCE_ID} --app ${TEST_APP_ID} --yes`);
-        const exit = (error as undefined | { oclif?: { exit?: number } })?.oclif?.exit;
-
-        if (exit === 0 || exit === undefined) {
-            throw new Error(`Expected a non-zero exit, got ${exit}`);
-        }
-
-        const message = (error as undefined | { message?: string })?.message ?? '';
-
-        if (!message.includes('Flow has no current version.')) {
-            throw new Error(`Missing server reason: ${message}`);
-        }
-
-        // The same two link lines as the draft-flow refusal of `placements create`
-        const links = `  • Builder UI: https://app.adapty.io/flows/${TEST_RESOURCE_ID}/builder\n`
-            + '  • Adapty flows agent skill: https://adapty.io/docs/flow-generator-skill';
-
-        if (!message.includes(links)) {
-            throw new Error(`Missing the fix links: ${message}`);
-        }
-    });
+    }
 
     it('publish prints async guidance in human mode and clean JSON with --json', async () => {
         process.env.ADAPTY_TOKEN = 'test-token';

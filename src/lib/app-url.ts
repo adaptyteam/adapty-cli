@@ -1,9 +1,13 @@
 export const APP_URL_ENV_VAR = 'ADAPTY_APP_URL';
 export const DEFAULT_APP_URL = 'https://app.adapty.io';
 
-/** Dashboard origin: ADAPTY_APP_URL when set, production otherwise. Only its origin is used. */
+/**
+ * Dashboard origin: ADAPTY_APP_URL when set, production otherwise (an empty value is none).
+ * Only its origin is used.
+ */
 function appBaseUrl(): URL {
-    const base = process.env[APP_URL_ENV_VAR] ?? DEFAULT_APP_URL;
+    const configured = process.env[APP_URL_ENV_VAR];
+    const base = configured === undefined || configured === '' ? DEFAULT_APP_URL : configured;
 
     try {
         return new URL(base);
